@@ -1,0 +1,5 @@
+{
+  "appId": "org.agriscan.app",
+  "appName": "AgriScan",
+  "webDir": "dist"
+}

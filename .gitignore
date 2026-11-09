@@ -1,0 +1,52 @@
+# Dependencies
+node_modules/
+frontend/node_modules/
+frontend/dist/
+frontend/build/
+.npm/
+
+# Python Virtual Environments & Cache
+venv/
+backend/venv/
+.venv/
+env/
+ENV/
+__pycache__/
+backend/app/**/__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Android & Mobile Build Artifacts
+frontend/android/.gradle/
+frontend/android/build/
+frontend/android/app/build/
+frontend/android/capacitor-cordova-android-plugins/build/
+frontend/android/.idea/
+.gradle/
+build/
+.transforms/
+*.dex
+*.apk
+*.aab
+
+# Local Environment & Secrets
+.env
+backend/.env
+frontend/.env
+*.env.local
+
+# Local SQLite Database & Logs
+*.db
+*.sqlite3
+agriscan.db
+backend/agriscan.db
+*.log
+
+# IDE & OS Specific Files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+Desktop.ini
+

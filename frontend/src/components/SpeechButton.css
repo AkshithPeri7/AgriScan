@@ -1,0 +1,51 @@
+.speech-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--gold-accent);
+  color: var(--gold-accent);
+  padding: 8px 16px;
+  border-radius: var(--radius-full);
+  font-weight: 600;
+  font-size: 0.88rem;
+  transition: all var(--transition-fast);
+  position: relative;
+}
+
+.speech-btn:hover {
+  background-color: var(--gold-light);
+  transform: translateY(-1px);
+}
+
+.speech-btn.speaking {
+  background-color: var(--gold-accent);
+  color: #FFFFFF;
+  box-shadow: 0 0 16px var(--gold-glow);
+}
+
+.speech-pulse {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: var(--rust-accent);
+  animation: pulse-ring 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+}
+
+@keyframes pulse-ring {
+  0% {
+    transform: scale(0.9);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.6);
+    opacity: 0.5;
+  }
+  100% {
+    transform: scale(2.2);
+    opacity: 0;
+  }
+}

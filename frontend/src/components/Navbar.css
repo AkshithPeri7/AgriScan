@@ -1,0 +1,241 @@
+/* Navbar and Header Styling */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  padding: 10px 0;
+}
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+}
+
+.brand-logo {
+  font-size: 1.6rem;
+  background: var(--leaf-green-glow);
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.brand-title {
+  font-family: var(--font-serif);
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--leaf-green-dark);
+  letter-spacing: -0.02em;
+}
+
+.brand-crop-tag {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--rust-accent);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.farmer-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--leaf-green-glow);
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-subtle);
+}
+
+.farmer-name-pill {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--leaf-green-dark);
+  max-width: 120px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.logout-mini-btn {
+  background: transparent;
+  border: none;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--rust-accent);
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 4px;
+  text-decoration: underline;
+  transition: opacity var(--transition-fast);
+}
+
+.logout-mini-btn:hover {
+  opacity: 0.8;
+}
+
+.lang-badge-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--bg-subtle);
+  color: var(--ink-primary);
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  font-size: 0.82rem;
+  font-weight: 600;
+  border: 1px solid var(--border-subtle);
+  transition: all var(--transition-fast);
+}
+
+.lang-badge-btn:hover {
+  background-color: var(--leaf-green-glow);
+  color: var(--leaf-green-dark);
+}
+
+.theme-toggle-btn {
+  width: 36px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-full);
+  background-color: var(--bg-subtle);
+  color: var(--ink-secondary);
+  border: 1px solid var(--border-subtle);
+  transition: all var(--transition-fast);
+}
+
+.theme-toggle-btn:hover {
+  color: var(--gold-accent);
+  background-color: var(--gold-light);
+}
+
+/* Bottom Navigation Bar */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  background-color: var(--bg-surface);
+  border-top: 1px solid var(--border-subtle);
+  box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.05);
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+
+.bottom-nav-inner {
+  max-width: 680px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  height: 60px;
+  padding: 0 4px;
+}
+
+.nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  flex: 1;
+  color: var(--ink-muted);
+  font-size: 0.68rem;
+  font-weight: 500;
+  transition: all var(--transition-fast);
+  padding: 4px 0;
+}
+
+.nav-item.active {
+  color: var(--leaf-green-dark);
+  font-weight: 700;
+}
+
+.nav-item:hover {
+  color: var(--leaf-green-light);
+}
+
+.nav-item-scan {
+  position: relative;
+  top: -12px;
+}
+
+.scan-icon-bubble {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--leaf-green-light), var(--leaf-green-dark));
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px var(--leaf-green-glow), 0 2px 4px rgba(0,0,0,0.15);
+  border: 3px solid var(--bg-surface);
+  transition: transform var(--transition-fast);
+}
+
+.nav-item-scan.active .scan-icon-bubble,
+.nav-item-scan:hover .scan-icon-bubble {
+  transform: scale(1.08);
+}
+
+@media (max-width: 480px) {
+  .header-actions {
+    gap: 4px;
+  }
+  .farmer-badge {
+    padding: 3px 6px;
+    gap: 4px;
+  }
+  .farmer-name-pill {
+    max-width: 65px;
+    font-size: 0.72rem;
+  }
+  .logout-mini-btn {
+    font-size: 0.65rem;
+  }
+  .lang-badge-btn {
+    padding: 4px 8px;
+    font-size: 0.75rem;
+    gap: 4px;
+  }
+  .theme-toggle-btn {
+    width: 32px;
+    height: 32px;
+  }
+  .brand-logo {
+    width: 32px;
+    height: 32px;
+    font-size: 1.3rem;
+  }
+  .brand-title {
+    font-size: 1.1rem;
+  }
+}

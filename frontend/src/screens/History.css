@@ -1,0 +1,209 @@
+.history-screen {
+  padding-top: 16px;
+  padding-bottom: 120px;
+}
+
+.history-header {
+  margin-bottom: 16px;
+}
+
+.history-title {
+  font-size: 1.55rem;
+  color: var(--ink-primary);
+}
+
+.history-subtitle {
+  font-size: 0.88rem;
+  color: var(--ink-muted);
+}
+
+/* Filter Card */
+.history-filter-card {
+  padding: 16px;
+  border-radius: var(--radius-md);
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.history-search-box {
+  position: relative;
+}
+
+.crop-filter-chips {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
+.crop-filter-chip {
+  background-color: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-full);
+  padding: 6px 12px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  transition: all var(--transition-fast);
+}
+
+.crop-filter-chip.active {
+  background-color: var(--leaf-green-dark);
+  color: #FFFFFF;
+  border-color: var(--leaf-green-dark);
+}
+
+/* History Content */
+.history-content {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.history-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.82rem;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.history-cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.history-card {
+  padding: 16px;
+  border-radius: var(--radius-md);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  transition: all var(--transition-fast);
+}
+
+.history-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--leaf-green-light);
+  box-shadow: var(--shadow-md);
+}
+
+.history-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.history-crop-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--leaf-green-glow);
+  color: var(--leaf-green-dark);
+  padding: 4px 10px;
+  border-radius: var(--radius-full);
+  font-size: 0.82rem;
+}
+
+.history-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink-muted);
+  font-size: 0.75rem;
+}
+
+.history-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.disease-info-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.history-disease-title {
+  font-size: 1.12rem;
+  color: var(--ink-primary);
+}
+
+.history-latin-title {
+  font-size: 0.8rem;
+  font-style: italic;
+  color: var(--ink-muted);
+}
+
+.history-badges-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.history-confidence-tag {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--leaf-green-dark);
+  background-color: var(--bg-subtle);
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+}
+
+.history-notes {
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+  line-height: 1.4;
+  background-color: var(--bg-subtle);
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+}
+
+.history-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border-subtle);
+}
+
+.reinspect-text {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--leaf-green-dark);
+}
+
+.chevron-icon {
+  color: var(--ink-muted);
+}
+
+/* Empty History Card */
+.empty-history-card {
+  padding: 36px 20px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.empty-icon {
+  color: var(--ink-muted);
+}
+
+.empty-title {
+  color: var(--ink-secondary);
+  font-size: 0.95rem;
+}
+
+.start-scan-btn {
+  margin-top: 8px;
+  padding: 10px 20px;
+}

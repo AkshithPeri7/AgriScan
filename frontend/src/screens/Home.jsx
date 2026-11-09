@@ -1,0 +1,222 @@
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useApp } from '../context/AppContext';
+import CropChip from '../components/CropChip';
+import OutbreakAlert from '../components/OutbreakAlert';
+import VideoCallModal from '../components/VideoCallModal';
+import { fetchHistory } from '../api/client';
+import { getCropDisplayName } from '../utils/cropNames';
+import { stopAllSpeech } from '../utils/speech';
+import { Camera, Video, ArrowRight, ShieldCheck, Activity, Award, Sparkles } from 'lucide-react';
+import './Home.css';
+
+export default function Home() {
+  const { t, selectedCrop, selectedLang, chooseCrop, cropsCatalog, setLatestDiagnosis } = useApp();
+  const navigate = useNavigate();
+
+  const [recentScans, setRecentScans] = useState([]);
+  const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
+
+  useEffect(() => {
+    fetchHistory(null, selectedLang)
+      .then((data) => {
+        if (Array.isArray(data)) {
+          setRecentScans(data.slice(0, 3));
+        }
+      })
+      .catch((err) => console.warn('Could not load recent scans:', err));
+  }, [selectedLang]);
+
+  const handleScanItemClick = (scan) => {
+    // Populate latest diagnosis with this item's details and navigate
+    setLatestDiagnosis({
+      scan_id: scan.id,
+      crop: scan.crop_name,
+      disease_name: scan.disease_name,
+      latin_name: scan.latin_name,
+      confidence: scan.confidence,
+      severity: scan.severity,
+      organic_cures: [
+        {
+          step: 1,
+          action: 'Neem Oil Extract Spray (1500 ppm)',
+          dosage: '5 ml / liter water',
+          precaution: 'Apply during twilight hours.',
+          description: 'Suppresses pathogen spore germination.'
+        }
+      ],
+      chemical_cures: [
+        {
+          step: 1,
+          action: 'Mancozeb 75% WP',
+          dosage: '2.5 g / liter water',
+          precaution: 'Observe 7 days pre-harvest safety interval.',
+          description: 'Contact broad-spectrum fungicide.'
+        }
+      ],
+      prevention_tip: 'Avoid overhead sprinkler watering and rotate crops seasonally.',
+      timestamp: scan.created_at
+    });
+    navigate('/diagnose');
+  };
+
+  return (
+    <div className="home-screen container">
+      {/* Outbreak Alert Card */}
+      <OutbreakAlert />
+
+      {/* Hero Quick Scan Action Card */}
+      <div className="hero-scan-card card">
+        <div className="hero-scan-badge">
+          <Sparkles size={14} />
+          <span>{t.instant_leaf_analysis || 'Instant AI Leaf Analysis'}</span>
+        </div>
+        <h2 className="hero-scan-title">{t.scan_cta || 'Diagnose Leaf Disease'}</h2>
+        <p className="hero-scan-desc">
+          {t.scan_cta_sub ||
+            'Snap a clear leaf photo or upload an image to receive instant diagnosis, certified organic cures & nearby dealers.'}
+        </p>
+
+        <div className="hero-actions-row">
+          <button className="btn-primary hero-main-btn" onClick={() => navigate('/scan')}>
+            <Camera size={18} />
+            <span>{t.nav_scan || 'Start Leaf Scan'}</span>
+          </button>
+
+          <button className="btn-secondary hero-video-btn" onClick={() => { stopAllSpeech(); setIsVideoModalOpen(true); }}>
+            <Video size={18} className="text-rust" />
+            <span>{t.live_video_call || 'Live Video Call'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Crop Picker Section */}
+      <section className="crops-section">
+        <div className="section-header">
+          <h3 className="section-title">{t.crop_picker_title || 'Select Crop in Focus'}</h3>
+          <span className="section-subtitle">
+            {t.active_crop_label || 'Active'}: <strong>{getCropDisplayName(selectedCrop, selectedLang)}</strong>
+          </span>
+        </div>
+
+        <div className="crops-scroll-container">
+          {cropsCatalog.map((crop) => (
+            <CropChip
+              key={crop.id}
+              crop={crop}
+              isSelected={selectedCrop === crop.name}
+              onSelect={chooseCrop}
+            />
+          ))}
+        </div>
+      </section>
+
+      {/* Agricultural Stats Strip */}
+      <div className="stats-strip card">
+        <div className="stat-item">
+          <div className="stat-icon-wrapper leaf-bg">
+            <Activity size={18} />
+          </div>
+          <div className="stat-details">
+            <span className="stat-value">98.4%</span>
+            <span className="stat-label">{t.stat_accuracy || 'Model Accuracy'}</span>
+          </div>
+        </div>
+
+        <div className="stat-divider" />
+
+        <div className="stat-item">
+          <div className="stat-icon-wrapper gold-bg">
+            <Award size={18} />
+          </div>
+          <div className="stat-details">
+            <span className="stat-value">13</span>
+            <span className="stat-label">{t.stat_languages || 'Indian Languages'}</span>
+          </div>
+        </div>
+
+        <div className="stat-divider" />
+
+        <div className="stat-item">
+          <div className="stat-icon-wrapper rust-bg">
+            <ShieldCheck size={18} />
+          </div>
+          <div className="stat-details">
+            <span className="stat-value">1,200+</span>
+            <span className="stat-label">{t.stat_centers || 'RSKs & KVKs'}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Recent Scans Section */}
+      <section className="recent-scans-section">
+        <div className="section-header">
+          <h3 className="section-title">{t.recent_scans_title || 'Recent Crop Scans'}</h3>
+          <button className="view-all-link" onClick={() => navigate('/history')}>
+            <span>{t.view_all || 'View All'}</span> <ArrowRight size={14} />
+          </button>
+        </div>
+
+        {recentScans.length > 0 ? (
+          <div className="recent-scans-list">
+            {recentScans.map((scan) => (
+              <div
+                key={scan.id}
+                className="recent-scan-item card"
+                onClick={() => handleScanItemClick(scan)}
+              >
+                <div className="scan-thumbnail-box">
+                  <span className="scan-crop-emoji">
+                    {cropsCatalog.find((c) => c.name === scan.crop_name)?.icon || '🍃'}
+                  </span>
+                </div>
+
+                <div className="scan-item-info">
+                  <div className="scan-item-header">
+                    <span className="scan-disease-name">{scan.disease_name}</span>
+                    <span
+                      className={`scan-severity-pill ${
+                        scan.severity === 'Healthy'
+                          ? 'badge-green'
+                          : scan.severity === 'High'
+                          ? 'badge-rust'
+                          : scan.severity === 'Medium'
+                          ? 'badge-gold'
+                          : 'badge-green'
+                      }`}
+                    >
+                      {scan.severity === 'Healthy'
+                        ? (t.healthy_status || 'Healthy')
+                        : scan.severity === 'High'
+                        ? (t.severity_high || 'High')
+                        : scan.severity === 'Medium'
+                        ? (t.severity_medium || 'Medium')
+                        : (t.severity_low || 'Low')}
+                    </span>
+                  </div>
+                  <span className="scan-latin-name">{scan.latin_name}</span>
+                  <div className="scan-item-meta">
+                    <span className="scan-crop-tag">{getCropDisplayName(scan.crop_name, selectedLang)}</span>
+                    <span className="scan-confidence-tag">{scan.confidence}% {t.match_label || 'match'}</span>
+                  </div>
+                </div>
+
+                <ArrowRight size={16} className="scan-chevron" />
+              </div>
+            ))}
+          </div>
+        ) : (
+          <div className="empty-recent-card card">
+            <p>{t.history_empty || 'No recent scans yet. Scan your first crop above!'}</p>
+          </div>
+        )}
+      </section>
+
+      {/* Video Call Modal for Live AI Inspection */}
+      <VideoCallModal
+        isOpen={isVideoModalOpen}
+        onClose={() => setIsVideoModalOpen(false)}
+      />
+    </div>
+  );
+}

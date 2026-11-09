@@ -1,0 +1,55 @@
+.crop-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: 10px 14px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  text-align: left;
+  user-select: none;
+  min-width: 140px;
+}
+
+.crop-chip:hover {
+  border-color: var(--leaf-green-light);
+  transform: translateY(-1px);
+}
+
+.crop-chip.active {
+  background-color: var(--leaf-green-glow);
+  border-color: var(--leaf-green-dark);
+  box-shadow: 0 4px 12px var(--leaf-green-glow);
+}
+
+.crop-icon {
+  font-size: 1.6rem;
+  line-height: 1;
+}
+
+.crop-info {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.crop-name {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--ink-primary);
+}
+
+.crop-scientific {
+  font-size: 0.68rem;
+  font-style: italic;
+  color: var(--ink-muted);
+}
+
+.active-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--leaf-green-dark);
+}

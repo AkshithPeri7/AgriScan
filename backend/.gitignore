@@ -1,0 +1,17 @@
+# Python Virtual Environments
+venv/
+.venv/
+env/
+__pycache__/
+*.py[cod]
+
+# Local Environment Variables
+.env
+!.env.example
+
+# Local SQLite Database & Logs
+*.db
+*.sqlite3
+agriscan.db
+*.log
+

@@ -15,11 +15,25 @@ export const CROPS_CATALOG = [
   { id: 'Sugarcane', name: 'Sugarcane', icon: '🎋', scientific: 'Saccharum officinarum' }
 ];
 
+export const APP_THEMES = [
+  { id: 'system', name: 'System Default', icon: '🖥️', desc: 'Syncs automatically with device OS' },
+  { id: 'light', name: 'Natural Light', icon: '☀️', desc: 'Warm botanical & crisp linen' },
+  { id: 'dark', name: 'Forest Dark', icon: '🌙', desc: 'Night mode with glowing accents' },
+  { id: 'emerald', name: 'Lush Emerald', icon: '🌿', desc: 'Vibrant crop fields & mint' },
+  { id: 'harvest', name: 'Golden Harvest', icon: '🌾', desc: 'Warm amber wheat & agrarian sun' }
+];
+
 export function AppProvider({ children }) {
-  // Check localStorage for logged-in farmer profile
+  // Session-based farmer profile: ALWAYS logged out automatically when application/tab/window is closed
   const [farmerUser, setFarmerUser] = useState(() => {
     try {
-      const saved = localStorage.getItem('agriscan_farmer');
+      const sessionActive = sessionStorage.getItem('agriscan_session_active');
+      if (!sessionActive) {
+        localStorage.removeItem('agriscan_farmer');
+        sessionStorage.removeItem('agriscan_farmer_session');
+        return null;
+      }
+      const saved = sessionStorage.getItem('agriscan_farmer_session');
       const parsed = saved ? JSON.parse(saved) : null;
       return parsed && parsed.isLoggedIn ? parsed : null;
     } catch (_) {
@@ -27,11 +41,11 @@ export function AppProvider({ children }) {
     }
   });
 
-  // Check persisted language from farmer profile or local cache
+  // Language preference
   const [selectedLang, setSelectedLang] = useState(() => {
     try {
-      const saved = localStorage.getItem('agriscan_farmer');
-      const parsed = saved ? JSON.parse(saved) : null;
+      const savedSession = sessionStorage.getItem('agriscan_farmer_session');
+      const parsed = savedSession ? JSON.parse(savedSession) : null;
       if (parsed?.preferred_lang) {
         return parsed.preferred_lang;
       }
@@ -41,13 +55,10 @@ export function AppProvider({ children }) {
     }
   });
 
-  // Requirement: App must open with Language Gate if user has not logged in.
-  // If they have logged in, previously selected language is auto-selected and gate is bypassed.
+  // Language Gate requirement: Must ALWAYS open on Language Gate when application is closed & reopened
   const [hasChosenLang, setHasChosenLang] = useState(() => {
     try {
-      const saved = localStorage.getItem('agriscan_farmer');
-      const parsed = saved ? JSON.parse(saved) : null;
-      return Boolean(parsed && parsed.isLoggedIn);
+      return Boolean(sessionStorage.getItem('agriscan_session_active'));
     } catch (_) {
       return false;
     }
@@ -68,9 +79,18 @@ export function AppProvider({ children }) {
   // Latest diagnosis result
   const [latestDiagnosis, setLatestDiagnosis] = useState(null);
 
-  // Dark/Light theme mode
-  const [theme, setTheme] = useState(() => {
-    return localStorage.getItem('agriscan_theme') || 'light';
+  // Theme System: Supports System Default, Light, Dark, Emerald, and Harvest
+  const [themeMode, setThemeMode] = useState(() => {
+    return localStorage.getItem('agriscan_theme_mode') || 'system';
+  });
+
+  const [activeTheme, setActiveTheme] = useState(() => {
+    const saved = localStorage.getItem('agriscan_theme_mode') || 'system';
+    if (saved === 'system') {
+      const isDark = typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      return isDark ? 'dark' : 'light';
+    }
+    return saved;
   });
 
   // User coordinates (defaults to Bengaluru/Karnataka)
@@ -104,11 +124,44 @@ export function AppProvider({ children }) {
       .catch(() => {});
   }, []);
 
-  // Update theme attribute on root element
+  // Sync theme with document attribute & system listener
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('agriscan_theme', theme);
-  }, [theme]);
+    const resolveAndApplyTheme = () => {
+      let resolved = themeMode;
+      if (themeMode === 'system') {
+        const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        resolved = isDark ? 'dark' : 'light';
+      }
+      setActiveTheme(resolved);
+      document.documentElement.setAttribute('data-theme', resolved);
+      document.documentElement.setAttribute('data-theme-mode', themeMode);
+    };
+
+    resolveAndApplyTheme();
+    localStorage.setItem('agriscan_theme_mode', themeMode);
+    localStorage.setItem('agriscan_theme', themeMode);
+
+    if (themeMode === 'system' && window.matchMedia) {
+      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      const listener = () => resolveAndApplyTheme();
+      mediaQuery.addEventListener('change', listener);
+      return () => mediaQuery.removeEventListener('change', listener);
+    }
+  }, [themeMode]);
+
+  const selectThemeMode = (mode) => {
+    setThemeMode(mode);
+  };
+
+  const toggleTheme = () => {
+    setThemeMode((prev) => {
+      if (prev === 'system') return 'light';
+      if (prev === 'light') return 'dark';
+      if (prev === 'dark') return 'emerald';
+      if (prev === 'emerald') return 'harvest';
+      return 'system';
+    });
+  };
 
   // Preview language without dismissing LanguageGate
   const setLanguagePreview = (langCode) => {
@@ -118,15 +171,17 @@ export function AppProvider({ children }) {
   // Select language handler
   const chooseLanguage = (langCode) => {
     setSelectedLang(langCode);
+    sessionStorage.setItem('agriscan_session_active', '1');
+    localStorage.setItem('agriscan_lang', langCode);
     if (farmerUser) {
       const updatedUser = { ...farmerUser, preferred_lang: langCode };
       setFarmerUser(updatedUser);
-      localStorage.setItem('agriscan_farmer', JSON.stringify(updatedUser));
+      sessionStorage.setItem('agriscan_farmer_session', JSON.stringify(updatedUser));
     }
     setHasChosenLang(true);
   };
 
-  // Farmer login handler
+  // Farmer login handler (session-based)
   const loginFarmerProfile = (userData) => {
     const profile = {
       id: userData?.id || Date.now(),
@@ -137,14 +192,17 @@ export function AppProvider({ children }) {
     };
     setFarmerUser(profile);
     setSelectedLang(profile.preferred_lang);
+    sessionStorage.setItem('agriscan_session_active', '1');
+    sessionStorage.setItem('agriscan_farmer_session', JSON.stringify(profile));
+    localStorage.removeItem('agriscan_farmer');
     setHasChosenLang(true);
-    localStorage.setItem('agriscan_farmer', JSON.stringify(profile));
   };
 
-  // Farmer logout handler (clears login state so app returns to language gate)
+  // Farmer logout handler (clears session and returns to language gate)
   const logoutFarmer = () => {
-    localStorage.removeItem('agriscan_farmer');
     sessionStorage.removeItem('agriscan_session_active');
+    sessionStorage.removeItem('agriscan_farmer_session');
+    localStorage.removeItem('agriscan_farmer');
     setFarmerUser(null);
     setHasChosenLang(false);
   };
@@ -153,10 +211,6 @@ export function AppProvider({ children }) {
   const chooseCrop = (cropName) => {
     setSelectedCrop(cropName);
     localStorage.setItem('agriscan_active_crop', cropName);
-  };
-
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === 'light' ? 'dark' : 'light'));
   };
 
   const openLanguageGate = () => {
@@ -182,8 +236,11 @@ export function AppProvider({ children }) {
         supportedLanguages,
         latestDiagnosis,
         setLatestDiagnosis,
-        theme,
+        theme: activeTheme,
+        themeMode,
+        selectThemeMode,
         toggleTheme,
+        appThemes: APP_THEMES,
         userLocation,
         setUserLocation
       }}

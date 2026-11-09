@@ -1,15 +1,94 @@
 .home-screen {
   padding-top: 16px;
-  padding-bottom: 120px; /* Generous space so bottom cards are never covered by bottom nav */
+  padding-bottom: 90px;
+}
+
+/* Clean Dashboard Flow */
+.home-dashboard-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+}
+
+.home-dashboard-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.home-dashboard-side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* AI Doctor Promo Card */
+.ai-doctor-card {
+  padding: 16px 18px;
+  border-radius: var(--radius-md);
+  border: 1.5px solid var(--border-subtle);
+  background: linear-gradient(135deg, var(--bg-surface), var(--bg-subtle));
+  display: flex;
+  gap: 14px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.ai-doctor-card:hover {
+  border-color: var(--leaf-green-light);
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.doctor-card-icon {
+  font-size: 2rem;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background-color: var(--leaf-green-glow);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.doctor-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.doctor-card-title {
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.doctor-card-desc {
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+  line-height: 1.35;
+}
+
+.doctor-card-link {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--leaf-green-dark);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 4px;
 }
 
 /* Hero Quick Scan Card */
 .hero-scan-card {
   background: linear-gradient(135deg, var(--bg-surface), var(--bg-subtle));
   border: 1.5px solid var(--leaf-green-glow);
-  padding: 24px 20px;
+  padding: 18px 16px;
   border-radius: var(--radius-lg);
-  margin-bottom: 24px;
+  margin-bottom: 16px;
   box-shadow: var(--shadow-md);
 }
 
@@ -19,24 +98,24 @@
   gap: 6px;
   background-color: var(--leaf-green-glow);
   color: var(--leaf-green-dark);
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   font-weight: 700;
-  padding: 4px 12px;
+  padding: 3px 10px;
   border-radius: var(--radius-full);
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 
 .hero-scan-title {
-  font-size: 1.6rem;
+  font-size: 1.35rem;
   color: var(--ink-primary);
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 
 .hero-scan-desc {
-  font-size: 0.92rem;
+  font-size: 0.84rem;
   color: var(--ink-secondary);
-  line-height: 1.45;
-  margin-bottom: 18px;
+  line-height: 1.4;
+  margin-bottom: 14px;
 }
 
 .hero-actions-row {
@@ -47,12 +126,19 @@
 }
 
 .hero-main-btn {
-  flex: 1;
-  min-width: 170px;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 160px;
+  padding: 11px 22px;
+  font-size: 0.92rem;
 }
 
 .hero-video-btn {
-  min-width: 140px;
+  flex: 0 0 auto !important;
+  width: auto !important;
+  min-width: 150px;
+  padding: 11px 20px;
+  font-size: 0.92rem;
 }
 
 .text-rust {

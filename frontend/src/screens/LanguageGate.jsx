@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { loginFarmer } from '../api/client';
 import { speakTextUniversal, stopAllSpeech } from '../utils/speech';
-import { Check, Sparkles, Volume2, User, Phone, MapPin, ArrowRight, ShieldCheck } from 'lucide-react';
+import { detectRegionalLanguage } from '../utils/locationLanguage';
+import { Check, Sparkles, Volume2, User, Phone, MapPin, ArrowRight, ShieldCheck, Compass } from 'lucide-react';
 import './LanguageGate.css';
 
 const SAMPLE_GREETINGS = {
@@ -29,15 +30,43 @@ export default function LanguageGate({ onComplete }) {
     supportedLanguages,
     t,
     farmerUser,
-    loginFarmerProfile
+    loginFarmerProfile,
+    setUserLocation
   } = useApp();
 
-  const [activeLang, setActiveLang] = useState(selectedLang || 'en');
+  const [activeLang, setActiveLang] = useState(selectedLang || 'kn');
   const [playingAudioLang, setPlayingAudioLang] = useState(null);
   const [farmerName, setFarmerName] = useState(farmerUser?.name || '');
   const [farmerPhone, setFarmerPhone] = useState(farmerUser?.phone || '');
-  const [farmerLocation, setFarmerLocation] = useState('Karnataka / South India');
+  const [farmerLocation, setFarmerLocation] = useState('Karnataka');
+  const [detectedRegion, setDetectedRegion] = useState(null);
+  const [isLocating, setIsLocating] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Auto-detect farmer location and identify local regional language
+  useEffect(() => {
+    let isMounted = true;
+    detectRegionalLanguage().then((info) => {
+      if (isMounted) {
+        setDetectedRegion(info);
+        setIsLocating(false);
+        if (info?.code) {
+          setActiveLang(info.code);
+          setLanguagePreview(info.code);
+        }
+        if (info?.coords) {
+          setUserLocation(info.coords);
+        }
+        if (info?.state) {
+          setFarmerLocation(info.city ? `${info.city}, ${info.state}` : info.state);
+        }
+      }
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const handleSelectLanguage = (langCode) => {
     setActiveLang(langCode);
@@ -82,7 +111,7 @@ export default function LanguageGate({ onComplete }) {
       // Sync with backend API
       const backendUser = await loginFarmer(nameToSave, phoneToSave, activeLang).catch(() => null);
 
-      // Save to React Context & localStorage
+      // Save to React Context & sessionStorage
       loginFarmerProfile({
         id: backendUser?.id || Date.now(),
         name: nameToSave,
@@ -125,22 +154,55 @@ export default function LanguageGate({ onComplete }) {
           </div>
         </div>
 
+        {/* Location-based Language Detection Banner */}
+        {detectedRegion && (
+          <div className="location-detected-banner">
+            <div className="banner-left">
+              <span className="banner-pin-pulse">📍</span>
+              <div className="banner-info">
+                <span className="banner-location-title">
+                  {detectedRegion.isDetected ? 'Detected Location' : 'Regional Recommendation'}:{' '}
+                  <strong>{detectedRegion.city ? `${detectedRegion.city}, ` : ''}{detectedRegion.state}</strong>
+                </span>
+                <span className="banner-lang-hint">
+                  Local Language: <strong>{detectedRegion.nativeName} ({detectedRegion.name})</strong>
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              className={`btn-apply-detected ${activeLang === detectedRegion.code ? 'active' : ''}`}
+              onClick={() => handleSelectLanguage(detectedRegion.code)}
+            >
+              {activeLang === detectedRegion.code ? '✓ Selected' : `Select ${detectedRegion.nativeName}`}
+            </button>
+          </div>
+        )}
+
         {/* 13 Language Grid */}
         <div className="languages-grid">
           {supportedLanguages.map((lang) => {
             const isSelected = activeLang === lang.code;
+            const isDetected = detectedRegion?.code === lang.code;
             const isAudioPlaying = playingAudioLang === lang.code;
 
             return (
               <div
                 key={lang.code}
-                className={`language-card ${isSelected ? 'selected' : ''}`}
+                className={`language-card ${isSelected ? 'selected' : ''} ${isDetected ? 'detected-local-language' : ''}`}
                 onClick={() => handleSelectLanguage(lang.code)}
                 role="button"
                 tabIndex={0}
               >
                 <div className="lang-text-group">
-                  <span className="native-name">{lang.nativeName}</span>
+                  <div className="lang-name-row">
+                    <span className="native-name">{lang.nativeName}</span>
+                    {isDetected && (
+                      <span className="local-language-badge" title="Local regional language for your location">
+                        📍 Local
+                      </span>
+                    )}
+                  </div>
                   <span className="english-name">{lang.name}</span>
                 </div>
 
@@ -205,7 +267,7 @@ export default function LanguageGate({ onComplete }) {
 
           <div className="login-benefits-badge">
             <ShieldCheck size={14} className="text-leaf" />
-            <span>{t.login_benefits_tip || 'Logging in saves your profile and chosen language so you open directly to the Home page.'}</span>
+            <span>{t.login_benefits_tip || 'Your session stays active while using the app; closing the app logs out securely and returns to Language Gate.'}</span>
           </div>
 
           <div className="login-actions-group">

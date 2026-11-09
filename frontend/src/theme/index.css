@@ -51,30 +51,30 @@
 
 /* Dark Mode Variant */
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg-primary: #151A13;
-    --bg-surface: #1E251B;
-    --bg-surface-elevated: #283324;
-    --bg-subtle: #232B1F;
+  :root:not([data-theme="light"]):not([data-theme="emerald"]):not([data-theme="harvest"]) {
+    --bg-primary: #121710;
+    --bg-surface: #1B2217;
+    --bg-surface-elevated: #242D20;
+    --bg-subtle: #212B1D;
     
-    --ink-primary: #E9EFE6;
-    --ink-secondary: #B9C7B4;
-    --ink-muted: #82947D;
+    --ink-primary: #EEF5EA;
+    --ink-secondary: #B8C8B3;
+    --ink-muted: #83977D;
     
-    --leaf-green-light: #7AA252;
-    --leaf-green-dark: #91BE65;
-    --leaf-green-glow: rgba(122, 162, 82, 0.25);
+    --leaf-green-light: #7EAF4E;
+    --leaf-green-dark: #9FD06D;
+    --leaf-green-glow: rgba(159, 208, 109, 0.22);
     
-    --rust-accent: #E26829;
+    --rust-accent: #E56E33;
     --rust-light: #3D2216;
-    --rust-glow: rgba(226, 104, 41, 0.3);
+    --rust-glow: rgba(229, 110, 51, 0.3);
     
-    --gold-accent: #E5B446;
+    --gold-accent: #E9B84C;
     --gold-light: #3A2F15;
-    --gold-glow: rgba(229, 180, 70, 0.3);
+    --gold-glow: rgba(233, 184, 76, 0.3);
 
-    --border-subtle: rgba(233, 239, 230, 0.12);
-    --border-strong: rgba(233, 239, 230, 0.22);
+    --border-subtle: rgba(238, 245, 234, 0.12);
+    --border-strong: rgba(238, 245, 234, 0.22);
     
     --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.25);
     --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.35);
@@ -82,31 +82,124 @@
   }
 }
 
-/* Manual Dark Theme Class */
+/* Explicit Dark Theme */
 [data-theme="dark"] {
-  --bg-primary: #151A13;
-  --bg-surface: #1E251B;
-  --bg-surface-elevated: #283324;
-  --bg-subtle: #232B1F;
+  --bg-primary: #121710;
+  --bg-surface: #1B2217;
+  --bg-surface-elevated: #242D20;
+  --bg-subtle: #212B1D;
   
-  --ink-primary: #E9EFE6;
-  --ink-secondary: #B9C7B4;
-  --ink-muted: #82947D;
+  --ink-primary: #EEF5EA;
+  --ink-secondary: #B8C8B3;
+  --ink-muted: #83977D;
   
-  --leaf-green-light: #7AA252;
-  --leaf-green-dark: #91BE65;
-  --leaf-green-glow: rgba(122, 162, 82, 0.25);
+  --leaf-green-light: #7EAF4E;
+  --leaf-green-dark: #9FD06D;
+  --leaf-green-glow: rgba(159, 208, 109, 0.22);
   
-  --rust-accent: #E26829;
+  --rust-accent: #E56E33;
   --rust-light: #3D2216;
-  --rust-glow: rgba(226, 104, 41, 0.3);
+  --rust-glow: rgba(229, 110, 51, 0.3);
   
-  --gold-accent: #E5B446;
+  --gold-accent: #E9B84C;
   --gold-light: #3A2F15;
-  --gold-glow: rgba(229, 180, 70, 0.3);
+  --gold-glow: rgba(233, 184, 76, 0.3);
 
-  --border-subtle: rgba(233, 239, 230, 0.12);
-  --border-strong: rgba(233, 239, 230, 0.22);
+  --border-subtle: rgba(238, 245, 234, 0.12);
+  --border-strong: rgba(238, 245, 234, 0.22);
+  
+  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.35);
+  --shadow-lg: 0 14px 32px rgba(0, 0, 0, 0.5);
+}
+
+/* Lush Emerald Theme */
+[data-theme="emerald"] {
+  --bg-primary: #0A1B12;
+  --bg-surface: #10271A;
+  --bg-surface-elevated: #163624;
+  --bg-subtle: #143021;
+  
+  --ink-primary: #E6FAF1;
+  --ink-secondary: #ADE6CC;
+  --ink-muted: #72B897;
+  
+  --leaf-green-light: #34D399;
+  --leaf-green-dark: #10B981;
+  --leaf-green-glow: rgba(52, 211, 153, 0.25);
+  
+  --rust-accent: #FB923C;
+  --rust-light: #382012;
+  --rust-glow: rgba(251, 146, 60, 0.3);
+  
+  --gold-accent: #FBBF24;
+  --gold-light: #382E12;
+  --gold-glow: rgba(251, 191, 36, 0.3);
+
+  --border-subtle: rgba(230, 250, 241, 0.12);
+  --border-strong: rgba(230, 250, 241, 0.22);
+  
+  --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.3);
+  --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.4);
+  --shadow-lg: 0 14px 32px rgba(0, 0, 0, 0.55);
+}
+
+/* Golden Harvest Theme */
+[data-theme="harvest"] {
+  --bg-primary: #F9F5EB;
+  --bg-surface: #FFFDF9;
+  --bg-surface-elevated: #FFFFFF;
+  --bg-subtle: #F2EAD6;
+  
+  --ink-primary: #382714;
+  --ink-secondary: #6B4E29;
+  --ink-muted: #9E7A4A;
+  
+  --leaf-green-light: #9A6B22;
+  --leaf-green-dark: #B45309;
+  --leaf-green-glow: rgba(180, 83, 9, 0.18);
+  
+  --rust-accent: #C2410C;
+  --rust-light: #FFEDE5;
+  --rust-glow: rgba(194, 65, 12, 0.22);
+  
+  --gold-accent: #D97706;
+  --gold-light: #FEF3C7;
+  --gold-glow: rgba(217, 119, 6, 0.25);
+
+  --border-subtle: rgba(56, 39, 20, 0.12);
+  --border-strong: rgba(56, 39, 20, 0.22);
+  
+  --shadow-sm: 0 2px 4px rgba(56, 39, 20, 0.04), 0 1px 2px rgba(56, 39, 20, 0.06);
+  --shadow-md: 0 4px 12px rgba(56, 39, 20, 0.08), 0 2px 4px rgba(56, 39, 20, 0.04);
+  --shadow-lg: 0 12px 28px rgba(56, 39, 20, 0.12), 0 4px 10px rgba(56, 39, 20, 0.06);
+}
+
+/* Light Theme Reset */
+[data-theme="light"] {
+  --bg-primary: #EEF2E6;
+  --bg-surface: #FBFAF4;
+  --bg-surface-elevated: #FFFFFF;
+  --bg-subtle: #E2E8D7;
+  
+  --ink-primary: #22301C;
+  --ink-secondary: #4A5B42;
+  --ink-muted: #74856E;
+  
+  --leaf-green-light: #5B7A3A;
+  --leaf-green-dark: #3F5828;
+  --leaf-green-glow: rgba(91, 122, 58, 0.15);
+  
+  --rust-accent: #B5501C;
+  --rust-light: #FCECE6;
+  --rust-glow: rgba(181, 80, 28, 0.2);
+  
+  --gold-accent: #C99A2E;
+  --gold-light: #FAF3DE;
+  --gold-glow: rgba(201, 154, 46, 0.2);
+
+  --border-subtle: rgba(34, 48, 28, 0.1);
+  --border-strong: rgba(34, 48, 28, 0.2);
 }
 
 /* Global Reset & Base */
@@ -124,6 +217,8 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   min-height: 100vh;
+  width: 100%;
+  overflow-x: hidden;
 }
 
 h1, h2, h3, h4, h5, h6 {
@@ -147,8 +242,8 @@ button {
 
 /* Scrollbar styling */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
@@ -158,23 +253,60 @@ button {
   border-radius: var(--radius-full);
 }
 
-/* Reusable Utility Classes */
+/* App Shell: True Full Screen responsive layout */
 .app-shell {
   min-height: 100vh;
+  width: 100%;
   display: flex;
   flex-direction: column;
+  background-color: var(--bg-primary);
 }
 
 .app-content {
   flex: 1;
+  width: 100%;
 }
 
+/* Container: The golden width for clean, balanced, proportional web layout */
 .container {
   width: 100%;
-  max-width: 680px; /* Mobile-first with clean tablet/desktop centering */
+  max-width: 920px;
   margin: 0 auto;
-  padding-left: 16px;
-  padding-right: 16px;
+  padding-left: 20px;
+  padding-right: 20px;
+}
+
+@media (min-width: 768px) {
+  .container {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+
+@media (min-width: 1200px) {
+  .container {
+    max-width: 960px;
+    padding-left: 28px;
+    padding-right: 28px;
+  }
+}
+
+/* Desktop Navigation and Full-Screen Responsiveness */
+@media (min-width: 900px) {
+  /* On desktop/laptop screens, hide mobile bottom bar */
+  .bottom-nav {
+    display: none !important;
+  }
+
+  /* Reset screen bottom paddings since bottom nav is hidden */
+  .home-screen,
+  .locate-screen,
+  .diagnose-screen,
+  .history-screen,
+  .chat-screen,
+  .scan-screen {
+    padding-bottom: 40px !important;
+  }
 }
 
 .card {
@@ -197,7 +329,8 @@ button {
   background: linear-gradient(135deg, var(--leaf-green-light), var(--leaf-green-dark));
   color: #FFFFFF;
   font-weight: 600;
-  padding: 12px 20px;
+  padding: 10px 16px;
+  font-size: 0.9rem;
   border-radius: var(--radius-md);
   box-shadow: 0 4px 10px var(--leaf-green-glow);
   transition: all var(--transition-fast);
@@ -219,7 +352,8 @@ button {
   border: 1px solid var(--border-strong);
   color: var(--ink-primary);
   font-weight: 600;
-  padding: 10px 18px;
+  padding: 8px 14px;
+  font-size: 0.88rem;
   border-radius: var(--radius-md);
   transition: all var(--transition-fast);
 }

@@ -1,13 +1,35 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { Globe, Moon, Sun, Home, ScanLine, Stethoscope, MapPin, History, MessageSquare } from 'lucide-react';
+import ThemeModal from './ThemeModal';
+import {
+  Globe,
+  Palette,
+  Home,
+  ScanLine,
+  Stethoscope,
+  MapPin,
+  History,
+  MessageSquare,
+  LogOut
+} from 'lucide-react';
 import { getCropDisplayName } from '../utils/cropNames';
 import './Navbar.css';
 
 export default function Navbar() {
-  const { t, selectedLang, openLanguageGate, selectedCrop, theme, toggleTheme, farmerUser, logoutFarmer } = useApp();
+  const {
+    t,
+    selectedLang,
+    openLanguageGate,
+    selectedCrop,
+    theme,
+    themeMode,
+    farmerUser,
+    logoutFarmer
+  } = useApp();
+
   const navigate = useNavigate();
+  const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
 
   return (
     <>
@@ -22,6 +44,39 @@ export default function Navbar() {
             </div>
           </div>
 
+          {/* Desktop Navigation Links (Visible on Laptop & Desktop) */}
+          <nav className="desktop-nav-tabs">
+            <NavLink to="/" className={({ isActive }) => `desktop-nav-link ${isActive ? 'active' : ''}`} end>
+              <Home size={17} />
+              <span>{t.nav_home || 'Home'}</span>
+            </NavLink>
+
+            <NavLink to="/scan" className={({ isActive }) => `desktop-nav-link ${isActive ? 'active' : ''}`}>
+              <ScanLine size={17} />
+              <span>{t.nav_scan || 'Scan Crop'}</span>
+            </NavLink>
+
+            <NavLink to="/diagnose" className={({ isActive }) => `desktop-nav-link ${isActive ? 'active' : ''}`}>
+              <Stethoscope size={17} />
+              <span>{t.nav_diagnose || 'Diagnose'}</span>
+            </NavLink>
+
+            <NavLink to="/locate" className={({ isActive }) => `desktop-nav-link ${isActive ? 'active' : ''}`}>
+              <MapPin size={17} />
+              <span>{t.nav_locate || 'Dealers'}</span>
+            </NavLink>
+
+            <NavLink to="/history" className={({ isActive }) => `desktop-nav-link ${isActive ? 'active' : ''}`}>
+              <History size={17} />
+              <span>{t.nav_history || 'History'}</span>
+            </NavLink>
+
+            <NavLink to="/chat" className={({ isActive }) => `desktop-nav-link ${isActive ? 'active' : ''}`}>
+              <MessageSquare size={17} />
+              <span>{t.nav_chat || 'AI Doctor'}</span>
+            </NavLink>
+          </nav>
+
           <div className="header-actions">
             {/* Farmer User Profile & Logout */}
             {farmerUser && (
@@ -30,9 +85,10 @@ export default function Navbar() {
                 <button
                   className="logout-mini-btn"
                   onClick={logoutFarmer}
-                  title="Switch Farmer Profile / Logout"
+                  title="Logout / Change Farmer"
                 >
-                  {t.logout_btn || 'Logout'}
+                  <LogOut size={12} />
+                  <span>{t.logout_btn || 'Logout'}</span>
                 </button>
               </div>
             )}
@@ -48,20 +104,20 @@ export default function Navbar() {
               <span className="lang-code">{selectedLang.toUpperCase()}</span>
             </button>
 
-            {/* Dark Mode Toggle */}
+            {/* Themes Selector Button */}
             <button
               className="theme-toggle-btn"
-              onClick={toggleTheme}
-              title={`Switch to ${theme === 'light' ? 'Dark' : 'Light'} Mode`}
-              aria-label="Toggle Theme"
+              onClick={() => setIsThemeModalOpen(true)}
+              title={`Theme: ${themeMode} (${theme})`}
+              aria-label="Select Theme"
             >
-              {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+              <Palette size={16} />
             </button>
           </div>
         </div>
       </header>
 
-      {/* Bottom Navigation for Mobile-First Ease */}
+      {/* Mobile-Only Bottom Navigation */}
       <nav className="bottom-nav">
         <div className="bottom-nav-inner">
           <NavLink to="/" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`} end>
@@ -97,6 +153,12 @@ export default function Navbar() {
           </NavLink>
         </div>
       </nav>
+
+      {/* Theme Selection Modal */}
+      <ThemeModal
+        isOpen={isThemeModalOpen}
+        onClose={() => setIsThemeModalOpen(false)}
+      />
     </>
   );
 }

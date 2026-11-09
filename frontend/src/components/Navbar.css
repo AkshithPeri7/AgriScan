@@ -56,6 +56,42 @@
   letter-spacing: 0.05em;
 }
 
+/* Desktop Navigation Tabs (In Header) */
+.desktop-nav-tabs {
+  display: none;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (min-width: 900px) {
+  .desktop-nav-tabs {
+    display: flex;
+  }
+}
+
+.desktop-nav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-full);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  transition: all var(--transition-fast);
+}
+
+.desktop-nav-link:hover {
+  color: var(--leaf-green-dark);
+  background-color: var(--leaf-green-glow);
+}
+
+.desktop-nav-link.active {
+  color: var(--leaf-green-dark);
+  background-color: var(--leaf-green-glow);
+  box-shadow: inset 0 0 0 1px var(--leaf-green-dark);
+}
+
 .header-actions {
   display: flex;
   align-items: center;

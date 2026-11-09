@@ -3,6 +3,35 @@
   padding-bottom: 120px;
 }
 
+/* Responsive Diagnosis Grid for Desktop & Tablet */
+.diagnose-dashboard-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  width: 100%;
+}
+
+@media (min-width: 960px) {
+  .diagnose-dashboard-grid {
+    display: grid;
+    grid-template-columns: 0.95fr 1.05fr;
+    gap: 28px;
+    align-items: start;
+  }
+}
+
+.diagnose-main-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.diagnose-treatments-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
 .diagnose-meta-bar {
   display: flex;
   align-items: center;

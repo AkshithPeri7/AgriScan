@@ -765,3 +765,14 @@
 .chat-box-send-btn:not(:disabled):active {
   transform: scale(0.96);
 }
+
+
+/* Desktop Responsiveness for Chat */
+@media (min-width: 900px) {
+  .chat-screen {
+    height: calc(100dvh - 84px) !important;
+    max-height: calc(100dvh - 84px) !important;
+    max-width: 980px !important;
+    padding: 14px 20px !important;
+  }
+}

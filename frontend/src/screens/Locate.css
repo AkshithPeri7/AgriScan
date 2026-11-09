@@ -3,6 +3,45 @@
   padding-bottom: 120px;
 }
 
+/* Responsive Split Layout for Desktop */
+.locate-dashboard-grid {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 20px;
+  width: 100%;
+}
+
+@media (min-width: 960px) {
+  .locate-dashboard-grid {
+    display: grid;
+    grid-template-columns: 0.95fr 1.05fr;
+    gap: 28px;
+    align-items: start;
+  }
+
+  .map-wrapper {
+    height: 440px !important;
+  }
+
+  .locate-sidebar-col {
+    max-height: 82vh;
+    overflow-y: auto;
+    padding-right: 6px;
+  }
+}
+
+.locate-sidebar-col {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.locate-map-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
 .locate-header {
   margin-bottom: 14px;
 }
@@ -213,6 +252,165 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+}
+
+.dealer-card:hover {
+  border-color: var(--leaf-green-light);
+  transform: translateY(-2px);
+}
+
+.dealer-card.active-selected-card {
+  border: 2px solid var(--leaf-green-dark);
+  box-shadow: 0 4px 14px rgba(63, 88, 40, 0.2);
+  background: linear-gradient(135deg, rgba(63, 88, 40, 0.04) 0%, var(--bg-surface) 100%);
+}
+
+/* Selected Outlet Action Drawer (Requirement 4) */
+.selected-outlet-panel {
+  border: 2px solid var(--leaf-green-dark);
+  background: linear-gradient(135deg, rgba(63, 88, 40, 0.08) 0%, var(--bg-surface) 100%);
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  margin-bottom: 18px;
+  box-shadow: 0 6px 20px rgba(63, 88, 40, 0.15);
+  animation: slideDown 0.25s ease-out;
+}
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.selected-outlet-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.selected-badge-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.selected-pill {
+  background-color: var(--leaf-green-dark);
+  color: #FFFFFF;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+}
+
+.selected-distance-tag {
+  background-color: rgba(63, 88, 40, 0.12);
+  color: var(--leaf-green-dark);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: var(--radius-full);
+}
+
+.btn-close-selected {
+  background: transparent;
+  border: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all var(--transition-fast);
+}
+
+.btn-close-selected:hover {
+  background-color: var(--bg-subtle);
+  color: var(--ink-primary);
+}
+
+.selected-title-wrap {
+  margin-bottom: 6px;
+}
+
+.selected-outlet-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+  margin-bottom: 2px;
+}
+
+.selected-outlet-type {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--leaf-green-dark);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.selected-outlet-address {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: var(--ink-secondary);
+  margin-bottom: 14px;
+  line-height: 1.35;
+}
+
+.addr-pin {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--leaf-green-dark);
+}
+
+.selected-outlet-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.outlet-call-action {
+  flex: 1;
+  min-width: 130px;
+  padding: 10px 14px;
+  font-size: 0.84rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.outlet-directions-action {
+  flex: 1.8;
+  min-width: 200px;
+  padding: 10px 16px;
+  font-size: 0.88rem;
+  font-weight: 700;
+  background-color: var(--leaf-green-dark);
+  color: #FFFFFF;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
+  box-shadow: 0 3px 10px rgba(63, 88, 40, 0.3);
+}
+
+.outlet-directions-action:hover {
+  background-color: var(--leaf-green-light);
+  transform: translateY(-1px);
+}
+
+.directions-hint-text {
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  margin-top: 10px;
+  text-align: center;
 }
 
 .dealer-card-top {

@@ -140,118 +140,126 @@ export default function Diagnose() {
         </span>
       </div>
 
-      {/* Disease Diagnosis Hero Card */}
-      <div className="disease-hero-card card">
-        <div className="disease-header-row">
-          <div className="disease-titles">
-            <h1 className="disease-primary-name">{diagnosis.disease_name}</h1>
-            <p className="disease-latin-name">{diagnosis.latin_name}</p>
+      <div className="diagnose-dashboard-grid">
+        {/* Left Column: Diagnosis summary, metrics & farmer next steps */}
+        <div className="diagnose-main-col">
+          {/* Disease Diagnosis Hero Card */}
+          <div className="disease-hero-card card">
+            <div className="disease-header-row">
+              <div className="disease-titles">
+                <h1 className="disease-primary-name">{diagnosis.disease_name}</h1>
+                <p className="disease-latin-name">{diagnosis.latin_name}</p>
+              </div>
+
+              {/* Audio TTS Listen Button */}
+              <SpeechButton textToRead={speechText} />
+            </div>
+
+            {/* Metrics Bar */}
+            <div className="diagnostic-metrics-row">
+              <ConfidenceRing percentage={diagnosis.confidence} size={96} strokeWidth={8} />
+
+              <div className="metrics-descriptors">
+                <div className="metric-box">
+                  <span className="metric-label">{t.severity_level || 'Severity Level'}</span>
+                  <span
+                    className={`severity-pill ${
+                      isHealthy
+                        ? 'badge-green'
+                        : diagnosis.severity === 'High'
+                        ? 'badge-rust'
+                        : diagnosis.severity === 'Medium'
+                        ? 'badge-gold'
+                        : 'badge-green'
+                    }`}
+                  >
+                    {isHealthy ? <CheckCircle2 size={14} /> : diagnosis.severity === 'High' ? <AlertTriangle size={14} /> : null}
+                    {isHealthy ? (t.healthy_status || 'Healthy Plant') : `${diagnosis.severity} ${t.severity_level || 'Severity'}`}
+                  </span>
+                </div>
+
+                <div className="metric-box">
+                  <span className="metric-label">{t.pathogen_type || 'Pathogen Type'}</span>
+                  <span className="pathogen-type">{isHealthy ? (t.no_disease_detected || 'No Disease Detected') : (diagnosis.pathogen_type || 'Foliar Infection')}</span>
+                </div>
+              </div>
+            </div>
           </div>
 
-          {/* Audio TTS Listen Button */}
-          <SpeechButton textToRead={speechText} />
-        </div>
+          {/* Cultural Prevention & Field Management Card */}
+          {diagnosis.prevention_tip && (
+            <div className="prevention-card card">
+              <div className="prevention-header">
+                <Lightbulb size={20} className="prevention-icon" />
+                <h4 className="prevention-title">
+                  {t.diagnose_prevention || 'Prevention & Cultural Practices'}
+                </h4>
+              </div>
+              <p className="prevention-text">{diagnosis.prevention_tip}</p>
+            </div>
+          )}
 
-        {/* Metrics Bar */}
-        <div className="diagnostic-metrics-row">
-          <ConfidenceRing percentage={diagnosis.confidence} size={96} strokeWidth={8} />
-
-          <div className="metrics-descriptors">
-            <div className="metric-box">
-              <span className="metric-label">{t.severity_level || 'Severity Level'}</span>
-              <span
-                className={`severity-pill ${
-                  isHealthy
-                    ? 'badge-green'
-                    : diagnosis.severity === 'High'
-                    ? 'badge-rust'
-                    : diagnosis.severity === 'Medium'
-                    ? 'badge-gold'
-                    : 'badge-green'
-                }`}
+          {/* Action CTAs */}
+          <div className="diagnose-actions-card card">
+            <h4 className="actions-title">{t.farmer_label ? `${t.farmer_label} - Next Steps` : 'Next Steps for Farmers'}</h4>
+            <div className="actions-grid">
+              <button
+                className="btn-primary dealer-action-btn"
+                onClick={() => navigate('/locate')}
               >
-                {isHealthy ? <CheckCircle2 size={14} /> : diagnosis.severity === 'High' ? <AlertTriangle size={14} /> : null}
-                {isHealthy ? (t.healthy_status || 'Healthy Plant') : `${diagnosis.severity} ${t.severity_level || 'Severity'}`}
-              </span>
+                <MapPin size={18} />
+                <span>{t.diagnose_locate_btn || 'Find Dealers Near Me'}</span>
+              </button>
+
+              <button
+                className="btn-secondary chat-action-btn"
+                onClick={() => navigate('/chat')}
+              >
+                <MessageSquare size={18} />
+                <span>{t.diagnose_chat_btn || 'Ask AI Doctor'}</span>
+              </button>
             </div>
 
-            <div className="metric-box">
-              <span className="metric-label">{t.pathogen_type || 'Pathogen Type'}</span>
-              <span className="pathogen-type">{isHealthy ? (t.no_disease_detected || 'No Disease Detected') : (diagnosis.pathogen_type || 'Foliar Infection')}</span>
+            <button
+              className="new-scan-text-btn"
+              onClick={() => navigate('/scan')}
+            >
+              <RefreshCw size={14} />
+              <span>{t.nav_scan || 'Diagnose another plant or leaf'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Right Column: Treatment Protocol (Organic & Chemical Tabs) */}
+        <div className="diagnose-treatments-col">
+          {/* Treatment Toggle Switcher */}
+          <div className="treatment-section">
+            <div className="treatment-tabs-container">
+              <button
+                className={`treatment-tab-btn ${activeTab === 'organic' ? 'active-organic' : ''}`}
+                onClick={() => setActiveTab('organic')}
+              >
+                <span>🌿 {t.diagnose_organic_tab || 'Organic Remedies'}</span>
+                <span className="tab-count-pill">{diagnosis.organic_cures?.length || 0}</span>
+              </button>
+
+              <button
+                className={`treatment-tab-btn ${activeTab === 'chemical' ? 'active-chemical' : ''}`}
+                onClick={() => setActiveTab('chemical')}
+              >
+                <span>🧪 {t.diagnose_chemical_tab || 'Chemical Controls'}</span>
+                <span className="tab-count-pill">{diagnosis.chemical_cures?.length || 0}</span>
+              </button>
+            </div>
+
+            {/* Treatment Cards List */}
+            <div className="treatments-list">
+              {treatmentsToDisplay.map((step, idx) => (
+                <TreatmentCard key={idx} step={step} type={activeTab} />
+              ))}
             </div>
           </div>
         </div>
-      </div>
-
-      {/* Treatment Toggle Switcher */}
-      <div className="treatment-section">
-        <div className="treatment-tabs-container">
-          <button
-            className={`treatment-tab-btn ${activeTab === 'organic' ? 'active-organic' : ''}`}
-            onClick={() => setActiveTab('organic')}
-          >
-            <span>🌿 {t.diagnose_organic_tab || 'Organic Remedies'}</span>
-            <span className="tab-count-pill">{diagnosis.organic_cures?.length || 0}</span>
-          </button>
-
-          <button
-            className={`treatment-tab-btn ${activeTab === 'chemical' ? 'active-chemical' : ''}`}
-            onClick={() => setActiveTab('chemical')}
-          >
-            <span>🧪 {t.diagnose_chemical_tab || 'Chemical Controls'}</span>
-            <span className="tab-count-pill">{diagnosis.chemical_cures?.length || 0}</span>
-          </button>
-        </div>
-
-        {/* Treatment Cards List */}
-        <div className="treatments-list">
-          {treatmentsToDisplay.map((step, idx) => (
-            <TreatmentCard key={idx} step={step} type={activeTab} />
-          ))}
-        </div>
-      </div>
-
-      {/* Cultural Prevention & Field Management Card */}
-      {diagnosis.prevention_tip && (
-        <div className="prevention-card card">
-          <div className="prevention-header">
-            <Lightbulb size={20} className="prevention-icon" />
-            <h4 className="prevention-title">
-              {t.diagnose_prevention || 'Prevention & Cultural Practices'}
-            </h4>
-          </div>
-          <p className="prevention-text">{diagnosis.prevention_tip}</p>
-        </div>
-      )}
-
-      {/* Action CTAs */}
-      <div className="diagnose-actions-card card">
-        <h4 className="actions-title">{t.farmer_label ? `${t.farmer_label} - Next Steps` : 'Next Steps for Farmers'}</h4>
-        <div className="actions-grid">
-          <button
-            className="btn-primary dealer-action-btn"
-            onClick={() => navigate('/locate')}
-          >
-            <MapPin size={18} />
-            <span>{t.diagnose_locate_btn || 'Find Dealers Near Me'}</span>
-          </button>
-
-          <button
-            className="btn-secondary chat-action-btn"
-            onClick={() => navigate('/chat')}
-          >
-            <MessageSquare size={18} />
-            <span>{t.diagnose_chat_btn || 'Ask AI Doctor'}</span>
-          </button>
-        </div>
-
-        <button
-          className="new-scan-text-btn"
-          onClick={() => navigate('/scan')}
-        >
-          <RefreshCw size={14} />
-          <span>{t.nav_scan || 'Diagnose another plant or leaf'}</span>
-        </button>
       </div>
     </div>
   );

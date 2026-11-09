@@ -78,6 +78,14 @@
   gap: 12px;
 }
 
+@media (min-width: 768px) {
+  .history-cards-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(380px, 1fr));
+    gap: 16px;
+  }
+}
+
 .history-card {
   padding: 16px;
   border-radius: var(--radius-md);

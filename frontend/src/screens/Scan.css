@@ -3,6 +3,13 @@
   padding-bottom: 120px;
 }
 
+@media (min-width: 800px) {
+  .scan-screen {
+    max-width: 760px;
+    margin: 0 auto;
+  }
+}
+
 .scan-header {
   margin-bottom: 16px;
   text-align: center;

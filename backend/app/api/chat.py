@@ -42,7 +42,8 @@ def video_chat_tele_diagnosis(request: VideoChatRequest):
             query=request.query,
             crop=request.crop or "Tomato",
             lang_code=request.lang_code or request.lang or getattr(request, "language", None) or "en",
-            history=request.history or []
+            history=request.history or [],
+            scan_target=request.scan_target or "leaf"
         )
         return VideoChatResponse(**result)
     except Exception as e:

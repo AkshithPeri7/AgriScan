@@ -85,6 +85,7 @@ class VideoChatRequest(BaseModel):
     lang_code: Optional[str] = "en"
     lang: Optional[str] = None
     language: Optional[str] = None
+    scan_target: Optional[str] = "leaf"
     history: Optional[List[Dict[str, Any]]] = []
 
 class VideoChatResponse(BaseModel):

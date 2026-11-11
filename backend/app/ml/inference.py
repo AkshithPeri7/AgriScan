@@ -33,10 +33,13 @@ class CropDiseaseModel:
         # Real-time computer vision leaf texture and lesion analysis
         try:
             image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-            plant_check = detect_leaf_foliage(image)
+            plant_check = detect_leaf_foliage(image, scan_target="leaf")
         except Exception as e:
             logger.warning(f"Leaf image analysis exception: {e}")
-            plant_check = {"is_plant": True, "is_healthy": False, "lesion_ratio": 14.0}
+            plant_check = {"is_plant": False, "is_healthy": False, "reason": "non_plant_object", "lesion_ratio": 0.0}
+
+        if not plant_check.get("is_plant", False):
+            raise ValueError(f"Non-plant image detected ({plant_check.get('reason', 'non_plant_object')})")
 
         # ── 1. HEALTHY LEAF CASE ──────────────────────────────────────────
         # When leaf has minimal or no necrotic lesions, report Healthy Crop!

@@ -1903,6 +1903,30 @@ def generate_chat_llm(
     if lang_meta:
         return lang_meta
 
+    # 0b. Handle non-plant / face / camera object feedback cleanly in Chat
+    msg_low = (message or "").lower()
+    if any(p in msg_low for p in [
+        "my face", "not a plant", "i am not a plant", "i am human", "human face",
+        "telling i am", "detecting my face", "this is a pen", "this is a phone", "not plant"
+    ]):
+        NON_PLANT_CHAT_REPLIES = {
+            "kn": "ಕ್ಷಮಿಸಿ! ಅಗ್ರಿಸ್ಕ್ಯಾನ್ ಕೇವಲ ಬೆಳೆ ಎಲೆಗಳು ಮತ್ತು ಕೃಷಿ ಮಣ್ಣನ್ನು ಮಾತ್ರ ಪರೀಕ್ಷಿಸಲು ವಿನ್ಯಾಸಗೊಳಿಸಲಾಗಿದೆ. ಮಾನವನ ಮುಖ, ಕೈಗಳು ಅಥವಾ ಪೆನ್/ಗೋಡೆಯಂತಹ ವಸ್ತುಗಳಿಗೆ ಯಾವುದೇ ಸಸ್ಯ ರೋಗ ಅಥವಾ ಔಷಧಿ ಅನ್ವಯಿಸುವುದಿಲ್ಲ. ದಯವಿಟ್ಟು ವೀಡಿಯೊ ಕರೆಯಲ್ಲಿ ಕ್ಯಾಮರಾವನ್ನು ನೇರವಾಗಿ ನಿಜವಾದ ಬೆಳೆಯ ಎಲೆಯ ಮುಂದೆ ಹಿಡಿಯಿರಿ.",
+            "te": "క్షమించండి! అగ్రిస్కాన్ కేవలం పంట ఆకులు మరియు వ్యవసాయ నేలను మాత్రమే పరీక్షించడానికి రూపొందించబడింది. మనిషి ముఖం, చేతులు లేదా పెన్/గోడ వంటి వస్తువులకు ఎలాంటి మొక్కల వ్యాధి లేదా మందు వర్తించదు. దయచేసి వీడియో కాల్‌లో కెమెరాను నేరుగా నిజమైన పంట ఆకు ఎదురుగా ఉంచండి.",
+            "hi": "क्षमा करें! एग्रीस्कैन केवल फसल की पत्तियों और खेत की मिट्टी की जांच करने के लिए बनाया गया है। इंसान के चेहरे, हाथ या पेन/दीवार जैसी वस्तुओं पर कोई पौधे का रोग या दवा लागू नहीं होती। कृपया वीडियो कॉल में कैमरे को सीधे असली पौधे की पत्ती के सामने रखें।",
+            "ta": "மன்னிக்கவும்! அக்ரிஸ்கேன் பயிர் இலைகள் மற்றும் மண்ணை மட்டுமே பரிசோதிக்க உருவாக்கப்பட்டது. மனித முகம் அல்லது பிற பொருட்களுக்கு எந்த தாவர மருந்தும் தேவையில்லை. வீடியோ அழைப்பில் கேமராவை நேரடியாக செடியின் இலையின் முன் காட்டவும்.",
+            "en": "I understand — human faces, hands, and everyday objects like pens, desks, or walls are NOT plants and should never be given a crop disease diagnosis or treatment. AgriScan only diagnoses genuine plant leaves (and agricultural soil when Soil Scan is selected). Please point your camera directly at a green crop leaf in bright light during a scan or video call."
+        }
+        return {
+            "reply": NON_PLANT_CHAT_REPLIES.get(lang_code, NON_PLANT_CHAT_REPLIES["en"]),
+            "crop": active_crop,
+            "language": lang_code,
+            "provider": f"AgriScan Vision Safety ({lang_name})",
+            "suggestions": [
+                f"What symptoms indicate {active_crop} disease?",
+                "How should I position a leaf in the camera?"
+            ]
+        }
+
     # 1. Real Google Gemini LLM API Call (if key is configured on server)
     if genai_client and active_gemini_key:
         try:
@@ -1999,7 +2023,8 @@ def analyze_video_frame_multimodal(
     query: Optional[str] = None,
     crop: str = "Tomato",
     lang_code: str = "en",
-    history: Optional[List[Dict[str, str]]] = None
+    history: Optional[List[Dict[str, str]]] = None,
+    scan_target: str = "leaf"
 ) -> Dict[str, Any]:
     """
     Multimodal video frame analysis working like Gemini's Live Video AI Mode.
@@ -2032,11 +2057,16 @@ def analyze_video_frame_multimodal(
         frame_bytes = base64.b64decode(img_data)
         image = Image.open(io.BytesIO(frame_bytes)).convert("RGB")
     except Exception as e:
-        logger.warning(f"Could not decode camera frame, using leaf viewfinder canvas: {e}")
+        logger.warning(f"Could not decode camera frame: {e}")
         image = Image.new("RGB", (64, 64), color=(128, 128, 128))
 
+    # Determine effective scan target (leaf vs soil)
+    effective_target = (scan_target or "leaf").lower().strip()
+    if effective_target != "soil" and intent == "soil" and any(w in q_lower for w in ["analyze", "inspect", "soil sample", "ground condition"]):
+        effective_target = "soil"
+
     # ── COMPUTER VISION PRESENCE CHECK (PLANT / LEAF / SOIL / FACE) ──────
-    plant_check = detect_leaf_foliage(image)
+    plant_check = detect_leaf_foliage(image, scan_target=effective_target)
 
     # ── 1. AGRICULTURAL SOIL / FARM GROUND SCAN ──────────────────────────
     if plant_check.get("is_soil", False):
@@ -2136,16 +2166,20 @@ def analyze_video_frame_multimodal(
             )
             response = model.generate_content([image, prompt])
             spoken_text = response.text.strip()
+            low_sp = spoken_text.lower()
+            is_non_plant_reply = any(kw in low_sp for kw in [
+                "cannot see a plant", "not a plant", "no plant", "human face", "no leaf", "not see a leaf"
+            ])
 
             return {
                 "spoken_response": spoken_text,
-                "detected_pathogen": f"{crop} Foliar Disease",
-                "severity": severity,
-                "confidence": confidence,
-                "bounding_box": [0.25, 0.22, 0.72, 0.78],
+                "detected_pathogen": "None" if is_non_plant_reply else f"{crop} Foliar Disease",
+                "severity": "None" if is_non_plant_reply else severity,
+                "confidence": 0.0 if is_non_plant_reply else confidence,
+                "bounding_box": [] if is_non_plant_reply else [0.25, 0.22, 0.72, 0.78],
                 "provider": "Google Gemini Vision Live",
                 "language": lang_code,
-                "lesion_percentage": lesion_ratio
+                "lesion_percentage": 0.0 if is_non_plant_reply else lesion_ratio
             }
         except Exception as e:
             logger.warning(f"Gemini Vision call failed, falling back to localized engine: {e}")

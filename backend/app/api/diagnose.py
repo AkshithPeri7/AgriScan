@@ -43,17 +43,19 @@ async def diagnose_crop_disease(
     # Reject photos that show a face, room, or non-plant object.
     try:
         pil_img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-        plant_check = detect_leaf_foliage(pil_img)
-        if not plant_check["is_plant"]:
-            no_plant_msg = get_no_plant_spoken_message(plant_check["reason"], lang)
-            raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                detail=no_plant_msg
-            )
-    except HTTPException:
-        raise
     except Exception:
-        pass  # If detector crashes, fall through to normal inference safely
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Could not decode uploaded image. Please upload a valid JPEG, PNG, or WEBP photo."
+        )
+
+    plant_check = detect_leaf_foliage(pil_img, scan_target="leaf")
+    if not plant_check.get("is_plant", False):
+        no_plant_msg = get_no_plant_spoken_message(plant_check.get("reason", "non_plant_object"), lang)
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=no_plant_msg
+        )
     # ─────────────────────────────────────────────────────────────────────
 
     # ML Inference execution (calls stubbed/swappable model)

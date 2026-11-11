@@ -613,8 +613,9 @@ export default function Chat() {
 
     try {
       const historyContext = messages.slice(-5).map((m) => ({ sender: m.sender, text: m.text }));
+      const voiceQueryText = voiceTranscript.trim() || 'Hello, please help with my farming question';
       const response = await sendChatMessage(
-        'Voice query from farmer regarding symptoms and dosages',
+        voiceQueryText,
         selectedCrop,
         selectedLang,
         historyContext,

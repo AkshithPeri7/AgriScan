@@ -155,6 +155,123 @@ const DEMO_LEAF_BASE64 =
 const DEMO_SOIL_BASE64 =
   'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCABAAEADASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDzktt2Tq24NnccY6cCnyEwhVX5k/iHSmCQGX+7v/i64x7UgRZGdyNm3HHXNcR1kj7WCkpkntmmBohcCP7gX6nORTDI2d7Lkemfvf4U5XjEgfdx9DTsAjFgArHdF3OMZoXbEcSPz/dx978e1SKwLMAuW44z0phZCVEHVuq/3vzpDEwrI7u3pl8dPwpY4TGxbfjb14pGAjkjdvlAz8vXb+PekM3lrtHK/wAI9KYhxhdlSJjtXnDYz+lO8vZCXZvk7jHSkkiQh3IxG2Pmz0x7VII1dgXfzGH3jjFK4IYyvJIGeHIP3vm6+lIVZnYMu0P91c56deaYrgylhLj321I0akuy/fTHHpmnsAqpHIVAbO3OOOlOKqyqAu5Bn5c4qOItG4DH92vfFRBBHlj8zJ1Xp1pALKqAqjt65OOlIzIsyvjYecr1x+NSecGRW2evfrTVdFI2Ha56jrTAlwkyxRheHzg56YoZhEUl3eYecHGMU3EZEhXjbjHtTWj3D5Gwnbj7v+NIBZJHkjKiLYvc7s1LPkS4xtX+91/Sq8DSHACZA+6uadGzKzhByMfhTAcEMyhnOQei+lI4eZ3iVMBccZp8ccXzoB1xkc0xJNrIN+Y+ccUAMJUMFSPY46fNnFCeQqJvG7OfUVOis8e7dgH2qAsUiDMv7s/dGfzouAriP7Q24YU4x78UKZFY7zuC/eXp9OamaXcMbtp/iGM/SmOqI2wDKN1T/wCvQgEkiKSApx/dP92nmMRKhAx5ecj60LkHzXXcR/FnGfwpkccWNrJn0fJ5/CkMTO9jIG3sejYxn8KkeRJgXQ/Mv3eOlODsYkUrtJzznOKhMm2Lzd/B+6uKBbDl2iKMFfMPO3nH1qEBFkDRtlx0XHWrDRK8ZYtuYdXxj9KieIwMwSTd0yMYxTA//9k=';
 
+const NO_PLANT_CLIENT_WARNINGS = {
+  face_or_person: {
+    te: 'ఎలాంటి పంట ఆకు లేదా నేల కనిపించడం లేదు. కెమెరాలో ముఖం కనిపిస్తోంది. వ్యాధి నిర్ధారణ కోసం దయచేసి కెమెరాను నేరుగా మొక్క ఆకు ఎదురుగా ఉంచండి.',
+    kn: 'ಯಾವುದೇ ಬೆಳೆಯ ಎಲೆ ಅಥವಾ ಮಣ್ಣು ಕಾಣಿಸುತ್ತಿಲ್ಲ. ಕ್ಯಾಮರಾದಲ್ಲಿ ಮುಖ ಕಾಣಿಸುತ್ತಿದೆ. ರೋಗ ಪತ್ತೆಹಚ್ಚಲು ದಯವಿಟ್ಟು ಕ್ಯಾಮರಾವನ್ನು ನೇರವಾಗಿ ಸಸ್ಯದ ಎಲೆಯ ಮುಂದೆ ಹಿಡಿಯಿರಿ.',
+    hi: 'कोई पौधे की पत्ती या मिट्टी नहीं दिख रही है। कैमरे में चेहरा दिख रहा है। कृपया रोग की जांच के लिए कैमरे को सीधे पौधे की पत्ती के सामने रखें।',
+    ta: 'தாவர இலை அல்லது மண் எதுவும் தெரியவில்லை. கேமராவில் முகம் தெரிகிறது. நோயைக் கண்டறிய கேமராவை செடியின் இலைக்கு நேராகக் காட்டவும்.',
+    en: 'No plant leaf or soil detected. A human face is in view. Please point your camera directly at the crop leaf for diagnosis.'
+  },
+  non_plant_object: {
+    te: 'ఎలాంటి పంట ఆకు లేదా నేల కనిపించడం లేదు. పెన్, గోడ లేదా ఇతర వస్తువులు కనిపిస్తున్నాయి. వ్యాధి నిర్ధారణ కోసం దయచేసి కెమెరాను నేరుగా పంట ఆకు ఎదురుగా ఉంచండి.',
+    kn: 'ಯಾವುದೇ ಬೆಳೆಯ ಎಲೆ ಅಥವಾ ಮಣ್ಣು ಕಾಣಿಸುತ್ತಿಲ್ಲ. ಪೆನ್, ಗೋಡೆ ಅಥವಾ ಇತರ ವಸ್ತುಗಳು ಕಾಣಿಸುತ್ತಿವೆ. ದಯವಿಟ್ಟು ಕ್ಯಾಮರಾವನ್ನು ನೇರವಾಗಿ ಸಸ್ಯದ ಎಲೆಯ ಮುಂದೆ ಹಿಡಿಯಿರಿ.',
+    hi: 'कैमरे में कोई पौधे की पत्ती या मिट्टी दिखाई नहीं दे रही है। कृपया रोग की जांच के लिए कैमरे को सीधे पौधे की पत्ती के सामने रखें।',
+    ta: 'தாவர இலை அல்லது மண் எதுவும் தெரியவில்லை. நோயைக் கண்டறிய கேமராவை செடியின் இலைக்கு நேராகக் காட்டவும்.',
+    en: 'No plant leaf or soil detected. A non-plant object or room background is in view. Please point your camera directly at the crop leaf for diagnosis.'
+  }
+};
+
+function analyzeCanvasClientSide(canvas, targetMode = 'leaf') {
+  try {
+    const w = 64;
+    const h = 64;
+    const temp = document.createElement('canvas');
+    temp.width = w;
+    temp.height = h;
+    const tctx = temp.getContext('2d');
+    tctx.drawImage(canvas, 0, 0, w, h);
+    const data = tctx.getImageData(0, 0, w, h).data;
+
+    let greenCount = 0;
+    let skinCount = 0;
+    let soilCount = 0;
+    let centerSkin = 0;
+    let centerGreen = 0;
+    let centerTotal = 0;
+    const total = w * h;
+
+    for (let i = 0; i < total; i++) {
+      const idx = i * 4;
+      const r = data[idx];
+      const g = data[idx + 1];
+      const b = data[idx + 2];
+
+      const x = i % w;
+      const y = Math.floor(i / w);
+      const inCenter = x >= 16 && x < 48 && y >= 16 && y < 48;
+      if (inCenter) centerTotal++;
+
+      const exg = 2 * g - r - b;
+      const maxC = Math.max(r, g, b);
+      const minC = Math.min(r, g, b);
+      const sat = maxC > 0 ? ((maxC - minC) / maxC) * 255 : 0;
+
+      const isGreen = g >= 35 && g >= r + 6 && g > b * 1.18 && exg >= 26 && sat >= 52;
+      const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
+      const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+      const minR = targetMode === 'soil' ? 95 : 55;
+      const isSkin =
+        !isGreen &&
+        cb >= 74 &&
+        cb <= 130 &&
+        cr >= 132 &&
+        cr <= 178 &&
+        r >= minR &&
+        g >= 35 &&
+        b >= 20 &&
+        r > g &&
+        r - b >= 14;
+      const isSoil =
+        targetMode === 'soil' &&
+        !isGreen &&
+        !isSkin &&
+        r >= 20 &&
+        r <= 115 &&
+        g >= 14 &&
+        g <= 85 &&
+        b >= 10 &&
+        b <= 65 &&
+        r > g &&
+        g >= b;
+
+      if (isGreen) {
+        greenCount++;
+        if (inCenter) centerGreen++;
+      } else if (isSkin) {
+        skinCount++;
+        if (inCenter) centerSkin++;
+      } else if (isSoil) {
+        soilCount++;
+      }
+    }
+
+    const greenRatio = greenCount / total;
+    const skinRatio = skinCount / total;
+    const soilRatio = soilCount / total;
+    const centerSkinRatio = centerSkin / Math.max(centerTotal, 1);
+    const centerGreenRatio = centerGreen / Math.max(centerTotal, 1);
+
+    const hasOverwhelmingLeaf = greenRatio >= 0.25 && centerGreenRatio >= 0.2 && greenRatio > skinRatio * 1.5;
+    if ((skinRatio >= 0.08 || centerSkinRatio >= 0.1) && !hasOverwhelmingLeaf) {
+      return { isPlant: false, reason: 'face_or_person' };
+    }
+    if (targetMode === 'soil') {
+      if (soilRatio >= 0.22 && skinRatio < 0.06) return { isPlant: true, isSoil: true };
+      return { isPlant: false, reason: skinRatio >= 0.05 ? 'face_or_person' : 'non_plant_object' };
+    }
+    if (greenRatio >= 0.08 && greenRatio > skinRatio * 1.5) {
+      return { isPlant: true, isSoil: false };
+    }
+    return {
+      isPlant: false,
+      reason: skinRatio >= 0.05 || centerSkinRatio >= 0.07 ? 'face_or_person' : 'non_plant_object'
+    };
+  } catch (_) {
+    return { isPlant: false, reason: 'non_plant_object' };
+  }
+}
+
 function generateDynamicFallback(crop, lang, query) {
   const q = (query || '').toLowerCase();
   const isSoil = q.includes('soil') || q.includes('ground') || q.includes('మట్టి') || q.includes('నేల') || q.includes('ಮಣ್ಣು') || q.includes('मिट्टी') || q.includes('மண்') || q.includes('മണ്ണ്') || q.includes('माती') || q.includes('ਮਿੱਟੀ');
@@ -253,6 +370,7 @@ export default function VideoCallModal({ isOpen, onClose }) {
 
   // Multi-target scanning & inspection state
   const [scanTarget, setScanTarget] = useState('leaf'); // 'leaf' or 'soil'
+  const scanTargetRef = useRef('leaf');
   const [uploadedImage, setUploadedImage] = useState(null);
 
   // Real-time AI state
@@ -279,12 +397,17 @@ export default function VideoCallModal({ isOpen, onClose }) {
     isMutedRef.current = isMuted;
   }, [isMuted]);
 
+  useEffect(() => {
+    scanTargetRef.current = scanTarget;
+  }, [scanTarget]);
+
   // Complete, leak-proof resource cleanup
   const cleanupResources = () => {
     isOpenRef.current = false;
     isMutedRef.current = true;
     setUploadedImage(null);
     setScanTarget('leaf');
+    scanTargetRef.current = 'leaf';
 
     // 1. Unhook and terminate Speech Recognition
     if (recognitionRef.current) {
@@ -502,7 +625,7 @@ export default function VideoCallModal({ isOpen, onClose }) {
   };
 
   // Capture Live Frame Snapshot from Canvas and Stream to Multimodal Backend
-  const captureAndAnalyzeFrame = async (question, overrideBase64 = null) => {
+  const captureAndAnalyzeFrame = async (question, overrideBase64 = null, overrideTarget = null) => {
     // Hard guard: prevent concurrent calls from speech + button + any other trigger
     if (!isOpenRef.current || isAnalyzingRef.current) return;
 
@@ -513,10 +636,18 @@ export default function VideoCallModal({ isOpen, onClose }) {
     stopAllSpeech();
     setIsAiSpeaking(false);
 
+    const activeTarget = overrideTarget || scanTargetRef.current || 'leaf';
     let frameBase64 = overrideBase64 || uploadedImage || '';
+    let capturedFromLiveCamera = false;
 
     if (!frameBase64) {
-      if (videoRef.current && canvasRef.current && stream) {
+      if (
+        videoRef.current &&
+        canvasRef.current &&
+        streamRef.current &&
+        videoRef.current.readyState >= 2 &&
+        videoRef.current.videoWidth > 0
+      ) {
         const video = videoRef.current;
         const canvas = canvasRef.current;
         canvas.width = video.videoWidth || 640;
@@ -524,13 +655,14 @@ export default function VideoCallModal({ isOpen, onClose }) {
         const ctx = canvas.getContext('2d');
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
         frameBase64 = canvas.toDataURL('image/jpeg', 0.85);
+        capturedFromLiveCamera = true;
       } else {
-        // Fallback demo image matching the chosen scan target
-        frameBase64 = scanTarget === 'soil' ? DEMO_SOIL_BASE64 : DEMO_LEAF_BASE64;
+        // Fallback demo image matching the chosen scan target ONLY when camera is unavailable
+        frameBase64 = activeTarget === 'soil' ? DEMO_SOIL_BASE64 : DEMO_LEAF_BASE64;
       }
     }
 
-    const defaultQ = scanTarget === 'soil'
+    const defaultQ = activeTarget === 'soil'
       ? `Analyze the agricultural soil and ground condition for ${selectedCrop}`
       : `Diagnose the symptoms visible in this plant leaf`;
 
@@ -539,7 +671,9 @@ export default function VideoCallModal({ isOpen, onClose }) {
         frameBase64,
         question || defaultQ,
         selectedCrop,
-        selectedLang
+        selectedLang,
+        [],
+        activeTarget
       );
 
       // Verify modal is still active before updating state or speaking
@@ -566,6 +700,22 @@ export default function VideoCallModal({ isOpen, onClose }) {
     } catch (err) {
       console.warn('Video frame AI inference fallback:', err);
       if (!isOpenRef.current) return;
+
+      // Client-side computer vision check so offline fallback NEVER misclassifies a face or object as a plant!
+      if (capturedFromLiveCamera && canvasRef.current) {
+        const localCheck = analyzeCanvasClientSide(canvasRef.current, activeTarget);
+        if (!localCheck.isPlant) {
+          const warnGroup = NO_PLANT_CLIENT_WARNINGS[localCheck.reason] || NO_PLANT_CLIENT_WARNINGS.non_plant_object;
+          const warnMsg = warnGroup[selectedLang] || warnGroup.en;
+          setDetectedData(null);
+          setAiSpokenText(warnMsg);
+          if (!isAiMuted && isOpenRef.current) {
+            speakAiResponse(warnMsg);
+          }
+          return;
+        }
+      }
+
       const fallbackSpeech = generateDynamicFallback(selectedCrop, selectedLang, question);
       setAiSpokenText(fallbackSpeech);
       if (!isAiMuted && isOpenRef.current) {
@@ -711,8 +861,9 @@ export default function VideoCallModal({ isOpen, onClose }) {
             className={`target-pill-btn ${scanTarget === 'leaf' && !uploadedImage ? 'active' : ''}`}
             onClick={() => {
               setScanTarget('leaf');
+              scanTargetRef.current = 'leaf';
               setUploadedImage(null);
-              captureAndAnalyzeFrame(`Diagnose the plant leaf foliage for ${selectedCrop}`);
+              captureAndAnalyzeFrame(`Diagnose the plant leaf foliage for ${selectedCrop}`, null, 'leaf');
             }}
           >
             <span>🌿</span> {selectedLang === 'te' ? 'ఆకు స్కాన్' : selectedLang === 'kn' ? 'ಎಲೆ ಸ್ಕ್ಯಾನ್' : selectedLang === 'hi' ? 'पत्ती स्कैन' : selectedLang === 'ta' ? 'இலை ஸ்கேன்' : 'Scan Leaf'}
@@ -723,8 +874,9 @@ export default function VideoCallModal({ isOpen, onClose }) {
             className={`target-pill-btn ${scanTarget === 'soil' && !uploadedImage ? 'active' : ''}`}
             onClick={() => {
               setScanTarget('soil');
+              scanTargetRef.current = 'soil';
               setUploadedImage(null);
-              captureAndAnalyzeFrame(`Analyze the agricultural soil and ground condition for ${selectedCrop}`);
+              captureAndAnalyzeFrame(`Analyze the agricultural soil and ground condition for ${selectedCrop}`, null, 'soil');
             }}
           >
             <span>🟫</span> {selectedLang === 'te' ? 'నేల / మట్టి స్కాన్' : selectedLang === 'kn' ? 'ಮಣ್ಣು ಸ್ಕ್ಯಾನ್' : selectedLang === 'hi' ? 'मिट्टी स्कैन' : selectedLang === 'ta' ? 'மண் ஸ்கேன்' : 'Scan Soil'}

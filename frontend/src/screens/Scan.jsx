@@ -131,28 +131,58 @@ export default function Scan() {
     }
   };
 
-  // Quick Sample Leaf Selector
+  // Quick Sample Leaf Selector (draws real JPEG on canvas so Python PIL CV detector works accurately)
   const handlePickSampleLeaf = (sample) => {
     chooseCrop(sample.crop);
-    // Create an SVG-based simulated leaf image file with clear green leaf contours
-    const spotsSvg = sample.isHealthy
-      ? `<path d="M200 120 Q160 160 140 180 M200 180 Q150 220 130 250 M200 150 Q240 190 260 210 M200 220 Q250 260 270 280" stroke="#1B5E20" stroke-width="3" fill="none" opacity="0.6"/>`
-      : `<circle cx="170" cy="180" r="18" fill="#5A3A1C" opacity="0.8"/>
-         <circle cx="230" cy="220" r="22" fill="#703612" opacity="0.85"/>
-         <circle cx="190" cy="260" r="12" fill="#42250E" opacity="0.9"/>`;
+    const canvas = document.createElement('canvas');
+    canvas.width = 400;
+    canvas.height = 400;
+    const ctx = canvas.getContext('2d');
 
-    const svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
-      <rect width="100%" height="100%" fill="#EAEFE5"/>
-      <path d="M200 40 C100 120 80 280 200 360 C320 280 300 120 200 40 Z" fill="${sample.color}"/>
-      <line x1="200" y1="40" x2="200" y2="360" stroke="#1B5E20" stroke-width="4"/>
-      ${spotsSvg}
-      <text x="200" y="385" font-family="sans-serif" font-size="14" font-weight="bold" text-anchor="middle" fill="#22301C">${sample.name}</text>
-    </svg>`;
-    const blob = new Blob([svgString], { type: 'image/svg+xml' });
-    const file = new File([blob], `${sample.crop.toLowerCase()}_sample_leaf.svg`, { type: 'image/svg+xml' });
-    setSelectedFile(file);
-    setPreviewUrl(URL.createObjectURL(blob));
-    setAnalysisError(null);
+    // Soft background
+    ctx.fillStyle = '#EAEFE5';
+    ctx.fillRect(0, 0, 400, 400);
+
+    // Leaf body
+    ctx.fillStyle = sample.color;
+    ctx.beginPath();
+    ctx.moveTo(200, 40);
+    ctx.bezierCurveTo(100, 120, 80, 280, 200, 360);
+    ctx.bezierCurveTo(320, 280, 300, 120, 200, 40);
+    ctx.fill();
+
+    // Central vein
+    ctx.strokeStyle = '#1B5E20';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(200, 40);
+    ctx.lineTo(200, 360);
+    ctx.stroke();
+
+    if (!sample.isHealthy) {
+      // Realistic necrotic spots
+      const spots = [
+        [170, 180, 18, '#5A3A1C'],
+        [230, 220, 22, '#703612'],
+        [190, 260, 14, '#42250E'],
+        [165, 225, 12, '#3D220D']
+      ];
+      spots.forEach(([cx, cy, r, col]) => {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
+
+    canvas.toBlob((blob) => {
+      if (blob) {
+        const file = new File([blob], `${sample.crop.toLowerCase()}_sample_leaf.jpg`, { type: 'image/jpeg' });
+        setSelectedFile(file);
+        setPreviewUrl(URL.createObjectURL(blob));
+        setAnalysisError(null);
+      }
+    }, 'image/jpeg', 0.92);
   };
 
   // Retake or Clear Photo

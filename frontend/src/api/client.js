@@ -99,7 +99,7 @@ export async function sendChatMessage(message, crop = 'Tomato', langCode = 'en',
 /**
  * Gemini Live Multimodal AI Video Call: Sends live camera frame snapshot + voice query
  */
-export async function sendVideoFrameChat(frameBase64, query, crop = 'Tomato', langCode = 'en', history = []) {
+export async function sendVideoFrameChat(frameBase64, query, crop = 'Tomato', langCode = 'en', history = [], scanTarget = 'leaf') {
   const response = await fetch(`${API_BASE_URL}/video-chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -108,6 +108,7 @@ export async function sendVideoFrameChat(frameBase64, query, crop = 'Tomato', la
       query: query || 'What do you observe on this foliage?',
       crop,
       lang_code: langCode,
+      scan_target: scanTarget,
       history
     }),
   });

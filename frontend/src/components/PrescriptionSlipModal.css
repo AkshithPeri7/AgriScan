@@ -1,0 +1,1012 @@
+/* ==========================================================================
+   AgriScan — Professional AI Agricultural Assessment Report Stylesheet
+   Supports:
+     - On-screen zoomable high-contrast clinical preview
+     - Multi-page A4 portrait printing without clipped text or ugly splits
+     - Full 13-language Unicode rendering & Urdu RTL layout
+     - Pure white-paper background for physical printing & vector PDF saving
+   ========================================================================== */
+
+/* 1. Modal Overlay & Dialog Container */
+.rx-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  background: rgba(0, 0, 0, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5rem;
+  overflow-y: auto;
+  box-sizing: border-box;
+}
+
+.rx-modal-content {
+  background: #0f1c12;
+  border: 1px solid rgba(197, 243, 107, 0.35);
+  border-radius: 18px;
+  width: 100%;
+  max-width: 980px;
+  max-height: 94vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7);
+  box-sizing: border-box;
+}
+
+/* RTL Support */
+.rx-modal-content.rtl-layout {
+  direction: rtl;
+  text-align: right;
+}
+
+/* 2. Top Sticky Action Toolbar (No-Print) */
+.rx-top-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  padding: 0.9rem 1.5rem;
+  background: #142418;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  flex-shrink: 0;
+}
+
+.toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: #f5faef;
+  font-weight: 700;
+  font-size: 0.95rem;
+  letter-spacing: -0.01em;
+}
+
+.text-lime {
+  color: #c5f36b;
+}
+
+.toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+/* Zoom Controls */
+.zoom-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 8px;
+  padding: 2px 6px;
+}
+
+.btn-zoom {
+  background: transparent;
+  border: none;
+  color: #ffffff;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  border-radius: 4px;
+  transition: background 0.15s ease;
+}
+
+.btn-zoom:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.zoom-display {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #c5f36b;
+  min-width: 38px;
+  text-align: center;
+}
+
+/* Action Buttons */
+.btn-toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  transition: all 0.2s ease;
+}
+
+.btn-print-pdf {
+  background: linear-gradient(135deg, #16a34a, #15803d);
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(22, 163, 74, 0.3);
+}
+
+.btn-print-pdf:hover {
+  background: linear-gradient(135deg, #22c55e, #16a34a);
+  transform: translateY(-1px);
+}
+
+.btn-share {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.btn-share:hover {
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(197, 243, 107, 0.4);
+}
+
+.btn-close-modal {
+  background: none;
+  border: none;
+  color: rgba(255, 255, 255, 0.65);
+  cursor: pointer;
+  padding: 0.35rem;
+  margin-left: 0.4rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  transition: all 0.15s ease;
+}
+
+.btn-close-modal:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.15);
+}
+
+/* 3. Printable Sheet Canvas Wrapper */
+.rx-printable-sheet-wrapper {
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 2rem 1.5rem;
+  background: #1e2e21;
+  display: flex;
+  justify-content: center;
+  flex: 1;
+}
+
+/* The High-Contrast Crisp White Assessment Document */
+.rx-prescription-sheet {
+  background: #ffffff;
+  color: #0f172a;
+  width: 100%;
+  max-width: 860px;
+  min-height: 1100px;
+  padding: 2.75rem 3rem;
+  border-radius: 8px;
+  box-shadow: 0 6px 30px rgba(0, 0, 0, 0.4);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "IBM Plex Sans", Helvetica, Arial, sans-serif;
+  box-sizing: border-box;
+  line-height: 1.55;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* 4. Report Header */
+.rx-report-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 2px solid #0f172a;
+}
+
+.rx-header-brand {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.rx-brand-icon {
+  font-size: 2.4rem;
+  line-height: 1;
+}
+
+.rx-main-heading {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #14532d;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+}
+
+.rx-sub-heading {
+  margin: 0.25rem 0 0 0;
+  font-size: 0.84rem;
+  color: #475569;
+  font-weight: 500;
+}
+
+.rx-header-meta-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+
+.rx-ref-pill,
+.rx-date-pill,
+.rx-lang-pill {
+  font-size: 0.78rem;
+  color: #1e293b;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  padding: 0.25rem 0.65rem;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+/* Provisional Notice Banner */
+.rx-provisional-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  background: #fffbeb;
+  border: 1.5px solid #f59e0b;
+  color: #92400e;
+  padding: 0.85rem 1.15rem;
+  border-radius: 8px;
+  margin: 1.25rem 0;
+  box-sizing: border-box;
+}
+
+.banner-alert-icon {
+  color: #d97706;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.banner-text .banner-badge {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #b45309;
+  margin-bottom: 0.25rem;
+}
+
+.banner-text p {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  font-weight: 500;
+  color: #78350f;
+}
+
+/* 5. Generic Section Card Layout */
+.rx-section-card {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid #e2e8f0;
+}
+
+.rx-section-title {
+  margin: 0 0 0.85rem 0;
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #14532d;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rx-nomargin {
+  margin: 0 !important;
+}
+
+/* Cultivator & Specimen Metadata Grid */
+.rx-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+}
+
+.rx-meta-item {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.65rem 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.meta-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.meta-value {
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.font-highlight {
+  color: #15803d;
+  font-weight: 800;
+}
+
+/* 6. Diagnostic Evidence & Observation Section */
+.rx-evidence-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.5rem;
+}
+
+.rx-specimen-photo-box {
+  width: 150px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.rx-specimen-img {
+  width: 150px;
+  height: 150px;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 2px solid #cbd5e1;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.rx-specimen-placeholder {
+  width: 150px;
+  height: 150px;
+  border-radius: 10px;
+  background: #f0fdf4;
+  border: 2px dashed #86efac;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #166534;
+  text-align: center;
+  padding: 8px;
+  box-sizing: border-box;
+}
+
+.specimen-caption {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: #64748b;
+  text-align: center;
+}
+
+.rx-evidence-details {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.rx-condition-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.rx-condition-tag {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #64748b;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rx-disease-heading {
+  margin: 0.2rem 0;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #0f172a;
+  letter-spacing: -0.02em;
+}
+
+.rx-latin-name {
+  font-size: 0.82rem;
+  font-style: italic;
+  color: #64748b;
+}
+
+.rx-severity-container {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.2rem;
+  flex-shrink: 0;
+}
+
+.rx-severity-pill {
+  font-size: 0.78rem;
+  font-weight: 800;
+  padding: 0.35rem 0.85rem;
+  border-radius: 9999px;
+  letter-spacing: 0.02em;
+}
+
+.rx-severity-pill.severity-healthy {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+}
+
+.rx-severity-pill.severity-low {
+  background: #f0fdf4;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+
+.rx-severity-pill.severity-medium {
+  background: #fef9c3;
+  color: #854d0e;
+  border: 1px solid #fde047;
+}
+
+.rx-severity-pill.severity-high,
+.rx-severity-pill.severity-critical {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+}
+
+.rx-severity-sub {
+  font-size: 0.72rem;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.rx-confidence-strip {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #f8fafc;
+  padding: 0.4rem 0.75rem;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  font-size: 0.78rem;
+}
+
+.conf-label {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.conf-value {
+  color: #15803d;
+  font-weight: 700;
+}
+
+.rx-observations-box {
+  background: #fdfdfd;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 0.65rem 0.85rem;
+}
+
+.obs-title {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: #334155;
+  text-transform: uppercase;
+  margin-bottom: 0.3rem;
+}
+
+.obs-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.82rem;
+  color: #1e293b;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+/* 7. Detailed Findings & Limitations */
+.rx-agronomic-note {
+  background: #f0fdf4;
+  border-left: 3.5px solid #22c55e;
+  padding: 0.65rem 0.95rem;
+  border-radius: 0 6px 6px 0;
+  font-size: 0.84rem;
+  color: #166534;
+  margin-bottom: 0.75rem;
+}
+
+.rx-limitations-box {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 0.65rem 0.95rem;
+  font-size: 0.78rem;
+  color: #475569;
+  line-height: 1.45;
+}
+
+/* 8. Recommended Care Protocols */
+.rx-protocol-header {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.rx-big-symbol {
+  font-family: serif;
+  font-size: 2.2rem;
+  font-weight: bold;
+  color: #15803d;
+  line-height: 1;
+}
+
+.rx-protocol-sub {
+  font-size: 0.76rem;
+  color: #64748b;
+  font-weight: 500;
+}
+
+/* Healthy Leaf Box */
+.rx-healthy-protocol-box {
+  background: #f0fdf4;
+  border: 1.5px solid #86efac;
+  border-radius: 10px;
+  padding: 1.25rem;
+}
+
+.healthy-badge-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.4rem;
+}
+
+.healthy-badge-row h4 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #14532d;
+}
+
+.healthy-desc {
+  margin: 0 0 0.85rem 0;
+  font-size: 0.82rem;
+  color: #166534;
+  line-height: 1.45;
+}
+
+.healthy-steps-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  font-size: 0.84rem;
+  color: #14532d;
+  font-weight: 600;
+}
+
+/* Care Step Cards */
+.rx-care-steps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.rx-care-step-card {
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+  border: 1.5px solid #e2e8f0;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.rx-care-step-card.card-organic {
+  background: #f7fee7;
+  border-color: #bef264;
+}
+
+.rx-care-step-card.card-chemical {
+  background: #fefce8;
+  border-color: #fde047;
+}
+
+.step-card-header {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+
+.step-number-badge {
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+}
+
+.step-pill {
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 0.2rem 0.55rem;
+  border-radius: 9999px;
+  text-transform: uppercase;
+}
+
+.organic-pill {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+}
+
+.chemical-pill {
+  background: #ffedd5;
+  color: #9a3412;
+  border: 1px solid #fed7aa;
+}
+
+.step-action-title {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #0f172a;
+  flex: 1;
+}
+
+.step-card-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px 14px;
+}
+
+.step-grid-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.col-full {
+  grid-column: span 2;
+}
+
+.col-label {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #64748b;
+  text-transform: uppercase;
+}
+
+.col-val {
+  font-size: 0.84rem;
+  color: #1e293b;
+}
+
+.col-subtext {
+  font-size: 0.68rem;
+  color: #94a3b8;
+  font-style: italic;
+}
+
+.font-bold {
+  font-weight: 700;
+}
+
+/* 9. Safety Checklist Grid */
+.rx-checklist-grid {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 16px;
+  font-size: 0.78rem;
+  color: #334155;
+  line-height: 1.45;
+  font-weight: 500;
+}
+
+/* 10. Report Footer & Non-Endorsement Disclaimer */
+.rx-report-footer {
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 2px solid #e2e8f0;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.rx-footer-advisory-box {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 0.85rem 1rem;
+}
+
+.footer-disclaimer-title {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #15803d;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.3rem;
+}
+
+.footer-disclaimer-body {
+  margin: 0;
+  font-size: 0.74rem;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.rx-footer-audit-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.85rem;
+  font-size: 0.7rem;
+  color: #94a3b8;
+  font-weight: 600;
+}
+
+/* 11. Share Confirmation Dialog */
+.rx-share-dialog-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.75);
+  z-index: 999999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.rx-share-dialog {
+  background: #111f14;
+  border: 1px solid rgba(197, 243, 107, 0.4);
+  border-radius: 16px;
+  width: 100%;
+  max-width: 520px;
+  padding: 1.5rem;
+  color: #f5faef;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.8);
+  box-sizing: border-box;
+}
+
+.share-dialog-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.share-dialog-header h3 {
+  margin: 0;
+  font-size: 1.1rem;
+  color: #c5f36b;
+}
+
+.share-dialog-header button {
+  background: none;
+  border: none;
+  color: #94a3b8;
+  cursor: pointer;
+}
+
+.share-dialog-desc {
+  font-size: 0.8rem;
+  color: #cbd5e1;
+  line-height: 1.4;
+  margin: 0 0 1rem 0;
+}
+
+.share-preview-box {
+  background: #08120a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 0.85rem;
+  max-height: 200px;
+  overflow-y: auto;
+  margin-bottom: 1.25rem;
+}
+
+.share-preview-box pre {
+  margin: 0;
+  font-family: inherit;
+  font-size: 0.76rem;
+  color: #e2f0d9;
+  white-space: pre-wrap;
+  line-height: 1.45;
+}
+
+.share-dialog-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.btn-dialog-copy,
+.btn-dialog-whatsapp,
+.btn-dialog-cancel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: none;
+  transition: all 0.15s ease;
+}
+
+.btn-dialog-copy {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.btn-dialog-whatsapp {
+  background: #25d366;
+  color: #ffffff;
+}
+
+.btn-dialog-cancel {
+  background: transparent;
+  color: #94a3b8;
+}
+
+/* 12. Responsive Breakpoints for Tablet & Mobile */
+@media (max-width: 768px) {
+  .rx-modal-backdrop {
+    padding: 0.5rem;
+  }
+
+  .rx-prescription-sheet {
+    padding: 1.5rem 1.25rem;
+  }
+
+  .rx-report-header {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .rx-header-meta-card {
+    align-items: flex-start;
+  }
+
+  .rx-meta-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .rx-evidence-layout {
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .rx-specimen-photo-box {
+    width: 100%;
+    align-items: center;
+  }
+
+  .step-card-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .col-full {
+    grid-column: span 1;
+  }
+
+  .rx-checklist-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   13. Standard A4 Print Stylesheet (Pure White Document, Zero Waste, Crisp PDF)
+   ========================================================================== */
+@media print {
+  /* Set A4 Portrait Dimensions with Clean Margins */
+  @page {
+    size: A4 portrait;
+    margin: 12mm 15mm 15mm 15mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  /* Hide the rest of the application */
+  body * {
+    visibility: hidden;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  /* Reset Modal Overlay Containers for Printing */
+  .rx-modal-backdrop {
+    position: static !important;
+    background: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  .rx-modal-content {
+    background: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    overflow: visible !important;
+  }
+
+  .rx-printable-sheet-wrapper {
+    background: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+
+  /* Make only the report canvas and its children visible */
+  .rx-prescription-sheet,
+  .rx-prescription-sheet * {
+    visibility: visible;
+  }
+
+  .rx-prescription-sheet {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    transform: none !important; /* Disables on-screen zoom for genuine 1:1 A4 printing */
+  }
+
+  /* Ensure card sections don't get sliced across page breaks */
+  .rx-section-card,
+  .rx-care-step-card,
+  .rx-provisional-banner,
+  .rx-report-header,
+  .rx-report-footer {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .rx-care-step-card {
+    border: 1px solid #cbd5e1 !important;
+    background: #fdfdfd !important;
+  }
+}

@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { diagnoseCrop } from '../api/client';
+import { getCropDisplayName } from '../utils/cropNames';
 import {
   Camera,
   Upload,
@@ -24,32 +25,115 @@ const SAMPLE_LEAVES = [
 ];
 
 export default function Scan() {
-  const { t, selectedCrop, selectedLang, chooseCrop, cropsCatalog, setLatestDiagnosis } = useApp();
+  const {
+    t,
+    selectedCrop,
+    selectedLang,
+    chooseCrop,
+    cropsCatalog,
+    setLatestDiagnosis,
+    farmerUser,
+    openAuthModal,
+    isGuest,
+    guestScanCount,
+    guestScansRemaining,
+    isGuestLimitReached,
+    openGuestLimitModal,
+    refreshGuestQuota,
+    updateGuestQuotaState
+  } = useApp();
   const navigate = useNavigate();
 
   // Mode: 'camera' or 'upload'
   const [mode, setMode] = useState('camera');
+  const [scanTarget, setScanTarget] = useState('leaf'); // 'leaf' or 'soil'
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [facingMode, setFacingMode] = useState('environment'); // 'environment' or 'user'
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [analysisError, setAnalysisError] = useState(null);
   const [scanningPhase, setScanningPhase] = useState('Initializing scan...');
+
+
+
+  useEffect(() => {
+    let timer = null;
+    if (isAnalyzing) {
+      setElapsedSeconds(0);
+      timer = setInterval(() => {
+        setElapsedSeconds((prev) => prev + 1);
+      }, 1000);
+    } else {
+      setElapsedSeconds(0);
+    }
+    return () => {
+      if (timer) clearInterval(timer);
+    };
+  }, [isAnalyzing]);
 
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const fileInputRef = useRef(null);
   const streamRef = useRef(null);
+  const isMountedRef = useRef(true);
+  const cameraRequestIdRef = useRef(0);
+  const modeRef = useRef(mode);
+  const previewUrlRef = useRef(previewUrl);
 
-  // Start Camera Stream
+  // Stop Camera completely & release hardware immediately
+  const stopCamera = () => {
+    cameraRequestIdRef.current++;
+
+    if (streamRef.current) {
+      try {
+        const tracks = streamRef.current.getTracks() || [];
+        tracks.forEach((track) => {
+          try {
+            track.stop();
+            track.enabled = false;
+          } catch (_) {}
+        });
+      } catch (_) {}
+      streamRef.current = null;
+    }
+
+    if (videoRef.current) {
+      try {
+        const activeStream = videoRef.current.srcObject;
+        if (activeStream && activeStream.getTracks) {
+          activeStream.getTracks().forEach((track) => {
+            try {
+              track.stop();
+              track.enabled = false;
+            } catch (_) {}
+          });
+        }
+        videoRef.current.pause();
+        videoRef.current.srcObject = null;
+      } catch (_) {}
+    }
+
+    setIsCameraActive(false);
+  };
+
+  // Start Camera Stream with race-condition guard
   const startCamera = async (facing = facingMode) => {
+    // 1. Stop any existing stream first to cancel prior in-flight requests cleanly
+    stopCamera();
+
+    // 2. Generate a fresh requestId for THIS invocation
+    const requestId = ++cameraRequestIdRef.current;
     setCameraError(null);
+
+    // 3. Do not spin up camera if component unmounted, or user is in upload mode or photo preview
+    if (!isMountedRef.current || modeRef.current !== 'camera' || previewUrlRef.current) {
+      return;
+    }
+
     try {
-      if (streamRef.current) {
-        streamRef.current.getTracks().forEach((t) => t.stop());
-      }
       const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: facing,
@@ -58,30 +142,62 @@ export default function Scan() {
         },
         audio: false
       });
+
+      // 4. If user unmounted, switched tabs, or entered photo mode while getUserMedia was resolving
+      if (
+        requestId !== cameraRequestIdRef.current ||
+        !isMountedRef.current ||
+        modeRef.current !== 'camera' ||
+        previewUrlRef.current
+      ) {
+        stream.getTracks().forEach((track) => {
+          try {
+            track.stop();
+            track.enabled = false;
+          } catch (_) {}
+        });
+        return;
+      }
+
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
+        videoRef.current.play().catch(() => {});
       }
       setIsCameraActive(true);
     } catch (err) {
-      console.warn('Camera stream request failed:', err);
-      setCameraError('Camera access unavailable. Please switch to file upload or try a sample leaf below.');
-      setIsCameraActive(false);
-      setMode('upload');
+      if (requestId === cameraRequestIdRef.current && isMountedRef.current) {
+        console.warn('Camera stream request failed:', err);
+        setCameraError('Camera access unavailable. Please switch to file upload or try a sample leaf below.');
+        setIsCameraActive(false);
+        setMode('upload');
+      }
     }
   };
 
-  // Stop Camera
-  const stopCamera = () => {
-    if (streamRef.current) {
-      streamRef.current.getTracks().forEach((t) => t.stop());
-      streamRef.current = null;
-    }
-    setIsCameraActive(false);
-  };
-
+  // Ensure video element receives stream once mounted
   useEffect(() => {
-    if (mode === 'camera') {
+    if (videoRef.current && streamRef.current && mode === 'camera' && !previewUrl) {
+      videoRef.current.srcObject = streamRef.current;
+      videoRef.current.play().catch(() => {});
+    }
+  }, [mode, previewUrl, isCameraActive]);
+
+  // Mount/Unmount lifecycle: guarantee hardware camera turns off on unmount
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      stopCamera();
+    };
+  }, []);
+
+  // Sync refs and manage camera state whenever mode, facingMode, or preview changes
+  useEffect(() => {
+    modeRef.current = mode;
+    previewUrlRef.current = previewUrl;
+
+    if (mode === 'camera' && !previewUrl) {
       startCamera(facingMode);
     } else {
       stopCamera();
@@ -90,9 +206,9 @@ export default function Scan() {
     return () => {
       stopCamera();
     };
-  }, [mode, facingMode]);
+  }, [mode, facingMode, previewUrl]);
 
-  // Capture Snapshot from Camera
+  // Capture Snapshot from Camera (stops camera immediately upon taking photo)
   const handleCapturePhoto = () => {
     if (!videoRef.current || !canvasRef.current) return;
 
@@ -104,12 +220,16 @@ export default function Scan() {
     const ctx = canvas.getContext('2d');
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
+    // Turn off camera hardware immediately so light turns off right away
+    stopCamera();
+
     canvas.toBlob((blob) => {
-      if (blob) {
+      if (blob && isMountedRef.current) {
         const file = new File([blob], `leaf_capture_${Date.now()}.jpg`, { type: 'image/jpeg' });
         setSelectedFile(file);
-        setPreviewUrl(URL.createObjectURL(blob));
-        stopCamera();
+        const url = URL.createObjectURL(blob);
+        setPreviewUrl(url);
+        previewUrlRef.current = url;
       }
     }, 'image/jpeg', 0.92);
   };
@@ -118,21 +238,27 @@ export default function Scan() {
   const handleToggleFacingMode = () => {
     const nextFacing = facingMode === 'environment' ? 'user' : 'environment';
     setFacingMode(nextFacing);
-    startCamera(nextFacing);
+    if (!previewUrl) {
+      startCamera(nextFacing);
+    }
   };
 
   // File Upload Handlers
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
     if (file) {
+      stopCamera();
       setSelectedFile(file);
-      setPreviewUrl(URL.createObjectURL(file));
+      const url = URL.createObjectURL(file);
+      setPreviewUrl(url);
+      previewUrlRef.current = url;
       setAnalysisError(null);
     }
   };
 
-  // Quick Sample Leaf Selector (draws real JPEG on canvas so Python PIL CV detector works accurately)
+  // Quick Sample Leaf Selector (stops camera immediately)
   const handlePickSampleLeaf = (sample) => {
+    stopCamera();
     chooseCrop(sample.crop);
     const canvas = document.createElement('canvas');
     canvas.width = 400;
@@ -176,53 +302,112 @@ export default function Scan() {
     }
 
     canvas.toBlob((blob) => {
-      if (blob) {
+      if (blob && isMountedRef.current) {
         const file = new File([blob], `${sample.crop.toLowerCase()}_sample_leaf.jpg`, { type: 'image/jpeg' });
         setSelectedFile(file);
-        setPreviewUrl(URL.createObjectURL(blob));
+        const url = URL.createObjectURL(blob);
+        setPreviewUrl(url);
+        previewUrlRef.current = url;
         setAnalysisError(null);
       }
     }, 'image/jpeg', 0.92);
   };
 
-  // Retake or Clear Photo
+  // Retake or Clear Photo - returns to live camera if in camera mode
   const handleRetake = () => {
     setSelectedFile(null);
     setPreviewUrl(null);
+    previewUrlRef.current = null;
     setAnalysisError(null);
     if (mode === 'camera') {
-      startCamera();
+      startCamera(facingMode);
+    }
+  };
+
+  const handleSwitchTarget = (target) => {
+    setScanTarget(target);
+    setSelectedFile(null);
+    setPreviewUrl(null);
+    previewUrlRef.current = null;
+    setAnalysisError(null);
+    if (mode === 'camera') {
+      startCamera(facingMode);
     }
   };
 
   // Submit to POST /api/diagnose
   const handleRunDiagnosis = async () => {
-    if (!selectedFile) {
-      setAnalysisError(t.center_leaf || 'Please take a leaf photo or upload an image first.');
+    if (isGuest && isGuestLimitReached) {
+      stopCamera();
+      openGuestLimitModal();
       return;
     }
 
+    if (!selectedFile || isAnalyzing) {
+      if (!selectedFile) {
+        setAnalysisError(
+          scanTarget === 'soil'
+            ? (t.center_soil || 'Please take a soil photo or upload an image first.')
+            : (t.center_leaf || 'Please take a leaf photo or upload an image first.')
+        );
+      }
+      return;
+    }
+
+    stopCamera();
     setIsAnalyzing(true);
     setAnalysisError(null);
 
-    // Dynamic scanning progress phases
-    setScanningPhase('Extracting leaf texture & morphology...');
-    const t1 = setTimeout(() => setScanningPhase('Analyzing foliar chlorosis & lesion margins...'), 700);
-    const t2 = setTimeout(() => setScanningPhase('Correlating symptoms with ICAR pathogen database...'), 1400);
+    // 4 Progressive real stages corresponding to processing lifecycle
+    setScanningPhase(t.stage_preparing_image || 'Preparing image...');
+    const t1 = setTimeout(() => {
+      if (isMountedRef.current) setScanningPhase(t.stage_analyzing_photo || 'Analyzing photograph...');
+    }, 1200);
+    const t2 = setTimeout(() => {
+      if (isMountedRef.current) setScanningPhase(t.stage_generating_recs || 'Generating recommendations...');
+    }, 6000);
+    const t3 = setTimeout(() => {
+      if (isMountedRef.current) setScanningPhase(t.stage_preparing_results || 'Preparing results...');
+    }, 16000);
 
     try {
-      const result = await diagnoseCrop(selectedFile, selectedCrop, selectedLang);
+      const result = await diagnoseCrop(
+        selectedFile,
+        scanTarget === 'soil' ? 'Farm Soil' : selectedCrop,
+        selectedLang,
+        scanTarget,
+        { userId: farmerUser?.id || null }
+      );
       clearTimeout(t1);
       clearTimeout(t2);
-      setLatestDiagnosis(result);
+      clearTimeout(t3);
+
+      if (result.guest_quota) {
+        updateGuestQuotaState(result.guest_quota);
+      } else {
+        refreshGuestQuota();
+      }
+
+      setLatestDiagnosis({
+        ...result,
+        image_preview: previewUrl,
+        scan_target: scanTarget
+      });
       navigate('/diagnose');
     } catch (err) {
       clearTimeout(t1);
       clearTimeout(t2);
-      console.error('Diagnosis failed:', err);
-      setAnalysisError(err.message || 'Diagnosis failed. Please check backend connection.');
+      clearTimeout(t3);
+      if (err.code === 'GUEST_SCAN_LIMIT_REACHED' || err.message?.includes('GUEST_SCAN_LIMIT_REACHED')) {
+        refreshGuestQuota();
+        openGuestLimitModal();
+        return;
+      }
+      setAnalysisError(err.message || 'Diagnosis failed. Please check connection or retake photo.');
     } finally {
-      setIsAnalyzing(false);
+      if (isMountedRef.current) {
+        setIsAnalyzing(false);
+      }
     }
   };
 
@@ -233,10 +418,32 @@ export default function Scan() {
 
       {/* Screen Title */}
       <div className="scan-header">
-        <h2 className="scan-title">{t.nav_scan || 'Scan Crop Foliage'}</h2>
+        <h2 className="scan-title">
+          {scanTarget === 'soil' ? (t.nav_scan_soil || 'Inspect Farm Soil Surface') : (t.nav_scan || 'Scan Crop Foliage')}
+        </h2>
         <p className="scan-subtitle">
-          {t.scan_subtitle || 'Align leaf surface within frame under bright, natural lighting'}
+          {scanTarget === 'soil'
+            ? (t.scan_soil_subtitle || 'Align soil surface within frame under bright daylight to inspect moisture and texture')
+            : (t.scan_subtitle || 'Align leaf surface within frame under bright, natural lighting')}
         </p>
+      </div>
+
+      {/* Target Switcher: Crop Foliage vs Farm Soil */}
+      <div className="mode-toggle-pill target-toggle-pill" style={{ marginBottom: '12px' }}>
+        <button
+          type="button"
+          className={`mode-btn ${scanTarget === 'leaf' ? 'active' : ''}`}
+          onClick={() => handleSwitchTarget('leaf')}
+        >
+          <span>🌿 {t.scan_target_leaf || t.target_leaf || 'Crop Foliage'}</span>
+        </button>
+        <button
+          type="button"
+          className={`mode-btn ${scanTarget === 'soil' ? 'active' : ''}`}
+          onClick={() => handleSwitchTarget('soil')}
+        >
+          <span>🌱 {t.scan_target_soil || t.target_soil || 'Farm Soil'}</span>
+        </button>
       </div>
 
       {/* Mode Switcher Tabs */}
@@ -264,24 +471,51 @@ export default function Scan() {
         </button>
       </div>
 
-      {/* Active Crop Selection Selector */}
-      <div className="crop-selector-box">
-        <label htmlFor="cropSelect" className="crop-select-label">
-          {t.crop_under_diagnosis || 'Crop Under Diagnosis:'}
-        </label>
-        <select
-          id="cropSelect"
-          className="crop-select-dropdown"
-          value={selectedCrop}
-          onChange={(e) => chooseCrop(e.target.value)}
-        >
-          {cropsCatalog.map((c) => (
-            <option key={c.id} value={c.name}>
-              {c.icon} {c.name} ({c.scientific})
-            </option>
-          ))}
-        </select>
-      </div>
+      {/* Mode Specific Selectors */}
+      {scanTarget === 'leaf' ? (
+        /* Crop Foliage Mode: Mandatory Crop Selector */
+        <div className="crop-selector-box">
+          <label htmlFor="cropSelect" className="crop-select-label">
+            {t.crop_under_diagnosis || 'Crop Under Diagnosis:'}
+          </label>
+          <select
+            id="cropSelect"
+            className="crop-select-dropdown"
+            value={selectedCrop}
+            onChange={(e) => chooseCrop(e.target.value)}
+          >
+            {cropsCatalog.map((c) => (
+              <option key={c.id} value={c.name}>
+                {c.icon} {getCropDisplayName(c.name, selectedLang)} ({c.scientific})
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : (
+        /* Farm Soil Mode: Clean Soil Scan Viewfinder (No crop dropdown required) */
+        <div className="card" style={{ padding: '14px 18px', marginBottom: '14px', background: 'var(--bg-surface)', border: '1px solid var(--border-subtle)', borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+            <span style={{ fontSize: '1.4rem' }}>🌱</span>
+            <div>
+              <strong style={{ fontSize: '0.92rem', color: 'var(--leaf-green-dark)', display: 'block' }}>
+                {t.soil_scan_banner_title || 'Farm Soil Surface & Tilth Inspection'}
+              </strong>
+              <span style={{ fontSize: '0.78rem', color: 'var(--ink-secondary)' }}>
+                {t.soil_scan_banner_sub || 'No crop dropdown needed. Focus camera on exposed field soil to inspect texture, moisture and structure.'}
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={() => navigate('/crop-planner')}
+            style={{ fontSize: '0.8rem', padding: '7px 14px', borderRadius: '8px', border: '1px solid var(--border-strong)', background: 'var(--bg-subtle)', color: 'var(--ink-primary)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+          >
+            <span>🌾</span>
+            <span>{t.open_crop_planner || 'Crop Planner & Sowing →'}</span>
+          </button>
+        </div>
+      )}
 
       {/* Viewport Card */}
       <div className="scan-viewport-card card">
@@ -291,7 +525,7 @@ export default function Scan() {
             <div className="scanning-line" />
             <div className="scanning-spinner-box">
               <RefreshCw size={36} className="spin-slow text-leaf" />
-              <p className="scanning-phase-text">{scanningPhase}</p>
+              <p className="scanning-phase-text">{scanningPhase} ({elapsedSeconds}s)</p>
             </div>
           </div>
         )}
@@ -318,7 +552,7 @@ export default function Scan() {
               <div className="corner-tr" />
               <div className="corner-bl" />
               <div className="corner-br" />
-              <span className="reticle-hint">{t.center_leaf || 'Center leaf here'}</span>
+              <span className="reticle-hint">{scanTarget === 'soil' ? (t.center_soil || 'Center farm soil here') : (t.center_leaf || 'Center leaf here')}</span>
             </div>
 
             {/* In-viewfinder Controls */}
@@ -334,7 +568,7 @@ export default function Scan() {
               <button
                 className="viewfinder-capture-btn"
                 onClick={handleCapturePhoto}
-                title={t.scan_tab || "Capture Photo"}
+                title={t.camera_capture || "Capture Photo"}
               >
                 <div className="capture-inner-circle" />
               </button>
@@ -390,15 +624,38 @@ export default function Scan() {
         </div>
       </div>
 
-      {/* Primary Action Button */}
+      {/* Primary Action Button & Guest Quota Indicator */}
       <div className="scan-footer-action">
+        {isGuest && (
+          <div
+            className={`scan-guest-quota-badge ${isGuestLimitReached ? 'limit-reached' : ''}`}
+            onClick={isGuestLimitReached ? openGuestLimitModal : undefined}
+            style={{ cursor: isGuestLimitReached ? 'pointer' : 'default' }}
+          >
+            <span className="scan-guest-dot" />
+            <span>
+              {guestScansRemaining === 2
+                ? (t.guest_2_free_scans || 'Guest Mode — 2 Free AI Scans')
+                : guestScansRemaining === 1
+                ? (t.guest_1_scan_remaining || '1 free scan remaining')
+                : (t.guest_0_scans_remaining || 'Scan limit reached (0 remaining)')}
+            </span>
+          </div>
+        )}
+
         <button
-          className="btn-primary diagnose-submit-btn"
-          onClick={handleRunDiagnosis}
-          disabled={!selectedFile || isAnalyzing}
+          className={`btn-primary diagnose-submit-btn ${isGuest && isGuestLimitReached ? 'limit-btn' : ''}`}
+          onClick={isGuest && isGuestLimitReached ? openGuestLimitModal : handleRunDiagnosis}
+          disabled={(!selectedFile && !(isGuest && isGuestLimitReached)) || isAnalyzing}
         >
           <Sparkles size={18} />
-          <span>{isAnalyzing ? (t.analyzing_leaf || 'Analyzing Pathogen...') : (t.scan_cta || 'Diagnose Leaf Disease')}</span>
+          <span>
+            {isAnalyzing
+              ? (scanTarget === 'soil' ? (t.analyzing_soil || 'Analyzing Soil Surface...') : (t.analyzing_leaf || 'Analyzing Pathogen...'))
+              : isGuest && isGuestLimitReached
+              ? (t.guest_limit_title || 'Limit Reached · Create Account')
+              : (scanTarget === 'soil' ? (t.scan_soil_cta || 'Assess Farm Soil') : (t.scan_cta || 'Diagnose Leaf Disease'))}
+          </span>
         </button>
       </div>
     </div>

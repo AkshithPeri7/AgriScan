@@ -1,0 +1,1839 @@
+/* ==========================================================================
+   AgriScan — Multi-Theme Glassmorphism Design System
+   Themes:
+     - Forest Dark (Default Obsidian Field)
+     - Natural Light (Warm Botanical & Crisp Linen)
+     - Lush Emerald (Vibrant Crop Fields & Mint)
+     - Golden Harvest (Warm Amber Wheat & Agrarian Sun)
+   ========================================================================== */
+
+/* --------------------------------------------------------------------------
+   0. Global Base & Geometry
+   -------------------------------------------------------------------------- */
+:root {
+  --halvo-bg-img: url('https://images.unsplash.com/photo-1625246333195-78d9c38ad449?auto=format&fit=crop&w=2560&q=85');
+  --halvo-radius-lg: 24px;
+  --halvo-radius-md: 16px;
+  --halvo-radius-sm: 12px;
+  --halvo-radius-pill: 9999px;
+  --halvo-blur: blur(24px) saturate(160%);
+  --halvo-transition: all 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  --halvo-amber: #f9c74f;
+  --halvo-rust: #f94144;
+  --halvo-cyan: #4cc9f0;
+}
+
+/* --------------------------------------------------------------------------
+   1. Theme Palettes: Forest Dark (Default)
+   -------------------------------------------------------------------------- */
+:root,
+[data-theme="dark"],
+.app-shell[data-theme="dark"] {
+  --halvo-bg-color: #06140b;
+  --halvo-overlay-gradient: linear-gradient(135deg, rgba(5, 18, 10, 0.88) 0%, rgba(8, 25, 14, 0.70) 50%, rgba(3, 14, 7, 0.90) 100%);
+  --halvo-header-bg: rgba(7, 22, 13, 0.76);
+  --halvo-glass: rgba(14, 32, 20, 0.72);
+  --halvo-glass-card: linear-gradient(135deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.025) 100%);
+  --halvo-glass-card-hover: linear-gradient(135deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.045) 100%);
+  --halvo-glass-elevated: linear-gradient(145deg, rgba(24, 48, 30, 0.78) 0%, rgba(12, 28, 17, 0.88) 100%);
+  --halvo-glass-border: rgba(255, 255, 255, 0.15);
+  --halvo-glass-border-hover: rgba(197, 243, 107, 0.50);
+  --halvo-glass-border-glow: rgba(197, 243, 107, 0.75);
+
+  --halvo-text-main: #f5faef;
+  --halvo-text-heading: #ffffff;
+  --halvo-text-muted: rgba(235, 246, 230, 0.78);
+  --halvo-text-dim: rgba(220, 240, 215, 0.52);
+
+  --halvo-brand-title: #ffffff;
+  --halvo-input-bg: rgba(4, 18, 10, 0.55);
+  --halvo-input-text: #ffffff;
+  --halvo-input-border: rgba(225, 245, 220, 0.22);
+
+  --halvo-lime: #c5f36b;
+  --halvo-lime-hover: #d7ff80;
+  --halvo-lime-dark: #091d10;
+  --halvo-lime-glow: rgba(197, 243, 107, 0.38);
+  --halvo-lime-gradient: linear-gradient(135deg, #d4ff70 0%, #a6ea38 100%);
+
+  --halvo-shadow: 0 20px 50px rgba(0, 0, 0, 0.38), 0 8px 16px rgba(0, 0, 0, 0.22);
+  --halvo-shadow-hover: 0 28px 65px rgba(0, 0, 0, 0.48), 0 12px 24px rgba(0, 0, 0, 0.30);
+  --halvo-ambient-1: rgba(197, 243, 107, 0.12);
+  --halvo-ambient-2: rgba(76, 201, 240, 0.08);
+  --halvo-ambient-3: rgba(142, 210, 38, 0.09);
+
+  --halvo-dock-bg: rgba(14, 28, 18, 0.72);
+  --halvo-dock-border: rgba(255, 255, 255, 0.14);
+
+  --bg-primary: #06140b;
+  --bg-surface: rgba(14, 32, 20, 0.72);
+  --bg-surface-elevated: rgba(22, 48, 30, 0.82);
+  --bg-subtle: rgba(255, 255, 255, 0.08);
+  --ink-primary: #f5faef;
+  --ink-secondary: rgba(235, 246, 230, 0.85);
+  --ink-muted: rgba(220, 240, 215, 0.68);
+  --border-subtle: rgba(255, 255, 255, 0.15);
+  --border-strong: rgba(197, 243, 107, 0.40);
+  --leaf-green-light: #c5f36b;
+  --leaf-green-dark: #8ed226;
+  --leaf-green-glow: rgba(197, 243, 107, 0.30);
+  --rust-accent: #ff6b6b;
+  --rust-light: rgba(255, 107, 107, 0.16);
+  --rust-glow: rgba(255, 107, 107, 0.32);
+  --gold-accent: #ffd166;
+  --gold-light: rgba(255, 209, 102, 0.16);
+  --gold-glow: rgba(255, 209, 102, 0.30);
+}
+
+/* --------------------------------------------------------------------------
+   Theme: Natural Light (Warm Botanical & Crisp Linen)
+   -------------------------------------------------------------------------- */
+[data-theme="light"],
+.app-shell[data-theme="light"] {
+  --halvo-bg-color: #f1f5ec;
+  --halvo-overlay-gradient: linear-gradient(135deg, rgba(246, 249, 242, 0.94) 0%, rgba(235, 242, 228, 0.85) 50%, rgba(246, 249, 242, 0.96) 100%);
+  --halvo-header-bg: rgba(246, 249, 242, 0.88);
+  --halvo-glass: rgba(255, 255, 255, 0.90);
+  --halvo-glass-card: linear-gradient(135deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 252, 245, 0.82) 100%);
+  --halvo-glass-card-hover: linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.90) 100%);
+  --halvo-glass-elevated: linear-gradient(145deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 246, 235, 0.90) 100%);
+  --halvo-glass-border: rgba(30, 60, 40, 0.14);
+  --halvo-glass-border-hover: rgba(46, 125, 50, 0.45);
+  --halvo-glass-border-glow: rgba(70, 160, 75, 0.35);
+
+  --halvo-text-main: #14281d;
+  --halvo-text-heading: #0f2415;
+  --halvo-text-muted: #38523f;
+  --halvo-text-dim: #5f7564;
+
+  --halvo-brand-title: #10341c;
+  --halvo-input-bg: rgba(255, 255, 255, 0.94);
+  --halvo-input-text: #14281d;
+  --halvo-input-border: rgba(30, 60, 40, 0.22);
+
+  --halvo-lime: #c5f36b;
+  /* Always vibrant lime for Lucid active pill */
+  --halvo-lime-hover: #b4e850;
+  --halvo-lime-dark: #091d10;
+  --halvo-lime-glow: rgba(180, 240, 70, 0.45);
+  --halvo-lime-gradient: linear-gradient(135deg, #c5f36b 0%, #a4e630 100%);
+
+  --halvo-shadow: 0 14px 34px rgba(35, 55, 30, 0.08), 0 4px 10px rgba(35, 55, 30, 0.04);
+  --halvo-shadow-hover: 0 20px 48px rgba(35, 55, 30, 0.14), 0 8px 18px rgba(35, 55, 30, 0.06);
+  --halvo-ambient-1: rgba(90, 160, 60, 0.10);
+  --halvo-ambient-2: rgba(45, 125, 60, 0.06);
+  --halvo-ambient-3: rgba(180, 210, 60, 0.08);
+
+  --halvo-dock-bg: rgba(16, 32, 22, 0.82);
+  --halvo-dock-border: rgba(255, 255, 255, 0.18);
+
+  --bg-primary: #f1f5ec;
+  --bg-surface: #ffffff;
+  --bg-surface-elevated: #ffffff;
+  --bg-subtle: #e5ece0;
+  --ink-primary: #14281d;
+  --ink-secondary: #38523f;
+  --ink-muted: #5f7564;
+  --border-subtle: rgba(30, 60, 40, 0.14);
+  --border-strong: rgba(30, 60, 40, 0.26);
+  --leaf-green-light: #2d7a3e;
+  --leaf-green-dark: #1b5e20;
+  --leaf-green-glow: rgba(45, 122, 62, 0.20);
+  --rust-accent: #c0392b;
+  --rust-light: rgba(192, 57, 43, 0.12);
+  --rust-glow: rgba(192, 57, 43, 0.25);
+  --gold-accent: #d97706;
+  --gold-light: rgba(217, 119, 6, 0.14);
+  --gold-glow: rgba(217, 119, 6, 0.25);
+}
+
+/* --------------------------------------------------------------------------
+   Theme: Lush Emerald (Vibrant Crop Fields & Mint)
+   -------------------------------------------------------------------------- */
+[data-theme="emerald"],
+.app-shell[data-theme="emerald"] {
+  --halvo-bg-color: #021a10;
+  --halvo-overlay-gradient: linear-gradient(135deg, rgba(2, 26, 16, 0.92) 0%, rgba(4, 42, 26, 0.74) 50%, rgba(1, 20, 12, 0.94) 100%);
+  --halvo-header-bg: rgba(2, 26, 16, 0.82);
+  --halvo-glass: rgba(4, 32, 20, 0.75);
+  --halvo-glass-card: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(3, 30, 19, 0.65) 100%);
+  --halvo-glass-card-hover: linear-gradient(135deg, rgba(16, 185, 129, 0.22) 0%, rgba(5, 38, 24, 0.75) 100%);
+  --halvo-glass-elevated: linear-gradient(145deg, rgba(16, 185, 129, 0.20) 0%, rgba(2, 24, 15, 0.85) 100%);
+  --halvo-glass-border: rgba(52, 211, 153, 0.26);
+  --halvo-glass-border-hover: rgba(52, 211, 153, 0.60);
+  --halvo-glass-border-glow: rgba(52, 211, 153, 0.75);
+
+  --halvo-text-main: #e8faf1;
+  --halvo-text-heading: #ffffff;
+  --halvo-text-muted: rgba(180, 235, 210, 0.84);
+  --halvo-text-dim: rgba(120, 195, 160, 0.62);
+
+  --halvo-brand-title: #ffffff;
+  --halvo-input-bg: rgba(2, 24, 15, 0.65);
+  --halvo-input-text: #ffffff;
+  --halvo-input-border: rgba(52, 211, 153, 0.32);
+
+  --halvo-lime: #c5f36b;
+  /* Exact vibrant lime for Lucid active pill */
+  --halvo-lime-hover: #d7ff80;
+  --halvo-lime-dark: #072214;
+  --halvo-lime-glow: rgba(197, 243, 107, 0.38);
+  --halvo-lime-gradient: linear-gradient(135deg, #34d399 0%, #059669 100%);
+
+  --halvo-shadow: 0 20px 50px rgba(0, 0, 0, 0.42), 0 8px 16px rgba(0, 0, 0, 0.25);
+  --halvo-shadow-hover: 0 28px 65px rgba(0, 0, 0, 0.50), 0 12px 24px rgba(0, 0, 0, 0.32);
+  --halvo-ambient-1: rgba(16, 185, 129, 0.16);
+  --halvo-ambient-2: rgba(52, 211, 153, 0.12);
+  --halvo-ambient-3: rgba(5, 150, 105, 0.14);
+
+  --halvo-dock-bg: rgba(3, 26, 16, 0.75);
+  --halvo-dock-border: rgba(52, 211, 153, 0.24);
+
+  --bg-primary: #021a10;
+  --bg-surface: rgba(3, 30, 19, 0.75);
+  --bg-surface-elevated: rgba(5, 42, 27, 0.85);
+  --bg-subtle: rgba(52, 211, 153, 0.12);
+  --ink-primary: #e8faf1;
+  --ink-secondary: rgba(180, 235, 210, 0.85);
+  --ink-muted: rgba(120, 195, 160, 0.68);
+  --border-subtle: rgba(52, 211, 153, 0.22);
+  --border-strong: rgba(52, 211, 153, 0.45);
+  --leaf-green-light: #34d399;
+  --leaf-green-dark: #10b981;
+  --leaf-green-glow: rgba(52, 211, 153, 0.28);
+  --rust-accent: #fb923c;
+  --rust-light: rgba(251, 146, 60, 0.14);
+  --rust-glow: rgba(251, 146, 60, 0.30);
+  --gold-accent: #fbbf24;
+  --gold-light: rgba(251, 191, 36, 0.14);
+  --gold-glow: rgba(251, 191, 36, 0.30);
+}
+
+/* --------------------------------------------------------------------------
+   Theme: Golden Harvest (Warm Amber Wheat & Agrarian Sun)
+   -------------------------------------------------------------------------- */
+[data-theme="harvest"],
+.app-shell[data-theme="harvest"] {
+  --halvo-bg-color: #191207;
+  --halvo-overlay-gradient: linear-gradient(135deg, rgba(25, 18, 7, 0.92) 0%, rgba(42, 28, 11, 0.74) 50%, rgba(18, 12, 5, 0.94) 100%);
+  --halvo-header-bg: rgba(28, 19, 8, 0.85);
+  --halvo-glass: rgba(35, 24, 10, 0.75);
+  --halvo-glass-card: linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(36, 24, 10, 0.68) 100%);
+  --halvo-glass-card-hover: linear-gradient(135deg, rgba(245, 158, 11, 0.20) 0%, rgba(45, 30, 12, 0.78) 100%);
+  --halvo-glass-elevated: linear-gradient(145deg, rgba(245, 158, 11, 0.18) 0%, rgba(32, 20, 8, 0.88) 100%);
+  --halvo-glass-border: rgba(245, 158, 11, 0.26);
+  --halvo-glass-border-hover: rgba(245, 158, 11, 0.60);
+  --halvo-glass-border-glow: rgba(245, 158, 11, 0.75);
+
+  --halvo-text-main: #fdf6e7;
+  --halvo-text-heading: #fff7eb;
+  --halvo-text-muted: rgba(245, 220, 175, 0.85);
+  --halvo-text-dim: rgba(220, 180, 120, 0.62);
+
+  --halvo-brand-title: #fff7eb;
+  --halvo-input-bg: rgba(24, 16, 7, 0.65);
+  --halvo-input-text: #ffffff;
+  --halvo-input-border: rgba(245, 158, 11, 0.32);
+
+  --halvo-lime: #c5f36b;
+  /* Exact vibrant lime for Lucid active pill */
+  --halvo-lime-hover: #d7ff80;
+  --halvo-lime-dark: #1f1406;
+  --halvo-lime-glow: rgba(197, 243, 107, 0.38);
+  --halvo-lime-gradient: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+
+  --halvo-shadow: 0 20px 50px rgba(0, 0, 0, 0.44), 0 8px 16px rgba(0, 0, 0, 0.26);
+  --halvo-shadow-hover: 0 28px 65px rgba(0, 0, 0, 0.52), 0 12px 24px rgba(0, 0, 0, 0.32);
+  --halvo-ambient-1: rgba(245, 158, 11, 0.16);
+  --halvo-ambient-2: rgba(251, 191, 36, 0.12);
+  --halvo-ambient-3: rgba(217, 119, 6, 0.14);
+
+  --halvo-dock-bg: rgba(30, 20, 8, 0.78);
+  --halvo-dock-border: rgba(245, 158, 11, 0.26);
+
+  --bg-primary: #191207;
+  --bg-surface: rgba(35, 24, 10, 0.75);
+  --bg-surface-elevated: rgba(45, 30, 12, 0.85);
+  --bg-subtle: rgba(245, 158, 11, 0.12);
+  --ink-primary: #fdf6e7;
+  --ink-secondary: rgba(245, 220, 175, 0.85);
+  --ink-muted: rgba(220, 180, 120, 0.68);
+  --border-subtle: rgba(245, 158, 11, 0.22);
+  --border-strong: rgba(245, 158, 11, 0.45);
+  --leaf-green-light: #f59e0b;
+  --leaf-green-dark: #d97706;
+  --leaf-green-glow: rgba(245, 158, 11, 0.25);
+  --gold-accent: #f59e0b;
+  --gold-light: rgba(245, 158, 11, 0.14);
+  --gold-glow: rgba(245, 158, 11, 0.35);
+  --rust-accent: #ea580c;
+  --rust-light: rgba(234, 88, 12, 0.14);
+  --rust-glow: rgba(234, 88, 12, 0.30);
+}
+
+/* --------------------------------------------------------------------------
+   2. Atmospheric Background Layer
+   -------------------------------------------------------------------------- */
+.app-shell {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--halvo-bg-color, #06140b) !important;
+  color: var(--halvo-text-main);
+  min-height: 100vh;
+  transition: background-color 0.4s ease, color 0.3s ease;
+}
+
+/* Agricultural photo backdrop with dynamic theme gradient */
+.app-shell::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    var(--halvo-overlay-gradient),
+    var(--page-bg, var(--halvo-bg-img)) center/cover no-repeat;
+  transform: scale(1.02);
+  transition: background 0.4s ease-in-out, background-image 0.5s ease-in-out;
+}
+
+/* Dedicated Screen-Specific Agricultural Photography */
+.app-shell.page-home::before,
+.app-shell:has(.home-screen)::before {
+  background-image:
+    var(--halvo-overlay-gradient),
+    url('https://images.unsplash.com/photo-1625246333195-78d9c38ad449?auto=format&fit=crop&w=2560&q=85');
+}
+
+.app-shell.page-scan::before,
+.app-shell:has(.scan-screen)::before {
+  background-image:
+    var(--halvo-overlay-gradient),
+    url('https://images.unsplash.com/photo-1500937386664-56d1dfef3854?auto=format&fit=crop&w=2560&q=85');
+}
+
+.app-shell.page-diagnose::before,
+.app-shell:has(.diagnose-screen)::before {
+  background-image:
+    var(--halvo-overlay-gradient),
+    url('https://images.unsplash.com/photo-1530836369250-ef72a3f5cda8?auto=format&fit=crop&w=2560&q=85');
+}
+
+.app-shell.page-locate::before,
+.app-shell:has(.locate-screen)::before {
+  background-image:
+    var(--halvo-overlay-gradient),
+    url('https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=2560&q=85');
+}
+
+.app-shell.page-history::before,
+.app-shell:has(.history-screen)::before {
+  background-image:
+    var(--halvo-overlay-gradient),
+    url('https://images.unsplash.com/photo-1592982537447-7440770cbfc9?auto=format&fit=crop&w=2560&q=85');
+}
+
+.app-shell.page-chat::before,
+.app-shell:has(.chat-screen)::before {
+  background-image:
+    var(--halvo-overlay-gradient),
+    url('https://images.unsplash.com/photo-1595974482597-4b8da8879bc5?auto=format&fit=crop&w=2560&q=85');
+}
+
+/* Ambient Radial Light Spheres */
+.app-shell::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 16% 22%, var(--halvo-ambient-1) 0%, transparent 45%),
+    radial-gradient(circle at 84% 68%, var(--halvo-ambient-2) 0%, transparent 40%),
+    radial-gradient(circle at 50% 92%, var(--halvo-ambient-3) 0%, transparent 50%);
+  transition: background 0.4s ease;
+}
+
+/* --------------------------------------------------------------------------
+   3. Floating Top Navigation Header
+   -------------------------------------------------------------------------- */
+.app-header {
+  background: var(--halvo-header-bg) !important;
+  border-bottom: 1px solid var(--halvo-glass-border) !important;
+  backdrop-filter: var(--halvo-blur) !important;
+  -webkit-backdrop-filter: var(--halvo-blur) !important;
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  padding: 12px 0;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  transition: background 0.3s ease, border-color 0.3s ease;
+}
+
+.brand-title {
+  font-family: var(--font-serif) !important;
+  color: var(--halvo-brand-title) !important;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+
+.brand-logo {
+  width: 34px !important;
+  height: 34px !important;
+  border-radius: 11px !important;
+  background: var(--halvo-btn-gradient, #c5f36b) !important;
+  color: var(--halvo-btn-text, #0c2010) !important;
+  display: grid !important;
+  place-items: center !important;
+  box-shadow: 0 4px 14px rgba(180, 240, 70, 0.42) !important;
+}
+
+.brand-crop-tag {
+  color: var(--halvo-lime) !important;
+  font-size: 0.70rem;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+}
+
+/* --------------------------------------------------------------------------
+   4. Lucid Liquid Glass Segmented Navigation Dock (codeandchill.store/components/lucid)
+   -------------------------------------------------------------------------- */
+.desktop-nav-tabs,
+.lucid-dock {
+  position: relative !important;
+  isolation: isolate !important;
+  background: var(--halvo-dock-bg, rgba(14, 28, 18, 0.72)) !important;
+  border: 1px solid var(--halvo-dock-border, rgba(255, 255, 255, 0.14)) !important;
+  border-radius: 9999px !important;
+  padding: 4px 6px !important;
+  gap: clamp(3px, 0.4vw, 6px) !important;
+  backdrop-filter: blur(20px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  display: inline-flex !important;
+  align-items: center !important;
+}
+
+/* 1. The Signature Lucid Gliding Lime Indicator (Fluid Physical Glide) */
+.lucid-indicator {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  pointer-events: none !important;
+  z-index: 1 !important;
+  background: #c5f36b !important;
+  border-radius: 9999px !important;
+  box-shadow: 0 4px 18px rgba(180, 240, 70, 0.45), 0 1px 2px rgba(0, 0, 0, 0.18) !important;
+  /* Buttery smooth physical spring transition curve */
+  transition: transform 0.36s cubic-bezier(0.16, 1, 0.3, 1),
+    width 0.36s cubic-bezier(0.16, 1, 0.3, 1),
+    height 0.36s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.20s ease !important;
+  will-change: transform, width;
+}
+
+/* Specular top rim highlight on the gliding pill */
+.lucid-indicator::after {
+  content: "" !important;
+  position: absolute !important;
+  top: 1px !important;
+  left: 10px !important;
+  right: 10px !important;
+  height: 42% !important;
+  border-radius: 9999px 9999px 50% 50% !important;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0) 100%) !important;
+  pointer-events: none !important;
+}
+
+/* 2. Frosted Hover Refraction Pill */
+.lucid-hover-pill {
+  position: absolute !important;
+  top: 0 !important;
+  left: 0 !important;
+  pointer-events: none !important;
+  z-index: 1 !important;
+  background: rgba(255, 255, 255, 0.09) !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  border-radius: 9999px !important;
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    width 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    height 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.18s ease !important;
+  will-change: transform, width;
+}
+
+/* 3. Segmented Navigation Links */
+.desktop-nav-link {
+  position: relative !important;
+  z-index: 2 !important;
+  color: rgba(235, 246, 230, 0.82) !important;
+  border-radius: 9999px !important;
+  padding: 7px clamp(10px, 0.85vw, 15px) !important;
+  font-size: clamp(0.79rem, 0.82vw, 0.85rem) !important;
+  font-weight: 600 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  white-space: nowrap !important;
+  text-decoration: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  transition: color 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.desktop-nav-link svg {
+  transition: stroke 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+    color 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.desktop-nav-link:hover {
+  color: #ffffff !important;
+  background: transparent !important;
+}
+
+/* When Active, text smoothly transforms to dark obsidian */
+.desktop-nav-link.active {
+  color: #091d10 !important;
+  font-weight: 750 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.desktop-nav-link.active svg {
+  color: #091d10 !important;
+  stroke: #091d10 !important;
+}
+
+/* Fallback background only before Javascript aligns the indicator */
+.desktop-nav-tabs:not(.is-ready) .desktop-nav-link.active {
+  background: #c5f36b !important;
+  box-shadow: 0 4px 18px rgba(180, 240, 70, 0.45), 0 1px 2px rgba(0, 0, 0, 0.18) !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. Farmer Pill Badge & Logout - Uncongested & No Overlap
+   -------------------------------------------------------------------------- */
+.farmer-badge {
+  background: rgba(197, 243, 107, 0.12) !important;
+  border: 1px solid rgba(197, 243, 107, 0.35) !important;
+  border-radius: 9999px !important;
+  padding: 4px 8px 4px 10px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+  backdrop-filter: blur(14px) !important;
+  flex-shrink: 0 !important;
+  max-width: 220px !important;
+}
+
+.farmer-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--halvo-lime);
+  box-shadow: 0 0 8px var(--halvo-lime);
+  animation: halvoPulse 2.2s infinite ease-in-out;
+  flex-shrink: 0;
+}
+
+@keyframes halvoPulse {
+
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+
+  50% {
+    transform: scale(1.35);
+    opacity: 0.5;
+    box-shadow: 0 0 12px var(--halvo-lime);
+  }
+}
+
+.farmer-name-pill {
+  color: var(--halvo-text-main) !important;
+  font-weight: 700;
+  font-size: 0.80rem;
+  max-width: 85px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: inline-block;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.logout-mini-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 3px !important;
+  background: rgba(255, 107, 107, 0.18) !important;
+  border: 1px solid rgba(255, 107, 107, 0.35) !important;
+  border-radius: 9999px !important;
+  color: #ff9292 !important;
+  font-size: 0.70rem !important;
+  font-weight: 600 !important;
+  padding: 3px 8px !important;
+  cursor: pointer !important;
+  text-decoration: none !important;
+  flex-shrink: 0 !important;
+  transition: all 0.2s ease !important;
+  line-height: 1 !important;
+}
+
+.logout-mini-btn:hover {
+  background: rgba(255, 107, 107, 0.32) !important;
+  color: #ffffff !important;
+}
+
+.lang-badge-btn,
+.theme-toggle-btn {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  color: var(--halvo-text-main) !important;
+  border-radius: var(--halvo-radius-pill) !important;
+  transition: var(--halvo-transition);
+}
+
+.lang-badge-btn:hover,
+.theme-toggle-btn:hover {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border-color: var(--halvo-glass-border-hover) !important;
+  color: #ffffff !important;
+}
+
+/* --------------------------------------------------------------------------
+   3. Universal Halvo Frosted Glass Cards (.card)
+   -------------------------------------------------------------------------- */
+.card,
+.treatment-card,
+.dealer-card,
+.history-card {
+  color: var(--halvo-text-main) !important;
+  background: var(--halvo-glass-card) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  border-radius: var(--halvo-radius-lg) !important;
+  box-shadow: var(--halvo-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+  backdrop-filter: var(--halvo-blur) !important;
+  -webkit-backdrop-filter: var(--halvo-blur) !important;
+  transition: var(--halvo-transition);
+}
+
+.card:hover,
+.treatment-card:hover,
+.dealer-card:hover,
+.history-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--halvo-glass-border-hover) !important;
+  box-shadow: var(--halvo-shadow-hover), inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 0 20px rgba(197, 243, 107, 0.12) !important;
+}
+
+/* --------------------------------------------------------------------------
+   4. Halvo Radiant Action Buttons & Inputs
+   -------------------------------------------------------------------------- */
+.btn-primary,
+.diagnose-submit-btn {
+  color: var(--halvo-lime-dark) !important;
+  background: var(--halvo-lime-gradient) !important;
+  border: 1px solid rgba(225, 255, 184, 0.70) !important;
+  border-radius: var(--halvo-radius-pill) !important;
+  box-shadow: 0 8px 24px rgba(166, 234, 56, 0.32) !important;
+  font-weight: 750 !important;
+  letter-spacing: -0.01em;
+  transition: var(--halvo-transition);
+  cursor: pointer;
+}
+
+.btn-primary:hover,
+.diagnose-submit-btn:hover {
+  transform: translateY(-1px) scale(1.01);
+  box-shadow: 0 12px 32px rgba(166, 234, 56, 0.44) !important;
+  background: linear-gradient(135deg, #e0ff88 0%, #b2f244 100%) !important;
+}
+
+.btn-secondary {
+  color: var(--halvo-text-main) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  border-radius: var(--halvo-radius-pill) !important;
+  backdrop-filter: blur(14px) !important;
+  font-weight: 600;
+  transition: var(--halvo-transition);
+}
+
+.btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.16) !important;
+  border-color: var(--halvo-glass-border-hover) !important;
+  color: #ffffff !important;
+}
+
+/* Translucent Frosted Form Inputs */
+input,
+select,
+textarea {
+  color: #ffffff !important;
+  background: rgba(4, 18, 10, 0.50) !important;
+  border: 1px solid rgba(225, 245, 220, 0.22) !important;
+  border-radius: var(--halvo-radius-sm) !important;
+  padding: 10px 14px;
+  font-size: 0.92rem;
+  backdrop-filter: blur(12px) !important;
+  transition: var(--halvo-transition);
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--halvo-lime) !important;
+  box-shadow: 0 0 0 3px rgba(197, 243, 107, 0.22), 0 0 16px rgba(197, 243, 107, 0.15) !important;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--halvo-text-dim) !important;
+}
+
+/* --------------------------------------------------------------------------
+   5. Screen Layout Containers
+   -------------------------------------------------------------------------- */
+.app-content {
+  padding-top: 28px;
+  padding-bottom: 110px;
+}
+
+.landing-or-auth-container {
+  padding: 0;
+  margin: 0;
+  width: 100%;
+}
+
+.home-screen,
+.diagnose-screen,
+.locate-screen,
+.history-screen {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.scan-title,
+.locate-title,
+.history-title,
+.disease-primary-name,
+.section-title {
+  color: var(--halvo-text-heading, #ffffff) !important;
+  letter-spacing: -0.04em;
+  font-weight: 800;
+}
+
+.scan-subtitle,
+.locate-subtitle,
+.history-subtitle,
+.section-subtitle {
+  color: var(--halvo-text-muted) !important;
+}
+
+/* --------------------------------------------------------------------------
+   6. Halvo Touches on Home Screen Dashboard
+   -------------------------------------------------------------------------- */
+.home-screen .hero-scan-card {
+  background: var(--halvo-glass-card) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  border-radius: var(--halvo-radius-lg) !important;
+  box-shadow: var(--halvo-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+  backdrop-filter: var(--halvo-blur) !important;
+  -webkit-backdrop-filter: var(--halvo-blur) !important;
+  padding: 24px 22px !important;
+  position: relative;
+  overflow: hidden;
+}
+
+.home-screen .hero-scan-card::after {
+  content: "";
+  position: absolute;
+  top: -40px;
+  right: -40px;
+  width: 160px;
+  height: 160px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(197, 243, 107, 0.15) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.home-screen .hero-scan-badge {
+  background: rgba(197, 243, 107, 0.16) !important;
+  color: #d7fa94 !important;
+  border: 1px solid rgba(197, 243, 107, 0.38) !important;
+  border-radius: var(--halvo-radius-pill) !important;
+  padding: 4px 12px !important;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.home-screen .hero-scan-title {
+  color: var(--halvo-text-heading, #ffffff) !important;
+  font-size: 1.55rem !important;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  margin: 10px 0 6px !important;
+}
+
+.home-screen .hero-scan-desc {
+  color: var(--halvo-text-muted) !important;
+  font-size: 0.90rem !important;
+  line-height: 1.5;
+  margin-bottom: 18px !important;
+  max-width: 620px;
+}
+
+/* Crop Chips in Halvo Frosted Glass */
+.home-screen .crop-chip {
+  background: var(--halvo-glass-card) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  border-radius: var(--halvo-radius-md) !important;
+  backdrop-filter: var(--halvo-blur) !important;
+  -webkit-backdrop-filter: var(--halvo-blur) !important;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25) !important;
+  color: var(--halvo-text-main) !important;
+  transition: var(--halvo-transition);
+}
+
+.home-screen .crop-chip:hover {
+  transform: translateY(-2px);
+  border-color: var(--halvo-glass-border-hover) !important;
+  box-shadow: var(--halvo-shadow-hover) !important;
+}
+
+.home-screen .crop-chip.active {
+  background: rgba(197, 243, 107, 0.16) !important;
+  border-color: var(--halvo-lime) !important;
+  box-shadow: 0 0 20px rgba(197, 243, 107, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
+}
+
+.home-screen .crop-name {
+  color: var(--halvo-text-heading, #ffffff) !important;
+  font-weight: 750;
+}
+
+.home-screen .crop-scientific {
+  color: var(--halvo-text-dim) !important;
+}
+
+.home-screen .active-dot {
+  background-color: var(--halvo-lime) !important;
+  box-shadow: 0 0 8px var(--halvo-lime) !important;
+}
+
+/* Agricultural Stats Strip in Halvo Glass */
+.home-screen .stats-strip {
+  background: var(--halvo-glass-card) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  border-radius: var(--halvo-radius-md) !important;
+  backdrop-filter: var(--halvo-blur) !important;
+  -webkit-backdrop-filter: var(--halvo-blur) !important;
+  box-shadow: var(--halvo-shadow) !important;
+  padding: 16px 20px !important;
+}
+
+.home-screen .stat-value {
+  color: var(--halvo-text-heading, #ffffff) !important;
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 1.25rem !important;
+  letter-spacing: -0.02em;
+}
+
+.home-screen .stat-label {
+  color: var(--halvo-text-muted) !important;
+}
+
+.home-screen .stat-divider {
+  background-color: var(--halvo-glass-border) !important;
+}
+
+.home-screen .leaf-bg {
+  background-color: rgba(197, 243, 107, 0.16) !important;
+  color: var(--halvo-lime) !important;
+  border: 1px solid rgba(197, 243, 107, 0.35);
+}
+
+.home-screen .gold-bg {
+  background-color: rgba(249, 199, 79, 0.16) !important;
+  color: var(--halvo-amber) !important;
+  border: 1px solid rgba(249, 199, 79, 0.35);
+}
+
+.home-screen .rust-bg {
+  background-color: rgba(249, 65, 68, 0.16) !important;
+  color: var(--halvo-rust) !important;
+  border: 1px solid rgba(249, 65, 68, 0.35);
+}
+
+/* Recent Scans in Halvo Glass */
+.home-screen .recent-scan-item {
+  background: var(--halvo-glass-card) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  border-radius: var(--halvo-radius-md) !important;
+  backdrop-filter: var(--halvo-blur) !important;
+  -webkit-backdrop-filter: var(--halvo-blur) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22) !important;
+  transition: var(--halvo-transition);
+}
+
+.home-screen .recent-scan-item:hover {
+  transform: translateX(4px) !important;
+  border-color: var(--halvo-glass-border-hover) !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35), 0 0 15px rgba(197, 243, 107, 0.12) !important;
+}
+
+.home-screen .scan-thumbnail-box {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  border-radius: var(--halvo-radius-sm) !important;
+}
+
+.home-screen .scan-disease-name {
+  color: #ffffff !important;
+  font-weight: 750;
+}
+
+.home-screen .scan-latin-name {
+  color: var(--halvo-text-dim) !important;
+}
+
+.home-screen .scan-crop-tag {
+  background: rgba(197, 243, 107, 0.14) !important;
+  color: #d6fa92 !important;
+  border: 1px solid rgba(197, 243, 107, 0.3) !important;
+  border-radius: var(--halvo-radius-pill) !important;
+}
+
+.home-screen .scan-confidence-tag {
+  color: var(--halvo-lime) !important;
+}
+
+.home-screen .scan-chevron {
+  color: var(--halvo-text-muted) !important;
+}
+
+.home-screen .view-all-link {
+  color: var(--halvo-lime) !important;
+  font-weight: 750;
+  transition: var(--halvo-transition);
+}
+
+.home-screen .view-all-link:hover {
+  color: var(--halvo-lime-hover) !important;
+  transform: translateX(2px);
+}
+
+/* AI Agro-Doctor Consultation Card */
+.home-screen .ai-doctor-card {
+  background: var(--halvo-glass-elevated) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  border-radius: var(--halvo-radius-lg) !important;
+  backdrop-filter: var(--halvo-blur) !important;
+  -webkit-backdrop-filter: var(--halvo-blur) !important;
+  box-shadow: var(--halvo-shadow) !important;
+  transition: var(--halvo-transition);
+}
+
+.home-screen .ai-doctor-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--halvo-lime) !important;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.45), 0 0 20px rgba(197, 243, 107, 0.2) !important;
+}
+
+.home-screen .doctor-card-icon {
+  background: rgba(197, 243, 107, 0.16) !important;
+  border: 1px solid rgba(197, 243, 107, 0.35) !important;
+}
+
+.home-screen .doctor-card-title {
+  color: #ffffff !important;
+  font-weight: 800;
+}
+
+.home-screen .doctor-card-desc {
+  color: var(--halvo-text-muted) !important;
+}
+
+.home-screen .doctor-card-link {
+  color: var(--halvo-lime) !important;
+  font-weight: 750;
+}
+
+/* Outbreak Alert Card */
+.home-screen .outbreak-card {
+  background: linear-gradient(135deg, rgba(249, 65, 68, 0.14) 0%, rgba(14, 32, 20, 0.70) 100%) !important;
+  border: 1px solid rgba(249, 65, 68, 0.38) !important;
+  border-radius: var(--halvo-radius-lg) !important;
+  backdrop-filter: var(--halvo-blur) !important;
+  -webkit-backdrop-filter: var(--halvo-blur) !important;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35) !important;
+}
+
+.home-screen .outbreak-title {
+  color: #ffffff !important;
+  font-weight: 800;
+}
+
+.home-screen .outbreak-text {
+  color: #f7dede !important;
+}
+
+.home-screen .outbreak-badge {
+  background: var(--halvo-rust) !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 10px rgba(249, 65, 68, 0.4) !important;
+}
+
+.home-screen .outbreak-time {
+  color: var(--halvo-text-dim) !important;
+}
+
+/* --------------------------------------------------------------------------
+   7. Scan Studio UI (Camera & Viewfinder in Halvo Style)
+   -------------------------------------------------------------------------- */
+.scan-screen .scan-header {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.scan-screen .mode-toggle-pill {
+  display: flex;
+  background: rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  border-radius: var(--halvo-radius-pill) !important;
+  padding: 5px;
+  max-width: 340px;
+  margin: 0 auto 22px;
+  backdrop-filter: blur(16px);
+}
+
+.scan-screen .mode-btn {
+  flex: 1;
+  color: var(--halvo-text-muted) !important;
+  border-radius: var(--halvo-radius-pill) !important;
+  padding: 8px 18px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  transition: var(--halvo-transition);
+}
+
+.scan-screen .mode-btn.active {
+  background: var(--halvo-lime) !important;
+  color: var(--halvo-lime-dark) !important;
+  font-weight: 750 !important;
+  box-shadow: 0 4px 18px var(--halvo-lime-glow) !important;
+}
+
+.scan-screen .crop-selector-box {
+  background: rgba(255, 255, 255, 0.06) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  border-radius: var(--halvo-radius-md) !important;
+  padding: 16px 20px;
+  margin-bottom: 22px;
+  backdrop-filter: blur(16px);
+}
+
+.scan-screen .crop-select-label {
+  color: #eaf5e4 !important;
+  font-size: 0.82rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+/* Halvo Camera Viewfinder & Futuristic Frame */
+.scan-screen {
+  max-width: 680px !important;
+  margin: 0 auto !important;
+}
+
+.scan-screen .scan-viewport-card {
+  width: 100% !important;
+  max-width: 620px !important;
+  height: 420px !important;
+  aspect-ratio: 4 / 3 !important;
+  margin: 0 auto 18px auto !important;
+  border-radius: 24px !important;
+  overflow: hidden !important;
+  position: relative !important;
+  border: 1.5px solid rgba(197, 243, 107, 0.25) !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55) !important;
+  background: #000000 !important;
+}
+
+.scan-screen .camera-viewfinder-container {
+  width: 100% !important;
+  height: 100% !important;
+  position: relative !important;
+  background: #000000 !important;
+  border-radius: 24px !important;
+  overflow: hidden !important;
+}
+
+.scan-screen .viewfinder-reticle {
+  position: absolute !important;
+  width: min(230px, 62vw) !important;
+  height: min(230px, 62vw) !important;
+  top: 42% !important;
+  left: 50% !important;
+  right: auto !important;
+  bottom: auto !important;
+  transform: translate(-50%, -50%) !important;
+  margin: 0 !important;
+  border: 1.5px dashed rgba(197, 243, 107, 0.55) !important;
+  border-radius: 16px !important;
+  pointer-events: none !important;
+  z-index: 10 !important;
+}
+
+.scan-screen .corner-tl,
+.scan-screen .corner-tr,
+.scan-screen .corner-bl,
+.scan-screen .corner-br {
+  position: absolute !important;
+  border-color: var(--halvo-lime) !important;
+  border-style: solid !important;
+  border-width: 0 !important;
+  box-shadow: 0 0 10px var(--halvo-lime) !important;
+  width: 28px !important;
+  height: 28px !important;
+  pointer-events: none !important;
+}
+
+.scan-screen .corner-tl {
+  top: -1.5px !important;
+  left: -1.5px !important;
+  border-top-width: 3.5px !important;
+  border-left-width: 3.5px !important;
+  border-top-left-radius: 16px !important;
+}
+
+.scan-screen .corner-tr {
+  top: -1.5px !important;
+  right: -1.5px !important;
+  border-top-width: 3.5px !important;
+  border-right-width: 3.5px !important;
+  border-top-right-radius: 16px !important;
+}
+
+.scan-screen .corner-bl {
+  bottom: -1.5px !important;
+  left: -1.5px !important;
+  border-bottom-width: 3.5px !important;
+  border-left-width: 3.5px !important;
+  border-bottom-left-radius: 16px !important;
+}
+
+.scan-screen .corner-br {
+  bottom: -1.5px !important;
+  right: -1.5px !important;
+  border-bottom-width: 3.5px !important;
+  border-right-width: 3.5px !important;
+  border-bottom-right-radius: 16px !important;
+}
+
+.scan-screen .reticle-bottom-hint,
+.scan-screen .reticle-hint {
+  position: absolute !important;
+  bottom: 96px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  background: rgba(6, 18, 10, 0.88) !important;
+  border: 1px solid rgba(197, 243, 107, 0.5) !important;
+  color: #e8f9d6 !important;
+  border-radius: var(--halvo-radius-pill) !important;
+  padding: 6px 18px !important;
+  font-size: 0.82rem !important;
+  letter-spacing: 0.03em !important;
+  font-weight: 700 !important;
+  backdrop-filter: blur(14px) !important;
+  white-space: nowrap !important;
+  text-align: center !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6) !important;
+  pointer-events: none !important;
+  z-index: 10 !important;
+}
+
+.scan-screen .viewfinder-controls {
+  position: absolute !important;
+  bottom: 16px !important;
+  left: 0 !important;
+  right: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 36px !important;
+  padding: 0 20px !important;
+  background: transparent !important;
+  z-index: 8 !important;
+}
+
+.scan-screen .viewfinder-capture-btn {
+  width: 68px;
+  height: 68px;
+  border: 3px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 25px rgba(197, 243, 107, 0.4);
+  background: rgba(255, 255, 255, 0.1);
+  transition: var(--halvo-transition);
+}
+
+.scan-screen .viewfinder-capture-btn:hover {
+  transform: scale(1.05);
+  border-color: var(--halvo-lime);
+  box-shadow: 0 0 35px var(--halvo-lime);
+}
+
+.scan-screen .capture-inner-circle {
+  background: var(--halvo-lime) !important;
+  box-shadow: 0 0 14px var(--halvo-lime);
+}
+
+.scan-screen .viewfinder-tool-btn {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border: 1px solid rgba(255, 255, 255, 0.25) !important;
+  color: #ffffff !important;
+  backdrop-filter: blur(12px);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+
+/* Upload Dropzone */
+.scan-screen .upload-dropzone {
+  border: 2px dashed rgba(197, 243, 107, 0.45) !important;
+  background: rgba(197, 243, 107, 0.04) !important;
+  border-radius: var(--halvo-radius-lg) !important;
+  padding: 48px 24px;
+  transition: var(--halvo-transition);
+}
+
+.scan-screen .upload-dropzone:hover {
+  border-color: var(--halvo-lime) !important;
+  background: rgba(197, 243, 107, 0.08) !important;
+  box-shadow: 0 0 30px rgba(197, 243, 107, 0.15) !important;
+}
+
+.scan-screen .dropzone-title {
+  color: #ffffff !important;
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+
+.scan-screen .dropzone-sub {
+  color: var(--halvo-text-muted) !important;
+}
+
+/* Verified Leaf Chips */
+.scan-screen .sample-leaf-strip {
+  margin-top: 24px;
+}
+
+.scan-screen .sample-strip-label {
+  color: var(--halvo-text-muted) !important;
+  font-size: 0.8rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.scan-screen .sample-leaf-chip {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  color: #ffffff !important;
+  border-radius: var(--halvo-radius-pill) !important;
+  padding: 8px 16px !important;
+  font-size: 0.84rem;
+  backdrop-filter: blur(12px);
+  transition: var(--halvo-transition);
+}
+
+.scan-screen .sample-leaf-chip:hover {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-color: var(--halvo-lime) !important;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.3);
+}
+
+/* Scanning Beam Animation */
+.scanning-line {
+  background: linear-gradient(90deg, transparent, var(--halvo-lime), transparent) !important;
+  box-shadow: 0 0 18px var(--halvo-lime) !important;
+}
+
+/* --------------------------------------------------------------------------
+   8. Diagnosis & Treatment Dashboard (Halvo Gauges & Protocol)
+   -------------------------------------------------------------------------- */
+.diagnose-screen .disease-hero-card {
+  padding: 26px;
+  margin-bottom: 20px;
+  background: var(--halvo-glass-card) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  border-radius: var(--halvo-radius-lg) !important;
+  backdrop-filter: var(--halvo-blur) !important;
+  -webkit-backdrop-filter: var(--halvo-blur) !important;
+  box-shadow: var(--halvo-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+}
+
+.diagnose-screen .disease-latin-name {
+  color: var(--halvo-text-muted) !important;
+  font-style: italic;
+  font-size: 1.05rem;
+}
+
+.diagnose-screen .metric-label {
+  color: var(--halvo-text-dim) !important;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.diagnose-screen .pathogen-type {
+  color: #ffffff !important;
+  font-weight: 700;
+}
+
+/* Luminous Status Pills */
+.severity-pill,
+.scan-severity-pill {
+  border-radius: var(--halvo-radius-pill) !important;
+  padding: 4px 10px !important;
+  font-size: 0.78rem;
+  font-weight: 750;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.severity-pill.badge-green,
+.scan-severity-pill.badge-green {
+  background: rgba(197, 243, 107, 0.18) !important;
+  border: 1px solid rgba(197, 243, 107, 0.45) !important;
+  color: #d6fa92 !important;
+}
+
+.severity-pill.badge-gold,
+.scan-severity-pill.badge-gold {
+  background: rgba(249, 199, 79, 0.18) !important;
+  border: 1px solid rgba(249, 199, 79, 0.45) !important;
+  color: #ffde7a !important;
+}
+
+.severity-pill.badge-rust,
+.scan-severity-pill.badge-rust {
+  background: rgba(249, 65, 68, 0.18) !important;
+  border: 1px solid rgba(249, 65, 68, 0.45) !important;
+  color: #ff8b8e !important;
+}
+
+/* Halvo Speech Button (Media Tile Style) */
+.speech-btn {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  color: #ffffff !important;
+  border-radius: var(--halvo-radius-pill) !important;
+  padding: 8px 16px !important;
+  backdrop-filter: blur(14px) !important;
+  transition: var(--halvo-transition) !important;
+}
+
+.speech-btn:hover {
+  background: rgba(197, 243, 107, 0.18) !important;
+  border-color: var(--halvo-lime) !important;
+  color: var(--halvo-lime) !important;
+}
+
+.speech-btn.playing,
+.speech-btn.speaking {
+  background: var(--halvo-lime) !important;
+  color: var(--halvo-lime-dark) !important;
+  box-shadow: 0 0 20px var(--halvo-lime-glow) !important;
+}
+
+/* Prevention Card */
+.diagnose-screen .prevention-card {
+  padding: 22px;
+  background: linear-gradient(135deg, rgba(249, 199, 79, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%) !important;
+  border: 1px solid rgba(249, 199, 79, 0.28) !important;
+  border-radius: var(--halvo-radius-lg) !important;
+}
+
+.diagnose-screen .prevention-title {
+  color: #ffe48c !important;
+  font-weight: 750;
+}
+
+.diagnose-screen .prevention-text {
+  color: #edf5e8 !important;
+  line-height: 1.55;
+}
+
+/* Halvo Treatment Protocol Tabs */
+.treatment-tabs-container {
+  display: flex;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--halvo-glass-border);
+  border-radius: var(--halvo-radius-pill);
+  padding: 5px;
+  gap: 6px;
+  margin-bottom: 18px;
+  backdrop-filter: blur(16px);
+}
+
+.treatment-tab-btn {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: var(--halvo-radius-pill);
+  background: transparent;
+  border: none;
+  color: var(--halvo-text-muted);
+  font-size: 0.90rem;
+  font-weight: 600;
+  transition: var(--halvo-transition);
+  cursor: pointer;
+}
+
+.treatment-tab-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.treatment-tab-btn.active-organic {
+  background: var(--halvo-lime) !important;
+  color: var(--halvo-lime-dark) !important;
+  font-weight: 750 !important;
+  box-shadow: 0 4px 18px var(--halvo-lime-glow) !important;
+}
+
+.treatment-tab-btn.active-chemical {
+  background: var(--halvo-amber) !important;
+  color: #2b1f02 !important;
+  font-weight: 750 !important;
+  box-shadow: 0 4px 18px rgba(249, 199, 79, 0.35) !important;
+}
+
+.tab-count-pill {
+  background: rgba(0, 0, 0, 0.22);
+  border-radius: 50%;
+  width: 22px;
+  height: 22px;
+  font-size: 0.72rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Treatment Step Cards */
+.treatment-card {
+  padding: 20px !important;
+  margin-bottom: 16px !important;
+}
+
+.treatment-card.organic-card {
+  border-left: 4px solid var(--halvo-lime) !important;
+}
+
+.treatment-card.chemical-card {
+  border-left: 4px solid var(--halvo-amber) !important;
+}
+
+.step-badge {
+  background: rgba(197, 243, 107, 0.16) !important;
+  border: 1px solid rgba(197, 243, 107, 0.35) !important;
+  color: #d7fa94 !important;
+  border-radius: var(--halvo-radius-pill) !important;
+  padding: 4px 10px;
+  font-size: 0.76rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+}
+
+.step-badge.badge-gold {
+  background: rgba(249, 199, 79, 0.18) !important;
+  border-color: rgba(249, 199, 79, 0.4) !important;
+  color: #ffe685 !important;
+}
+
+.treatment-title {
+  color: #ffffff !important;
+  font-weight: 750 !important;
+  font-size: 1.1rem;
+  margin: 8px 0;
+}
+
+.dosage-box {
+  background: rgba(4, 18, 10, 0.40) !important;
+  border: 1px solid rgba(225, 245, 220, 0.18) !important;
+  border-radius: var(--halvo-radius-sm) !important;
+  padding: 12px 14px !important;
+  margin-top: 8px;
+}
+
+.dosage-label {
+  color: var(--halvo-lime) !important;
+  font-size: 0.78rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.dosage-text {
+  color: #ffffff !important;
+  font-weight: 600;
+}
+
+.precaution-box {
+  background: rgba(249, 65, 68, 0.08) !important;
+  border: 1px solid rgba(249, 65, 68, 0.28) !important;
+  border-radius: var(--halvo-radius-sm) !important;
+  padding: 12px 14px !important;
+  margin-top: 8px;
+}
+
+.precaution-heading {
+  color: #ffa1a3 !important;
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.precaution-text {
+  color: #f7dede !important;
+}
+
+/* --------------------------------------------------------------------------
+   9. Dealer Finder (Locate Screen & Map)
+   -------------------------------------------------------------------------- */
+.locate-screen .cat-tab,
+.locate-screen .radius-pill {
+  color: var(--halvo-text-muted) !important;
+  background: rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  border-radius: var(--halvo-radius-pill) !important;
+  padding: 6px 14px;
+  font-size: 0.82rem;
+  transition: var(--halvo-transition);
+}
+
+.locate-screen .cat-tab.active,
+.locate-screen .radius-pill.active {
+  background: var(--halvo-lime) !important;
+  color: var(--halvo-lime-dark) !important;
+  border-color: var(--halvo-lime) !important;
+  font-weight: 750 !important;
+  box-shadow: 0 4px 16px var(--halvo-lime-glow) !important;
+}
+
+.locate-screen .dealer-card {
+  padding: 18px 20px !important;
+  margin-bottom: 12px !important;
+}
+
+.locate-screen .dealer-name {
+  color: #ffffff !important;
+  font-weight: 750;
+  font-size: 1.05rem;
+}
+
+.locate-screen .dealer-address {
+  color: var(--halvo-text-muted) !important;
+}
+
+.locate-screen .map-wrapper {
+  border: 1px solid var(--halvo-glass-border) !important;
+  border-radius: var(--halvo-radius-lg) !important;
+  overflow: hidden;
+  box-shadow: var(--halvo-shadow) !important;
+}
+
+/* --------------------------------------------------------------------------
+   10. Scan History Screen
+   -------------------------------------------------------------------------- */
+.history-screen .history-card {
+  padding: 20px !important;
+  margin-bottom: 14px !important;
+}
+
+.history-screen .history-disease-title {
+  color: #ffffff !important;
+  font-weight: 750;
+}
+
+.history-screen .history-date {
+  color: var(--halvo-text-dim) !important;
+}
+
+.history-screen .history-crop-badge {
+  background: rgba(197, 243, 107, 0.15) !important;
+  border: 1px solid rgba(197, 243, 107, 0.35) !important;
+  color: #d6fa92 !important;
+  border-radius: var(--halvo-radius-pill) !important;
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+/* --------------------------------------------------------------------------
+   11. AI Crop Doctor Chat Screen
+   -------------------------------------------------------------------------- */
+.chat-screen .chat-screen {
+  max-width: 1080px;
+  margin: 0 auto;
+  height: calc(100dvh - 130px);
+  max-height: calc(100dvh - 130px);
+  padding: 16px 20px;
+}
+
+.chat-screen .chat-header-card {
+  background: rgba(10, 28, 17, 0.75) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  border-radius: var(--halvo-radius-md) !important;
+  padding: 14px 20px;
+  backdrop-filter: var(--halvo-blur) !important;
+}
+
+.chat-screen .doctor-name {
+  color: #ffffff !important;
+  font-weight: 800;
+}
+
+.chat-screen .doctor-sub {
+  color: var(--halvo-lime) !important;
+  font-size: 0.76rem;
+  letter-spacing: 0.05em;
+  font-weight: 700;
+}
+
+.chat-screen .quick-query-pill {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  color: #ffffff !important;
+  border-radius: var(--halvo-radius-pill) !important;
+  padding: 6px 14px !important;
+  backdrop-filter: blur(12px) !important;
+  transition: var(--halvo-transition);
+}
+
+.chat-screen .quick-query-pill:hover {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-color: var(--halvo-lime) !important;
+  transform: translateY(-1px) !important;
+}
+
+/* Message Bubbles in Halvo Glass */
+.chat-screen .bot-bubble {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  border-radius: 18px 18px 18px 4px !important;
+  backdrop-filter: blur(16px) !important;
+  color: #f5faef !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22) !important;
+}
+
+.chat-screen .user-bubble {
+  background: linear-gradient(135deg, rgba(197, 243, 107, 0.24) 0%, rgba(142, 210, 38, 0.16) 100%) !important;
+  border: 1px solid rgba(197, 243, 107, 0.38) !important;
+  border-radius: 18px 18px 4px 18px !important;
+  backdrop-filter: blur(16px) !important;
+  color: #ffffff !important;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25) !important;
+}
+
+.chat-screen .chat-box-main {
+  background: rgba(8, 24, 15, 0.80) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  border-radius: var(--halvo-radius-lg) !important;
+  backdrop-filter: var(--halvo-blur) !important;
+  padding: 12px 16px;
+  box-shadow: var(--halvo-shadow) !important;
+}
+
+/* --------------------------------------------------------------------------
+   12. Farmer Language Gate & Onboarding (Over Halvo Background)
+   -------------------------------------------------------------------------- */
+.language-gate-page {
+  min-height: 100vh;
+  position: relative;
+  isolation: isolate;
+  background: transparent !important;
+  color: var(--halvo-text-main);
+  padding: 34px 20px 60px;
+}
+
+.language-gate-page::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background:
+    linear-gradient(135deg, rgba(5, 18, 10, 0.88) 0%, rgba(8, 25, 14, 0.70) 50%, rgba(3, 14, 7, 0.90) 100%),
+    url('https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=2560&q=85') center/cover no-repeat;
+  transform: scale(1.02);
+}
+
+.language-gate-page::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(197, 243, 107, 0.14) 0%, transparent 45%),
+    radial-gradient(circle at 82% 65%, rgba(76, 201, 240, 0.08) 0%, transparent 40%);
+}
+
+.language-gate-container {
+  max-width: 1080px;
+  margin: 0 auto;
+}
+
+.language-gate-page .farmer-login-card,
+.language-gate-page .language-card,
+.language-gate-page .location-detected-banner {
+  background: var(--halvo-glass-card) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  border-radius: var(--halvo-radius-lg) !important;
+  box-shadow: var(--halvo-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.16) !important;
+  backdrop-filter: var(--halvo-blur) !important;
+  -webkit-backdrop-filter: var(--halvo-blur) !important;
+  transition: var(--halvo-transition);
+}
+
+.language-gate-page .language-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--halvo-glass-border-hover) !important;
+  box-shadow: var(--halvo-shadow-hover) !important;
+}
+
+.language-gate-page .language-card.selected {
+  border-color: var(--halvo-lime) !important;
+  background: rgba(197, 243, 107, 0.15) !important;
+  box-shadow: 0 0 25px rgba(197, 243, 107, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.25) !important;
+}
+
+.language-gate-page .native-name {
+  color: #ffffff !important;
+  font-weight: 750;
+}
+
+.language-gate-page .english-name {
+  color: var(--halvo-text-muted) !important;
+}
+
+/* --------------------------------------------------------------------------
+   13. Modals (Theme Selector & AI Video Consultation)
+   -------------------------------------------------------------------------- */
+.theme-modal-backdrop {
+  background-color: rgba(3, 12, 6, 0.75) !important;
+  backdrop-filter: blur(18px) saturate(160%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(160%) !important;
+}
+
+.theme-modal-card {
+  background: var(--halvo-glass-elevated) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  border-radius: var(--halvo-radius-lg) !important;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.2) !important;
+  backdrop-filter: var(--halvo-blur) !important;
+  -webkit-backdrop-filter: var(--halvo-blur) !important;
+  color: var(--halvo-text-main) !important;
+}
+
+.theme-modal-title {
+  color: #ffffff !important;
+  font-weight: 750 !important;
+}
+
+.theme-modal-subtitle {
+  color: var(--halvo-text-muted) !important;
+}
+
+.theme-option-row {
+  background: rgba(255, 255, 255, 0.05) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  border-radius: var(--halvo-radius-md) !important;
+  transition: var(--halvo-transition);
+}
+
+.theme-option-row:hover {
+  background: rgba(255, 255, 255, 0.10) !important;
+  border-color: var(--halvo-glass-border-hover) !important;
+}
+
+.theme-option-row.active {
+  border-color: var(--halvo-lime) !important;
+  background: rgba(197, 243, 107, 0.14) !important;
+  box-shadow: 0 0 20px rgba(197, 243, 107, 0.2) !important;
+}
+
+.theme-check-bubble {
+  background: var(--halvo-lime) !important;
+  color: var(--halvo-lime-dark) !important;
+}
+
+.theme-close-btn {
+  background: rgba(255, 255, 255, 0.08) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  color: #ffffff !important;
+  border-radius: 50% !important;
+}
+
+/* Video Consultation Modal */
+.video-modal-overlay {
+  background-color: rgba(3, 12, 6, 0.85) !important;
+  backdrop-filter: blur(20px) !important;
+  -webkit-backdrop-filter: blur(20px) !important;
+}
+
+.video-modal-container {
+  background: rgba(8, 22, 13, 0.90) !important;
+  border: 1px solid var(--halvo-glass-border) !important;
+  border-radius: var(--halvo-radius-lg) !important;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+
+.call-live-pill {
+  background: rgba(14, 34, 20, 0.82) !important;
+  border: 1px solid rgba(197, 243, 107, 0.35) !important;
+  color: #ffffff !important;
+  backdrop-filter: blur(12px) !important;
+}
+
+/* --------------------------------------------------------------------------
+   14. Mobile Bottom Navigation Bar (Halvo Glass Dock)
+   -------------------------------------------------------------------------- */
+@media (max-width: 899px) {
+  .bottom-nav {
+    background: rgba(7, 22, 13, 0.88) !important;
+    border-top: 1px solid var(--halvo-glass-border) !important;
+    backdrop-filter: var(--halvo-blur) !important;
+    -webkit-backdrop-filter: var(--halvo-blur) !important;
+    box-shadow: 0 -10px 35px rgba(0, 0, 0, 0.35) !important;
+  }
+
+  .nav-item {
+    color: var(--halvo-text-muted) !important;
+  }
+
+  .nav-item.active {
+    color: var(--halvo-lime) !important;
+    font-weight: 750 !important;
+  }
+
+  .scan-icon-bubble {
+    background: var(--halvo-lime) !important;
+    color: var(--halvo-lime-dark) !important;
+    box-shadow: 0 0 16px var(--halvo-lime-glow) !important;
+  }
+}

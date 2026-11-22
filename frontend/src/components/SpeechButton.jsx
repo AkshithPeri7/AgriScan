@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import { speakTextUniversal, stopAllSpeech } from '../utils/speech';
 import './SpeechButton.css';
 
-export default function SpeechButton({ textToRead }) {
+export default function SpeechButton({ textToRead, text, label, title, className = '' }) {
   const { selectedLang, t } = useApp();
   const [isSpeaking, setIsSpeaking] = useState(false);
 
@@ -21,7 +21,7 @@ export default function SpeechButton({ textToRead }) {
       return;
     }
 
-    const cleanText = textToRead || 'Diagnosis report ready. Please inspect the prescribed cures.';
+    const cleanText = textToRead || text || 'Diagnosis report ready. Please inspect the prescribed cures.';
 
     speakTextUniversal(cleanText, selectedLang, {
       onStart: () => setIsSpeaking(true),
@@ -30,23 +30,28 @@ export default function SpeechButton({ textToRead }) {
     });
   };
 
+  const defaultIdleLabel = t.diagnose_listen || 'Listen (Audio)';
+  const defaultSpeakingLabel = t.diagnose_stop_audio || 'Stop Audio';
+  const buttonLabel = label || (isSpeaking ? defaultSpeakingLabel : defaultIdleLabel);
+  const buttonTitle = title || (isSpeaking ? defaultSpeakingLabel : defaultIdleLabel);
+
   return (
     <button
       type="button"
-      className={`speech-btn ${isSpeaking ? 'speaking' : ''}`}
+      className={`speech-btn ${isSpeaking ? 'speaking' : ''} ${className}`}
       onClick={handleToggleSpeech}
-      title={isSpeaking ? (t.diagnose_stop_audio || 'Stop Audio') : (t.diagnose_listen || 'Listen (Audio)')}
+      title={buttonTitle}
     >
       {isSpeaking ? (
         <>
           <VolumeX size={18} className="spin-slow" />
-          <span>{t.diagnose_stop_audio || 'Stop Audio'}</span>
+          <span>{buttonLabel}</span>
           <span className="speech-pulse" />
         </>
       ) : (
         <>
           <Volume2 size={18} />
-          <span>{t.diagnose_listen || 'Listen (Audio)'}</span>
+          <span>{buttonLabel}</span>
         </>
       )}
     </button>

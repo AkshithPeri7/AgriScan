@@ -1,0 +1,1231 @@
+/* ==========================================================================
+   AgriScan — Landing Page (Halvo Glassmorphic Template)
+   Inspired by Halvo Smart App: Frosted glass panels, ambient emerald glows,
+   radiant mint-lime pill buttons, and modern typography.
+   ========================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=DM+Mono:wght@500&display=swap');
+
+:root {
+  --halvo-bg: #07150c;
+  --halvo-surface: rgba(15, 27, 19, 0.72);
+  --halvo-surface-hover: rgba(22, 38, 27, 0.85);
+  --halvo-border: rgba(255, 255, 255, 0.13);
+  --halvo-border-glow: rgba(197, 243, 107, 0.45);
+  --halvo-lime: #c5f36b;
+  --halvo-mint: #d8ff7a;
+  --halvo-lime-deep: #a3ea36;
+  --halvo-btn-gradient: linear-gradient(135deg, #d8ff7a 0%, #a3ea36 100%);
+  --halvo-btn-gradient-hover: linear-gradient(135deg, #e4ff8c 0%, #b2f244 100%);
+  --halvo-btn-text: #091d10;
+  --halvo-btn-shadow: 0 4px 20px rgba(180, 240, 70, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.65);
+  --halvo-btn-shadow-hover: 0 8px 28px rgba(180, 240, 70, 0.58), inset 0 1px 0 #ffffff;
+  --halvo-glass-blur: blur(26px) saturate(180%);
+  --halvo-pill-radius: 9999px;
+  --halvo-card-radius: 28px;
+}
+
+.agri-landing {
+  background: var(--halvo-bg);
+  color: #f3f8f1;
+  font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  overflow-x: clip;
+  width: 100%;
+  position: relative;
+}
+
+.agri-landing * {
+  box-sizing: border-box;
+}
+
+.agri-landing button,
+.agri-landing a {
+  font: inherit;
+}
+
+/* --------------------------------------------------------------------------
+   1. Floating Frosted Navigation Bar (Halvo Glass Dock)
+   -------------------------------------------------------------------------- */
+.agri-landing-nav {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 100;
+  height: 74px;
+  padding: 0 clamp(20px, 5vw, 64px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(8, 20, 13, 0.78);
+  backdrop-filter: var(--halvo-glass-blur);
+  -webkit-backdrop-filter: var(--halvo-glass-blur);
+  border-bottom: 1px solid var(--halvo-border);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
+  transition: all 0.3s ease;
+}
+
+.agri-brand {
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  text-decoration: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.agri-brand .brand-title,
+.agri-brand span:not(.agri-brand-mark) {
+  font-family: var(--font-serif);
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+}
+
+.agri-brand-mark {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--halvo-btn-gradient);
+  color: var(--halvo-btn-text);
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 14px rgba(180, 240, 70, 0.42);
+}
+
+/* Lucid Liquid Glass Segmented Navigation Dock (codeandchill.store/components/lucid) */
+.agri-nav-links,
+.agri-nav-links.lucid-dock {
+  position: relative !important;
+  isolation: isolate !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: clamp(3px, 0.4vw, 6px) !important;
+  padding: 4px 6px !important;
+  background: var(--halvo-dock-bg, rgba(14, 28, 18, 0.72)) !important;
+  border: 1px solid var(--halvo-dock-border, rgba(255, 255, 255, 0.14)) !important;
+  border-radius: 9999px !important;
+  backdrop-filter: blur(20px) saturate(180%) !important;
+  -webkit-backdrop-filter: blur(20px) saturate(180%) !important;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+}
+
+.agri-nav-links .agri-nav-link {
+  position: relative !important;
+  z-index: 2 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 7px 18px !important;
+  border-radius: 9999px !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  color: rgba(235, 246, 230, 0.82) !important;
+  white-space: nowrap !important;
+  text-decoration: none !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  cursor: pointer !important;
+  transition: color 0.25s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.agri-nav-links .agri-nav-link:hover {
+  color: #ffffff !important;
+  background: transparent !important;
+}
+
+/* Active Segmented Pill - Exact Lime Green Matching User Screenshot 1 */
+.agri-nav-links .agri-nav-link.active {
+  color: #091d10 !important;
+  font-weight: 750 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* Fallback before indicator is mounted */
+.agri-nav-links:not(.is-ready) .agri-nav-link.active {
+  background: #c5f36b !important;
+  color: #091d10 !important;
+  box-shadow: 0 4px 18px rgba(180, 240, 70, 0.45), 0 1px 2px rgba(0, 0, 0, 0.18) !important;
+}
+
+/* Halvo "+ New" Style Radiant Pill Button */
+.agri-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.agri-lang-pill-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--halvo-pill-radius);
+  color: #e5f5e0;
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  backdrop-filter: blur(14px);
+  transition: all 0.2s ease;
+}
+
+.agri-lang-pill-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: var(--halvo-lime);
+  color: #ffffff;
+}
+
+.agri-nav-btn {
+  border-radius: var(--halvo-pill-radius);
+  padding: 8px 16px;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  white-space: nowrap;
+}
+
+.agri-nav-login-btn {
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: #f3f8f1;
+  backdrop-filter: blur(14px);
+}
+
+.agri-nav-login-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: var(--halvo-lime);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.agri-nav-signin-btn {
+  background: var(--halvo-btn-gradient);
+  color: var(--halvo-btn-text) !important;
+  border: 1px solid rgba(235, 255, 190, 0.75);
+  box-shadow: var(--halvo-btn-shadow);
+}
+
+.agri-nav-signin-btn:hover {
+  transform: translateY(-1.5px) scale(1.02);
+  background: var(--halvo-btn-gradient-hover);
+  box-shadow: var(--halvo-btn-shadow-hover);
+}
+
+.agri-nav-cta {
+  background: var(--halvo-btn-gradient);
+  color: var(--halvo-btn-text) !important;
+  border: 1px solid rgba(235, 255, 190, 0.75);
+  border-radius: var(--halvo-pill-radius);
+  padding: 10px 22px;
+  font-size: 12.5px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  box-shadow: var(--halvo-btn-shadow);
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.agri-nav-cta:hover {
+  transform: translateY(-1.5px) scale(1.02);
+  background: var(--halvo-btn-gradient-hover);
+  box-shadow: var(--halvo-btn-shadow-hover);
+}
+
+/* --------------------------------------------------------------------------
+   2. Hero Section
+   -------------------------------------------------------------------------- */
+.agri-hero {
+  min-height: 100vh;
+  position: relative;
+  overflow: hidden;
+  background: #07150c;
+  padding: 110px clamp(20px, 5vw, 64px) 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.agri-hero-image {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 50% 28%, rgba(45, 115, 62, 0.42) 0%, rgba(7, 21, 12, 0.78) 55%, #07150c 100%),
+    url('https://media.base44.com/images/public/6af1cc087f2c65fda1834e75/e48304761_generated_e3d31e70.jpg') center/cover;
+  opacity: 0.65;
+  filter: contrast(1.1) brightness(0.85);
+  z-index: 0;
+}
+
+.agri-hero-title {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  font-size: clamp(72px, 11.5vw, 160px);
+  line-height: 0.9;
+  letter-spacing: -0.075em;
+  font-weight: 800;
+  color: #ffffff;
+  margin-top: 20px;
+  text-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+
+.agri-hero-title i {
+  height: 2px;
+  background: linear-gradient(90deg, rgba(216, 255, 122, 0.8) 0%, rgba(255, 255, 255, 0.2) 100%);
+  flex: 1;
+  min-width: 35px;
+  border-radius: 9999px;
+  box-shadow: 0 0 16px rgba(197, 243, 107, 0.5);
+}
+
+.agri-hero-center {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 30px 0;
+}
+
+.agri-hero-center h1 {
+  font-size: clamp(30px, 3.8vw, 52px);
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+  color: #ffffff;
+  text-align: center;
+  margin: 0;
+}
+
+.agri-orbit-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(197, 243, 107, 0.16);
+  border: 1px solid rgba(197, 243, 107, 0.38);
+  color: #d7fa94;
+  border-radius: var(--halvo-pill-radius);
+  padding: 8px 16px;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+.agri-diagnostic {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #e4eee2;
+  border-radius: var(--halvo-pill-radius);
+  padding: 8px 16px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  backdrop-filter: blur(14px);
+}
+
+.agri-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--halvo-lime);
+  box-shadow: 0 0 10px var(--halvo-lime);
+  animation: agriPulse 2s infinite;
+}
+
+@keyframes agriPulse {
+
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.4;
+    transform: scale(0.85);
+  }
+}
+
+.agri-hero-bottom {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: 1fr auto 1.4fr;
+  align-items: center;
+  gap: 20px;
+  padding-top: 20px;
+}
+
+.agri-hero-stat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: var(--halvo-pill-radius);
+  padding: 10px 18px;
+  backdrop-filter: blur(16px);
+  font-size: 12.5px;
+  color: #e3ede1;
+  width: fit-content;
+}
+
+.agri-stat-glow-dot {
+  color: var(--halvo-mint);
+  text-shadow: 0 0 10px rgba(197, 243, 107, 0.7);
+  font-size: 14px;
+}
+
+.agri-hero-history-pill {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--halvo-pill-radius);
+  padding: 11px 22px;
+  color: #f1f7ef;
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+  backdrop-filter: blur(14px);
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.agri-hero-history-pill:hover {
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(197, 243, 107, 0.4);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+/* Halvo Floating Glass Action Pill Dock */
+.agri-scan-action {
+  height: 64px;
+  background: rgba(13, 26, 17, 0.76);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--halvo-pill-radius);
+  backdrop-filter: var(--halvo-glass-blur);
+  -webkit-backdrop-filter: var(--halvo-glass-blur);
+  padding: 6px 8px 6px 6px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  margin-left: auto;
+}
+
+.agri-scan-action img {
+  width: 84px;
+  height: 48px;
+  border-radius: var(--halvo-pill-radius);
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.agri-scan-action button {
+  flex: 1;
+  background: var(--halvo-btn-gradient);
+  color: var(--halvo-btn-text) !important;
+  border: 1px solid rgba(235, 255, 190, 0.75);
+  border-radius: var(--halvo-pill-radius);
+  padding: 11px 22px;
+  font-size: 13px;
+  font-weight: 750;
+  letter-spacing: 0.01em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: var(--halvo-btn-shadow);
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.agri-scan-action button:hover {
+  transform: translateY(-1.5px) scale(1.02);
+  background: var(--halvo-btn-gradient-hover);
+  box-shadow: var(--halvo-btn-shadow-hover);
+}
+
+/* --------------------------------------------------------------------------
+   3. Statement Section (Halvo Ambient Frosted Card)
+   Replaces the harsh solid green block with Halvo's dark frosted glass container.
+   -------------------------------------------------------------------------- */
+.agri-statement {
+  position: relative;
+  min-height: 85vh;
+  padding: 14vh clamp(20px, 6vw, 80px) 10vh;
+  background:
+    radial-gradient(ellipse at 50% 35%, rgba(42, 110, 58, 0.28) 0%, rgba(7, 21, 12, 0.94) 65%, #07150c 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.agri-statement::before {
+  content: "";
+  position: absolute;
+  top: 15%;
+  right: 10%;
+  width: 320px;
+  height: 320px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(197, 243, 107, 0.12) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.agri-statement-card {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 1160px;
+  background: var(--halvo-surface);
+  border: 1px solid var(--halvo-border);
+  border-radius: 36px;
+  padding: clamp(36px, 6vw, 68px);
+  backdrop-filter: var(--halvo-glass-blur);
+  -webkit-backdrop-filter: var(--halvo-glass-blur);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  display: flex;
+  flex-direction: column;
+  opacity: 0;
+  transform: translateY(40px) scale(0.97);
+  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s ease, box-shadow 0.3s ease;
+  will-change: opacity, transform;
+}
+
+.agri-statement.in-view .agri-statement-card {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.agri-statement-card:hover {
+  border-color: rgba(197, 243, 107, 0.35);
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.6), 0 0 30px rgba(197, 243, 107, 0.1);
+}
+
+.agri-statement-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(197, 243, 107, 0.14);
+  color: #d7fa94;
+  border: 1px solid rgba(197, 243, 107, 0.35);
+  border-radius: var(--halvo-pill-radius);
+  padding: 5px 14px;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  width: fit-content;
+  margin-bottom: 22px;
+}
+
+.agri-statement-card p {
+  font-size: clamp(26px, 3.8vw, 50px);
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+  font-weight: 600;
+  color: #ffffff;
+  margin: 0 0 36px;
+}
+
+.agri-statement-emojis {
+  font-size: 0.75em;
+  display: inline-block;
+  margin-left: 6px;
+}
+
+.agri-proof-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 36px;
+}
+
+.agri-proof-row span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: var(--halvo-pill-radius);
+  padding: 9px 18px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #e2ede1;
+  backdrop-filter: blur(14px);
+  transition: all 0.2s ease;
+}
+
+.agri-proof-row span:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(197, 243, 107, 0.4);
+  color: #ffffff;
+}
+
+.agri-statement-cta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: var(--halvo-pill-radius);
+  padding: 12px 26px;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  backdrop-filter: blur(16px);
+  width: fit-content;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.agri-statement-cta-pill:hover {
+  background: rgba(197, 243, 107, 0.18);
+  border-color: rgba(197, 243, 107, 0.5);
+  color: #d7fa94;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4), 0 0 20px rgba(197, 243, 107, 0.18);
+}
+
+/* --------------------------------------------------------------------------
+   4. Field Monitoring Section (Halvo Cards & Radiant Pill Button)
+   -------------------------------------------------------------------------- */
+.agri-monitoring {
+  min-height: 100vh;
+  padding: 12vh clamp(20px, 6vw, 80px);
+  background: #07150c;
+  overflow: hidden;
+  position: relative;
+}
+
+.agri-monitoring-copy {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 40px;
+  margin-bottom: 40px;
+}
+
+.agri-section-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  color: var(--halvo-mint);
+  margin-bottom: 8px;
+}
+
+.agri-live-pulse-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff5252;
+  box-shadow: 0 0 10px #ff5252;
+  animation: agriPulse 1.8s infinite;
+}
+
+.agri-monitoring-copy h2 {
+  font-size: clamp(26px, 3.2vw, 44px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  color: #ffffff;
+  margin: 0;
+}
+
+.agri-monitoring-copy p {
+  max-width: 420px;
+  font-size: 13.5px;
+  line-height: 1.7;
+  color: rgba(230, 242, 226, 0.78);
+  margin: 0;
+}
+
+/* Halvo "+ New" Style Radiant Pill Button */
+.agri-monitoring-btn {
+  background: var(--halvo-btn-gradient);
+  color: var(--halvo-btn-text) !important;
+  border: 1px solid rgba(235, 255, 190, 0.75);
+  border-radius: var(--halvo-pill-radius);
+  padding: 13px 28px;
+  font-size: 12.5px;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: var(--halvo-btn-shadow);
+  transition: all 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.agri-monitoring-btn:hover {
+  transform: translateY(-2px) scale(1.02);
+  background: var(--halvo-btn-gradient-hover);
+  box-shadow: var(--halvo-btn-shadow-hover);
+}
+
+.agri-floating-photos {
+  height: 60vh;
+  position: relative;
+  margin-top: 40px;
+}
+
+.agri-floating-photos img {
+  position: absolute;
+  width: 22%;
+  height: 44%;
+  object-fit: cover;
+  border-radius: 26px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  opacity: 0;
+  transform: translateY(60px) scale(0.85);
+  transition: opacity 0.85s cubic-bezier(0.16, 1, 0.3, 1), transform 0.85s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s ease, box-shadow 0.3s ease;
+  will-change: transform, opacity;
+}
+
+.agri-floating-photos img:hover {
+  transform: scale(1.06) rotate(0deg) !important;
+  z-index: 10;
+  border-color: rgba(197, 243, 107, 0.5);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.7), 0 0 24px rgba(197, 243, 107, 0.2);
+}
+
+.agri-monitoring.in-view .agri-floating-photos img {
+  opacity: 1;
+}
+
+.agri-monitoring.in-view .agri-floating-photos img:nth-child(1) {
+  left: 5%;
+  top: 6%;
+  transform: rotate(-6deg) translateY(0) scale(1);
+  transition-delay: 0.05s;
+}
+
+.agri-monitoring.in-view .agri-floating-photos img:nth-child(2) {
+  left: 32%;
+  top: 28%;
+  transform: rotate(7deg) translateY(0) scale(1);
+  transition-delay: 0.15s;
+}
+
+.agri-monitoring.in-view .agri-floating-photos img:nth-child(3) {
+  left: 58%;
+  top: 4%;
+  transform: rotate(5deg) translateY(0) scale(1);
+  transition-delay: 0.25s;
+}
+
+.agri-monitoring.in-view .agri-floating-photos img:nth-child(4) {
+  right: 2%;
+  top: 32%;
+  transform: rotate(-6deg) translateY(0) scale(1);
+  transition-delay: 0.35s;
+}
+
+/* --------------------------------------------------------------------------
+   5. Crops Grid Section (Halvo Frosted Cards)
+   -------------------------------------------------------------------------- */
+.agri-crops-section {
+  padding: 10vh clamp(20px, 6vw, 80px);
+  background: #07150c;
+}
+
+.agri-crops-header {
+  margin-bottom: 36px;
+}
+
+.agri-crops-header h2 {
+  font-size: clamp(24px, 3vw, 40px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  color: #ffffff;
+  margin: 6px 0 0;
+}
+
+.agri-crop-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.agri-crop-card {
+  background: var(--halvo-surface);
+  border: 1px solid var(--halvo-border);
+  border-radius: var(--halvo-card-radius);
+  padding: 12px 12px 16px;
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38);
+  opacity: 0;
+  transform: translateY(40px) scale(0.94);
+  transition: opacity 0.75s cubic-bezier(0.16, 1, 0.3, 1), transform 0.75s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.3s ease, box-shadow 0.3s ease;
+  will-change: opacity, transform;
+  display: flex;
+  flex-direction: column;
+}
+
+.agri-crops-section.in-view .agri-crop-card {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition-delay: calc(var(--i, 0) * 0.08s);
+}
+
+.agri-crop-card:hover {
+  transform: translateY(-6px) scale(1.02);
+  border-color: var(--halvo-border-glow);
+  box-shadow: 0 22px 50px rgba(0, 0, 0, 0.5), 0 0 24px rgba(197, 243, 107, 0.16);
+  background: var(--halvo-surface-hover);
+}
+
+.agri-crop-image-wrap {
+  height: clamp(230px, 19vw, 300px);
+  border-radius: 9999px 9999px 22px 22px; /* Cathedral arch / capsule shape matching video */
+  overflow: hidden;
+  position: relative;
+  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.agri-crop-image-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.agri-crop-card:hover .agri-crop-image-wrap img {
+  transform: scale(1.08);
+}
+
+.agri-crop-card-info {
+  padding: 12px 4px 0;
+}
+
+.agri-crop-card h3 {
+  font-size: 13.5px;
+  font-weight: 750;
+  color: #ffffff;
+  margin: 0 0 6px;
+  letter-spacing: -0.02em;
+}
+
+.agri-crop-pill {
+  display: inline-block;
+  background: rgba(197, 243, 107, 0.14);
+  color: #d7fa94;
+  border: 1px solid rgba(197, 243, 107, 0.32);
+  border-radius: var(--halvo-pill-radius);
+  padding: 3px 10px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* --------------------------------------------------------------------------
+   6. How AgriScan Works (Halvo Sticky Window & Step Process)
+   -------------------------------------------------------------------------- */
+.agri-process-section {
+  height: 420vh;
+  background: #07150c;
+  position: relative;
+}
+
+.agri-process-sticky {
+  height: 100vh;
+  position: sticky;
+  top: 0;
+  overflow: hidden;
+  padding: 90px clamp(20px, 5vw, 64px) 40px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.agri-process-card {
+  background: var(--halvo-surface);
+  border: 1px solid var(--halvo-border);
+  border-radius: 36px;
+  padding: clamp(32px, 5vw, 60px);
+  backdrop-filter: var(--halvo-glass-blur);
+  -webkit-backdrop-filter: var(--halvo-glass-blur);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.agri-process-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  margin-bottom: 5vh;
+  gap: 30px;
+}
+
+.agri-process-pill {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 750;
+  color: var(--halvo-mint);
+  letter-spacing: 0.12em;
+  background: rgba(197, 243, 107, 0.14);
+  border: 1px solid rgba(197, 243, 107, 0.32);
+  border-radius: var(--halvo-pill-radius);
+  padding: 4px 12px;
+  margin: 0 0 8px;
+}
+
+.agri-process-heading h2 {
+  font-size: clamp(26px, 3.4vw, 46px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  color: #ffffff;
+  margin: 0;
+}
+
+.agri-process-heading>span {
+  max-width: 380px;
+  color: rgba(230, 242, 226, 0.75);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.agri-step-window {
+  overflow: hidden;
+  width: 100%;
+}
+
+.agri-step-track {
+  display: flex;
+  width: 400%;
+  will-change: transform;
+  transition: transform 0.08s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.agri-step-slide {
+  width: 25%;
+  flex: 0 0 25%;
+  display: grid;
+  grid-template-columns: minmax(220px, 0.9fr) minmax(50px, 0.3fr) minmax(320px, 1.25fr);
+  align-items: center;
+  gap: clamp(20px, 3.5vw, 56px);
+  min-height: 34vh;
+}
+
+.agri-step-visual {
+  display: block;
+  width: 100%;
+  height: clamp(200px, 28vh, 320px);
+  object-fit: cover;
+  border-radius: 28px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+}
+
+.agri-step-connector {
+  display: block;
+  width: 100%;
+  height: 2px;
+  background: linear-gradient(90deg, rgba(216, 255, 122, 0.8), rgba(216, 255, 122, 0.2));
+  position: relative;
+  border-radius: 9999px;
+}
+
+.agri-step-connector::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--halvo-mint);
+  box-shadow: 0 0 14px var(--halvo-mint);
+}
+
+.agri-step-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.agri-step-number {
+  font-size: clamp(56px, 8vw, 120px);
+  line-height: 0.9;
+  letter-spacing: -0.07em;
+  font-weight: 800;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.agri-step-tag {
+  display: inline-block;
+  background: rgba(197, 243, 107, 0.16);
+  color: #d7fa94;
+  border: 1px solid rgba(197, 243, 107, 0.38);
+  border-radius: var(--halvo-pill-radius);
+  padding: 4px 14px;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.1em;
+  margin-bottom: 10px;
+}
+
+.agri-step-detail p {
+  max-width: 360px;
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  color: rgba(230, 242, 226, 0.82);
+  font-size: clamp(12.5px, 1.1vw, 15px);
+  line-height: 1.65;
+}
+
+.agri-step-progress {
+  margin-top: 5vh;
+  display: flex;
+  justify-content: space-between;
+  position: relative;
+  align-items: center;
+}
+
+.agri-progress-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 9999px;
+}
+
+.agri-progress-line span {
+  height: 2px;
+  background: var(--halvo-mint);
+  display: block;
+  border-radius: 9999px;
+  box-shadow: 0 0 12px var(--halvo-mint);
+  transition: width 0.3s ease;
+}
+
+.agri-progress-dot-btn {
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  background: rgba(13, 26, 17, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.agri-progress-dot-btn i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.4);
+  transition: all 0.2s ease;
+}
+
+.agri-progress-dot-btn.active {
+  border-color: var(--halvo-mint);
+  box-shadow: 0 0 16px rgba(197, 243, 107, 0.5);
+  background: rgba(20, 36, 24, 1);
+}
+
+.agri-progress-dot-btn.active i {
+  background: var(--halvo-mint);
+  box-shadow: 0 0 8px var(--halvo-mint);
+  transform: scale(1.3);
+}
+
+/* --------------------------------------------------------------------------
+   7. Footer (Halvo Frosted Dark Bar)
+   -------------------------------------------------------------------------- */
+.agri-landing-footer {
+  padding: 24px clamp(20px, 5vw, 64px);
+  background: rgba(5, 14, 8, 0.95);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  color: rgba(230, 242, 226, 0.7);
+  font-size: 12.5px;
+}
+
+.agri-footer-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.agri-brand-mark-mini {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--halvo-btn-gradient);
+  color: var(--halvo-btn-text);
+  display: grid;
+  place-items: center;
+}
+
+.agri-footer-link-pill {
+  color: var(--halvo-mint);
+  text-decoration: none;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: var(--halvo-pill-radius);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: all 0.2s ease;
+}
+
+.agri-footer-link-pill:hover {
+  background: rgba(197, 243, 107, 0.16);
+  border-color: rgba(197, 243, 107, 0.35);
+  color: #ffffff;
+}
+
+/* --------------------------------------------------------------------------
+   8. Responsive Adjustments
+   -------------------------------------------------------------------------- */
+@media (max-width: 960px) {
+  .agri-hero-bottom {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .agri-scan-action {
+    margin-left: 0;
+    width: 100%;
+  }
+
+  .agri-crop-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .agri-step-slide {
+    grid-template-columns: minmax(160px, 0.8fr) 28px minmax(220px, 1.2fr);
+    gap: 18px;
+  }
+}
+
+@media (max-width: 640px) {
+  .agri-nav-links {
+    display: none;
+  }
+
+  .agri-nav-actions {
+    gap: 6px;
+  }
+
+  .agri-nav-btn {
+    padding: 6px 11px;
+    font-size: 11.5px;
+    gap: 4px;
+  }
+
+  .agri-lang-pill-btn {
+    padding: 6px 10px;
+    font-size: 11px;
+  }
+
+  .agri-hero-title {
+    font-size: clamp(52px, 14vw, 86px);
+  }
+
+  .agri-hero-center {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .agri-hero-bottom>.agri-hero-history-pill {
+    display: none;
+  }
+
+  .agri-scan-action img {
+    width: 60px;
+    height: 40px;
+  }
+
+  .agri-scan-action button {
+    padding: 10px 16px;
+    font-size: 12px;
+  }
+
+  .agri-monitoring-copy {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 16px;
+  }
+
+  .agri-floating-photos {
+    height: 45vh;
+  }
+
+  .agri-floating-photos img {
+    width: 38%;
+    height: 34%;
+  }
+
+  .agri-crop-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .agri-step-slide {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+
+  .agri-step-visual {
+    height: 180px;
+  }
+
+  .agri-step-connector {
+    display: none;
+  }
+
+  .agri-process-heading>span {
+    display: none;
+  }
+
+  .agri-landing-footer {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

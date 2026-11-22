@@ -67,8 +67,14 @@ export function speakTextUniversal(text, langCode = 'en', callbacks = {}) {
   const lang = (langCode || 'en').toLowerCase().trim();
   const ttsConfig = LANG_SPEECH_MAP[lang] || LANG_SPEECH_MAP['en'];
 
-  isSpeakingState = true;
-  if (onStart) onStart();
+  let hasStarted = false;
+  const notifyStartOnce = () => {
+    if (!hasStarted) {
+      hasStarted = true;
+      isSpeakingState = true;
+      if (onStart) onStart();
+    }
+  };
 
   const baseUrl = getApiBaseUrl();
   const ttsUrl = `${baseUrl}/audio/tts?text=${encodeURIComponent(cleanText)}&lang=${encodeURIComponent(lang)}`;
@@ -118,6 +124,10 @@ export function speakTextUniversal(text, langCode = 'en', callbacks = {}) {
         utterance.voice = standardVoice;
       }
 
+      utterance.onstart = () => {
+        notifyStartOnce();
+      };
+
       utterance.onend = () => {
         isSpeakingState = false;
         if (onEnd) onEnd();
@@ -135,6 +145,10 @@ export function speakTextUniversal(text, langCode = 'en', callbacks = {}) {
       if (onError) onError(err);
       if (onEnd) onEnd();
     }
+  };
+
+  audio.onplay = () => {
+    notifyStartOnce();
   };
 
   audio.onended = () => {

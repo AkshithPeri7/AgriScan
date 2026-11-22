@@ -346,7 +346,17 @@ function getLocalizedChatFallback(crop, lang, query) {
 }
 
 export default function Chat() {
-  const { t, selectedCrop, selectedLang, chooseLanguage } = useApp();
+  const {
+    t,
+    selectedCrop,
+    selectedLang,
+    chooseLanguage,
+    latestDiagnosis,
+    isGuest,
+    isGuestLimitReached,
+    openGuestLimitModal,
+    refreshGuestQuota
+  } = useApp();
   const navigate = useNavigate();
 
   const getWelcomeData = () => {
@@ -400,6 +410,39 @@ export default function Chat() {
 
   const [inputText, setInputText] = useState('');
   const [isSending, setIsSending] = useState(false);
+
+  // Diagnosis Context & Multimodal Attachment State
+  const [diagnosisContext, setDiagnosisContext] = useState(() => {
+    if (latestDiagnosis) {
+      return {
+        crop: latestDiagnosis.crop,
+        disease_name: latestDiagnosis.disease_name,
+        visual_severity_grade: latestDiagnosis.visual_severity_grade,
+        severity: latestDiagnosis.severity,
+        organic_cures: latestDiagnosis.organic_cures
+      };
+    }
+    return null;
+  });
+  const [chatAttachedImage, setChatAttachedImage] = useState(null); // { file, previewUrl, base64 }
+  const [chatScanTarget, setChatScanTarget] = useState('leaf'); // 'leaf' | 'soil'
+  const chatFileInputRef = useRef(null);
+
+  const handlePickChatImage = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const previewUrl = URL.createObjectURL(file);
+    const reader = new FileReader();
+    reader.onload = () => {
+      setChatAttachedImage({
+        file,
+        previewUrl,
+        base64: reader.result
+      });
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
 
   // Audio Voice Recording & Speech-to-Text State
   const [isVoiceChatActive, setIsVoiceChatActive] = useState(false);
@@ -666,26 +709,50 @@ export default function Chat() {
     }
   };
 
-  // 3. Send Text / Question Message
+  // 3. Send Text / Question Message / Image Analysis
   const handleSendMessage = async (textToSend, shouldAutoSpeak = false) => {
     const query = (textToSend || inputText).trim();
-    if (!query || isSending) return;
+    if ((!query && !chatAttachedImage) || isSending) return;
+
+    const attachedImg = chatAttachedImage;
+    const currentTarget = chatScanTarget;
+
+    if (attachedImg && isGuest && isGuestLimitReached) {
+      openGuestLimitModal();
+      return;
+    }
 
     const userMsg = {
       id: 'usr_' + Date.now(),
       sender: 'user',
-      text: query,
+      text: query || (currentTarget === 'soil' ? '🌱 Attached soil photograph for assessment' : '🌿 Attached plant leaf photograph for diagnosis'),
+      imageUrl: attachedImg ? attachedImg.previewUrl : null,
+      scanTarget: attachedImg ? currentTarget : null,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
     };
 
     setMessages((prev) => [...prev, userMsg]);
     setInputText('');
     setVoiceTranscript('');
+    setChatAttachedImage(null);
     setIsSending(true);
 
     try {
       const historyContext = messages.slice(-5).map((m) => ({ sender: m.sender, text: m.text }));
-      const response = await sendChatMessage(query, selectedCrop, selectedLang, historyContext);
+      const response = await sendChatMessage(
+        query || (currentTarget === 'soil' ? 'Analyze this farm soil surface.' : 'Diagnose this plant leaf condition.'),
+        selectedCrop,
+        selectedLang,
+        historyContext,
+        null, // audioBase64
+        attachedImg ? attachedImg.base64 : null,
+        currentTarget,
+        diagnosisContext
+      );
+
+      if (attachedImg) {
+        refreshGuestQuota();
+      }
 
       // Auto switch language if requested by user or detected by AI
       let activeLang = selectedLang;
@@ -694,10 +761,21 @@ export default function Chat() {
         chooseLanguage(response.switch_language);
       }
 
+      if (response.diagnosis_result) {
+        setDiagnosisContext({
+          crop: response.crop,
+          disease_name: response.diagnosis_result.diagnosis?.label,
+          visual_severity_grade: response.diagnosis_result.visual_severity_grade,
+          severity: response.diagnosis_result.diagnosis?.severity,
+          organic_cures: response.diagnosis_result.care?.steps
+        });
+      }
+
       const botMsg = {
         id: 'bot_' + Date.now(),
         sender: 'bot',
         text: response.reply,
+        diagnosis_result: response.diagnosis_result,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         suggestions: response.suggestions || []
       };
@@ -709,6 +787,11 @@ export default function Chat() {
         speakText(botMsg.id, botMsg.text, activeLang);
       }
     } catch (err) {
+      if (err.code === 'GUEST_SCAN_LIMIT_REACHED') {
+        refreshGuestQuota();
+        openGuestLimitModal();
+        return;
+      }
       console.warn('Chat request failed, generating fallback:', err);
       const fallbackText = getLocalizedChatFallback(selectedCrop, selectedLang, query);
       const fallbackMsg = {
@@ -868,7 +951,29 @@ export default function Chat() {
                   <span className="voice-duration">{msg.duration || '0:03'}</span>
                 </div>
               ) : (
-                <p className="bubble-text">{msg.text}</p>
+                <>
+                  {msg.imageUrl && (
+                    <div style={{ marginBottom: '8px' }}>
+                      <img
+                        src={msg.imageUrl}
+                        alt="Attached subject"
+                        style={{ maxWidth: '240px', maxHeight: '180px', borderRadius: '8px', display: 'block', objectFit: 'cover' }}
+                      />
+                      {msg.scanTarget && (
+                        <span style={{ fontSize: '0.72rem', color: 'var(--ink-muted)', marginTop: '2px', display: 'inline-block' }}>
+                          Target: {msg.scanTarget === 'soil' ? '🌱 Farm Soil' : '🌿 Crop Foliage'}
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  <p className="bubble-text">{msg.text}</p>
+                  {msg.diagnosis_result && (
+                    <div style={{ marginTop: '8px', padding: '6px 10px', background: 'var(--bg-subtle)', borderRadius: '6px', fontSize: '0.76rem', borderLeft: '3px solid var(--color-primary)' }}>
+                      <strong>Pathology Finding:</strong> {msg.diagnosis_result.diagnosis?.label}
+                      {msg.diagnosis_result.visual_severity_grade ? ` • ${msg.diagnosis_result.visual_severity_grade}` : ''}
+                    </div>
+                  )}
+                </>
               )}
 
               <div className="bubble-meta-row">
@@ -1011,52 +1116,118 @@ export default function Chat() {
             </div>
           </div>
         ) : (
-          /* Prominent Chat Box (Typing + Voice Chat + Send) */
-          <div className="chat-box-main card">
-            {/* Dedicated Voice Chat Button */}
-            <button
-              className={`voice-chat-toggle-btn ${isVoiceChatActive ? 'active-voice' : ''}`}
-              onClick={handleToggleVoiceChat}
-              title="Start Voice Chat (Speak to AI & Listen)"
-            >
-              {isVoiceChatActive ? <MicOff size={18} /> : <Mic size={18} />}
-              <span className="voice-btn-text">{welcomeInfo.voiceChatLabel}</span>
-            </button>
+          <>
+            {/* Attached Photo Preview Drawer */}
+            {chatAttachedImage && (
+              <div className="chat-image-preview-drawer card" style={{ padding: '8px 12px', marginBottom: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                  <img
+                    src={chatAttachedImage.previewUrl}
+                    alt="Preview"
+                    style={{ width: '44px', height: '44px', borderRadius: '6px', objectFit: 'cover' }}
+                  />
+                  <div>
+                    <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--ink-primary)', display: 'block' }}>
+                      Photo ready for diagnosis
+                    </span>
+                    <div style={{ display: 'flex', gap: '6px', marginTop: '4px' }}>
+                      <button
+                        type="button"
+                        className={`mode-btn ${chatScanTarget === 'leaf' ? 'active' : ''}`}
+                        style={{ padding: '2px 8px', fontSize: '0.72rem', borderRadius: '12px' }}
+                        onClick={() => setChatScanTarget('leaf')}
+                      >
+                        🌿 Foliage
+                      </button>
+                      <button
+                        type="button"
+                        className={`mode-btn ${chatScanTarget === 'soil' ? 'active' : ''}`}
+                        style={{ padding: '2px 8px', fontSize: '0.72rem', borderRadius: '12px' }}
+                        onClick={() => setChatScanTarget('soil')}
+                      >
+                        🌱 Soil
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="tool-icon-btn"
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: '1.2rem', color: 'var(--ink-muted)' }}
+                  onClick={() => setChatAttachedImage(null)}
+                  title="Remove attached photo"
+                >
+                  ✕
+                </button>
+              </div>
+            )}
 
-            {/* Voice Note Audio Recording Button */}
-            <button
-              className="tool-icon-btn voice-note-btn"
-              onClick={handleStartVoiceRecording}
-              title="Record Voice Note Clip"
-            >
-              <Radio size={16} />
-            </button>
+            {/* Prominent Chat Box (Typing + Voice Chat + Send) */}
+            <div className="chat-box-main card">
+              {/* Hidden file input for chat photo attachment */}
+              <input
+                ref={chatFileInputRef}
+                type="file"
+                accept="image/*"
+                style={{ display: 'none' }}
+                onChange={handlePickChatImage}
+              />
 
-            {/* Clear Typing Input Area */}
-            <textarea
-              rows={1}
-              className="chat-box-input"
-              placeholder={
-                isVoiceChatActive
-                  ? 'Listening to your speech...'
-                  : welcomeInfo.placeholder
-              }
-              value={inputText}
-              onChange={(e) => setInputText(e.target.value)}
-              onKeyDown={handleKeyDown}
-            />
+              {/* Dedicated Voice Chat Button */}
+              <button
+                className={`voice-chat-toggle-btn ${isVoiceChatActive ? 'active-voice' : ''}`}
+                onClick={handleToggleVoiceChat}
+                title="Start Voice Chat (Speak to AI & Listen)"
+              >
+                {isVoiceChatActive ? <MicOff size={18} /> : <Mic size={18} />}
+                <span className="voice-btn-text">{welcomeInfo.voiceChatLabel}</span>
+              </button>
 
-            {/* Send Button */}
-            <button
-              className="btn-primary chat-box-send-btn"
-              onClick={() => handleSendMessage()}
-              disabled={!inputText.trim() || isSending}
-              aria-label="Send Query"
-              title="Send Query"
-            >
-              <Send size={18} />
-            </button>
-          </div>
+              {/* Attach Plant or Soil Photo Button */}
+              <button
+                type="button"
+                className="tool-icon-btn attach-photo-btn"
+                onClick={() => chatFileInputRef.current?.click()}
+                title="Attach Plant Leaf or Soil Photo"
+              >
+                <Paperclip size={16} />
+              </button>
+
+              {/* Voice Note Audio Recording Button */}
+              <button
+                className="tool-icon-btn voice-note-btn"
+                onClick={handleStartVoiceRecording}
+                title="Record Voice Note Clip"
+              >
+                <Radio size={16} />
+              </button>
+
+              {/* Clear Typing Input Area */}
+              <textarea
+                rows={1}
+                className="chat-box-input"
+                placeholder={
+                  isVoiceChatActive
+                    ? 'Listening to your speech...'
+                    : welcomeInfo.placeholder
+                }
+                value={inputText}
+                onChange={(e) => setInputText(e.target.value)}
+                onKeyDown={handleKeyDown}
+              />
+
+              {/* Send Button */}
+              <button
+                className="btn-primary chat-box-send-btn"
+                onClick={() => handleSendMessage()}
+                disabled={!(inputText.trim() || chatAttachedImage) || isSending}
+                aria-label="Send Query"
+                title="Send Query"
+              >
+                <Send size={18} />
+              </button>
+            </div>
+          </>
         )}
       </div>
     </div>

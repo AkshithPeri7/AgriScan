@@ -28,6 +28,15 @@
 
   --border-subtle: rgba(34, 48, 28, 0.1);
   --border-strong: rgba(34, 48, 28, 0.2);
+
+  /* Form & Interactive Tokens (WCAG AA Compliant) */
+  --color-primary: #3F5828;
+  --color-primary-hover: #5B7A3A;
+  --input-bg: #FFFFFF;
+  --input-text: #22301C;
+  --input-border: rgba(34, 48, 28, 0.25);
+  --select-option-bg: #FFFFFF;
+  --select-option-text: #22301C;
   
   /* Typography */
   --font-serif: 'Fraunces', Georgia, serif;
@@ -44,6 +53,55 @@
   --radius-lg: 20px;
   --radius-full: 9999px;
   
+  /* Halvo Glassmorphism & Accent Design Tokens */
+  --halvo-bg-img: url('https://images.unsplash.com/photo-1625246333195-78d9c38ad449?auto=format&fit=crop&w=2560&q=85');
+  --halvo-radius-lg: 24px;
+  --halvo-radius-md: 16px;
+  --halvo-radius-sm: 12px;
+  --halvo-radius-pill: 9999px;
+  --halvo-blur: blur(24px) saturate(160%);
+  --halvo-transition: all 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  --halvo-amber: #f9c74f;
+  --halvo-rust: #f94144;
+  --halvo-cyan: #4cc9f0;
+
+  /* Default / Light Halvo Palette */
+  --halvo-bg-color: #f1f5ec;
+  --halvo-overlay-gradient: linear-gradient(135deg, rgba(246, 249, 242, 0.94) 0%, rgba(235, 242, 228, 0.85) 50%, rgba(246, 249, 242, 0.96) 100%);
+  --halvo-header-bg: rgba(246, 249, 242, 0.88);
+  --halvo-glass: rgba(255, 255, 255, 0.90);
+  --halvo-glass-card: linear-gradient(135deg, rgba(255, 255, 255, 0.92) 0%, rgba(248, 252, 245, 0.82) 100%);
+  --halvo-glass-card-hover: linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(255, 255, 255, 0.90) 100%);
+  --halvo-glass-elevated: linear-gradient(145deg, rgba(255, 255, 255, 0.96) 0%, rgba(240, 246, 235, 0.90) 100%);
+  --halvo-glass-border: rgba(30, 60, 40, 0.14);
+  --halvo-glass-border-hover: rgba(46, 125, 50, 0.45);
+  --halvo-glass-border-glow: rgba(70, 160, 75, 0.35);
+
+  --halvo-text-main: #14281d;
+  --halvo-text-heading: #0f2415;
+  --halvo-text-muted: #38523f;
+  --halvo-text-dim: #5f7564;
+
+  --halvo-brand-title: #10341c;
+  --halvo-input-bg: rgba(255, 255, 255, 0.94);
+  --halvo-input-text: #14281d;
+  --halvo-input-border: rgba(30, 60, 40, 0.22);
+
+  --halvo-lime: #c5f36b;
+  --halvo-lime-hover: #b4e850;
+  --halvo-lime-dark: #091d10;
+  --halvo-lime-glow: rgba(180, 240, 70, 0.45);
+  --halvo-lime-gradient: linear-gradient(135deg, #c5f36b 0%, #a4e630 100%);
+
+  --halvo-shadow: 0 14px 34px rgba(35, 55, 30, 0.08), 0 4px 10px rgba(35, 55, 30, 0.04);
+  --halvo-shadow-hover: 0 20px 48px rgba(35, 55, 30, 0.14), 0 8px 18px rgba(35, 55, 30, 0.06);
+  --halvo-ambient-1: rgba(90, 160, 60, 0.10);
+  --halvo-ambient-2: rgba(45, 125, 60, 0.06);
+  --halvo-ambient-3: rgba(180, 210, 60, 0.08);
+
+  --halvo-dock-bg: rgba(16, 32, 22, 0.82);
+  --halvo-dock-border: rgba(255, 255, 255, 0.18);
+
   /* Transitions */
   --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
   --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
@@ -75,6 +133,14 @@
 
     --border-subtle: rgba(238, 245, 234, 0.12);
     --border-strong: rgba(238, 245, 234, 0.22);
+
+    --color-primary: #7EAF4E;
+    --color-primary-hover: #9FD06D;
+    --input-bg: #1B2217;
+    --input-text: #EEF5EA;
+    --input-border: rgba(238, 245, 234, 0.25);
+    --select-option-bg: #242D20;
+    --select-option-text: #EEF5EA;
     
     --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.25);
     --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.35);
@@ -107,10 +173,54 @@
 
   --border-subtle: rgba(238, 245, 234, 0.12);
   --border-strong: rgba(238, 245, 234, 0.22);
+
+  --color-primary: #7EAF4E;
+  --color-primary-hover: #9FD06D;
+  --input-bg: #1B2217;
+  --input-text: #EEF5EA;
+  --input-border: rgba(238, 245, 234, 0.25);
+  --select-option-bg: #242D20;
+  --select-option-text: #EEF5EA;
   
   --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.25);
   --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.35);
   --shadow-lg: 0 14px 32px rgba(0, 0, 0, 0.5);
+
+  --halvo-bg-color: #06140b;
+  --halvo-overlay-gradient: linear-gradient(135deg, rgba(5, 18, 10, 0.88) 0%, rgba(8, 25, 14, 0.70) 50%, rgba(3, 14, 7, 0.90) 100%);
+  --halvo-header-bg: rgba(7, 22, 13, 0.76);
+  --halvo-glass: rgba(14, 32, 20, 0.72);
+  --halvo-glass-card: linear-gradient(135deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.025) 100%);
+  --halvo-glass-card-hover: linear-gradient(135deg, rgba(255, 255, 255, 0.13) 0%, rgba(255, 255, 255, 0.045) 100%);
+  --halvo-glass-elevated: linear-gradient(145deg, rgba(24, 48, 30, 0.78) 0%, rgba(12, 28, 17, 0.88) 100%);
+  --halvo-glass-border: rgba(255, 255, 255, 0.15);
+  --halvo-glass-border-hover: rgba(197, 243, 107, 0.50);
+  --halvo-glass-border-glow: rgba(197, 243, 107, 0.75);
+
+  --halvo-text-main: #f5faef;
+  --halvo-text-heading: #ffffff;
+  --halvo-text-muted: rgba(235, 246, 230, 0.78);
+  --halvo-text-dim: rgba(220, 240, 215, 0.52);
+
+  --halvo-brand-title: #ffffff;
+  --halvo-input-bg: rgba(4, 18, 10, 0.55);
+  --halvo-input-text: #ffffff;
+  --halvo-input-border: rgba(225, 245, 220, 0.22);
+
+  --halvo-lime: #c5f36b;
+  --halvo-lime-hover: #d7ff80;
+  --halvo-lime-dark: #091d10;
+  --halvo-lime-glow: rgba(197, 243, 107, 0.38);
+  --halvo-lime-gradient: linear-gradient(135deg, #d4ff70 0%, #a6ea38 100%);
+
+  --halvo-shadow: 0 20px 50px rgba(0, 0, 0, 0.38), 0 8px 16px rgba(0, 0, 0, 0.22);
+  --halvo-shadow-hover: 0 28px 65px rgba(0, 0, 0, 0.48), 0 12px 24px rgba(0, 0, 0, 0.30);
+  --halvo-ambient-1: rgba(197, 243, 107, 0.12);
+  --halvo-ambient-2: rgba(76, 201, 240, 0.08);
+  --halvo-ambient-3: rgba(142, 210, 38, 0.09);
+
+  --halvo-dock-bg: rgba(14, 28, 18, 0.72);
+  --halvo-dock-border: rgba(255, 255, 255, 0.14);
 }
 
 /* Lush Emerald Theme */
@@ -138,10 +248,54 @@
 
   --border-subtle: rgba(230, 250, 241, 0.12);
   --border-strong: rgba(230, 250, 241, 0.22);
+
+  --color-primary: #10B981;
+  --color-primary-hover: #34D399;
+  --input-bg: #10271A;
+  --input-text: #E6FAF1;
+  --input-border: rgba(230, 250, 241, 0.25);
+  --select-option-bg: #163624;
+  --select-option-text: #E6FAF1;
   
   --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.3);
   --shadow-md: 0 6px 16px rgba(0, 0, 0, 0.4);
   --shadow-lg: 0 14px 32px rgba(0, 0, 0, 0.55);
+
+  --halvo-bg-color: #021a10;
+  --halvo-overlay-gradient: linear-gradient(135deg, rgba(2, 26, 16, 0.92) 0%, rgba(4, 42, 26, 0.74) 50%, rgba(1, 20, 12, 0.94) 100%);
+  --halvo-header-bg: rgba(2, 26, 16, 0.82);
+  --halvo-glass: rgba(4, 32, 20, 0.75);
+  --halvo-glass-card: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(3, 30, 19, 0.65) 100%);
+  --halvo-glass-card-hover: linear-gradient(135deg, rgba(16, 185, 129, 0.22) 0%, rgba(5, 38, 24, 0.75) 100%);
+  --halvo-glass-elevated: linear-gradient(145deg, rgba(16, 185, 129, 0.20) 0%, rgba(2, 24, 15, 0.85) 100%);
+  --halvo-glass-border: rgba(52, 211, 153, 0.26);
+  --halvo-glass-border-hover: rgba(52, 211, 153, 0.60);
+  --halvo-glass-border-glow: rgba(52, 211, 153, 0.75);
+
+  --halvo-text-main: #e8faf1;
+  --halvo-text-heading: #ffffff;
+  --halvo-text-muted: rgba(180, 235, 210, 0.84);
+  --halvo-text-dim: rgba(120, 195, 160, 0.62);
+
+  --halvo-brand-title: #ffffff;
+  --halvo-input-bg: rgba(2, 24, 15, 0.65);
+  --halvo-input-text: #ffffff;
+  --halvo-input-border: rgba(52, 211, 153, 0.32);
+
+  --halvo-lime: #c5f36b;
+  --halvo-lime-hover: #d7ff80;
+  --halvo-lime-dark: #072214;
+  --halvo-lime-glow: rgba(197, 243, 107, 0.38);
+  --halvo-lime-gradient: linear-gradient(135deg, #34d399 0%, #059669 100%);
+
+  --halvo-shadow: 0 20px 50px rgba(0, 0, 0, 0.42), 0 8px 16px rgba(0, 0, 0, 0.25);
+  --halvo-shadow-hover: 0 28px 65px rgba(0, 0, 0, 0.50), 0 12px 24px rgba(0, 0, 0, 0.32);
+  --halvo-ambient-1: rgba(16, 185, 129, 0.16);
+  --halvo-ambient-2: rgba(52, 211, 153, 0.12);
+  --halvo-ambient-3: rgba(5, 150, 105, 0.14);
+
+  --halvo-dock-bg: rgba(3, 26, 16, 0.75);
+  --halvo-dock-border: rgba(52, 211, 153, 0.24);
 }
 
 /* Golden Harvest Theme */
@@ -169,10 +323,54 @@
 
   --border-subtle: rgba(56, 39, 20, 0.12);
   --border-strong: rgba(56, 39, 20, 0.22);
+
+  --color-primary: #B45309;
+  --color-primary-hover: #D97706;
+  --input-bg: #FFFFFF;
+  --input-text: #382714;
+  --input-border: rgba(56, 39, 20, 0.25);
+  --select-option-bg: #FFFDF9;
+  --select-option-text: #382714;
   
   --shadow-sm: 0 2px 4px rgba(56, 39, 20, 0.04), 0 1px 2px rgba(56, 39, 20, 0.06);
   --shadow-md: 0 4px 12px rgba(56, 39, 20, 0.08), 0 2px 4px rgba(56, 39, 20, 0.04);
   --shadow-lg: 0 12px 28px rgba(56, 39, 20, 0.12), 0 4px 10px rgba(56, 39, 20, 0.06);
+
+  --halvo-bg-color: #191207;
+  --halvo-overlay-gradient: linear-gradient(135deg, rgba(255, 248, 235, 0.94) 0%, rgba(250, 238, 215, 0.85) 50%, rgba(255, 248, 235, 0.96) 100%);
+  --halvo-header-bg: rgba(250, 240, 220, 0.88);
+  --halvo-glass: rgba(255, 255, 255, 0.90);
+  --halvo-glass-card: linear-gradient(135deg, rgba(255, 255, 255, 0.92) 0%, rgba(254, 249, 238, 0.82) 100%);
+  --halvo-glass-card-hover: linear-gradient(135deg, rgba(255, 255, 255, 0.98) 0%, rgba(255, 251, 242, 0.90) 100%);
+  --halvo-glass-elevated: linear-gradient(145deg, rgba(255, 255, 255, 0.96) 0%, rgba(253, 244, 225, 0.90) 100%);
+  --halvo-glass-border: rgba(200, 130, 20, 0.22);
+  --halvo-glass-border-hover: rgba(200, 130, 20, 0.55);
+  --halvo-glass-border-glow: rgba(245, 158, 11, 0.40);
+
+  --halvo-text-main: #2b1c08;
+  --halvo-text-heading: #1d1204;
+  --halvo-text-muted: #5e431f;
+  --halvo-text-dim: #84653a;
+
+  --halvo-brand-title: #2b1c08;
+  --halvo-input-bg: rgba(255, 255, 255, 0.95);
+  --halvo-input-text: #2b1c08;
+  --halvo-input-border: rgba(200, 130, 20, 0.28);
+
+  --halvo-lime: #c5f36b;
+  --halvo-lime-hover: #b4e850;
+  --halvo-lime-dark: #091d10;
+  --halvo-lime-glow: rgba(180, 240, 70, 0.45);
+  --halvo-lime-gradient: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+
+  --halvo-shadow: 0 14px 34px rgba(60, 40, 10, 0.08), 0 4px 10px rgba(60, 40, 10, 0.04);
+  --halvo-shadow-hover: 0 20px 48px rgba(60, 40, 10, 0.14), 0 8px 18px rgba(60, 40, 10, 0.06);
+  --halvo-ambient-1: rgba(245, 158, 11, 0.12);
+  --halvo-ambient-2: rgba(251, 191, 36, 0.08);
+  --halvo-ambient-3: rgba(217, 119, 6, 0.10);
+
+  --halvo-dock-bg: rgba(35, 22, 10, 0.82);
+  --halvo-dock-border: rgba(255, 255, 255, 0.18);
 }
 
 /* Light Theme Reset */
@@ -200,6 +398,14 @@
 
   --border-subtle: rgba(34, 48, 28, 0.1);
   --border-strong: rgba(34, 48, 28, 0.2);
+
+  --color-primary: #3F5828;
+  --color-primary-hover: #5B7A3A;
+  --input-bg: #FFFFFF;
+  --input-text: #22301C;
+  --input-border: rgba(34, 48, 28, 0.25);
+  --select-option-bg: #FFFFFF;
+  --select-option-text: #22301C;
 }
 
 /* Global Reset & Base */
@@ -395,4 +601,67 @@ button {
   border-radius: var(--radius-full);
   font-size: 0.8rem;
   font-weight: 600;
+}
+
+/* =====================================================================
+   HIGH-CONTRAST FORM CONTROLS & ACCESSIBILITY (WCAG AA COMPLIANT)
+   Ensures select, option, input, textarea never display black text on dark
+   backgrounds in Chrome/Edge on Windows across all themes.
+   ===================================================================== */
+
+select,
+input,
+textarea {
+  background-color: var(--input-bg);
+  color: var(--input-text);
+  border: 1px solid var(--input-border);
+  font-family: inherit;
+  font-size: 0.88rem;
+  box-sizing: border-box;
+}
+
+select option {
+  background-color: var(--select-option-bg);
+  color: var(--select-option-text);
+  padding: 6px 10px;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--ink-muted);
+  opacity: 0.85;
+}
+
+/* Crop Select Dropdown global reset */
+.crop-select-dropdown {
+  background-color: var(--input-bg);
+  color: var(--input-text);
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-sm);
+  padding: 8px 12px;
+  width: 100%;
+}
+
+.crop-select-dropdown option {
+  background-color: var(--select-option-bg);
+  color: var(--select-option-text);
+}
+
+/* RTL & Urdu Language Rendering */
+[dir="rtl"] {
+  direction: rtl;
+  text-align: right;
+}
+
+[dir="rtl"] .brand-text {
+  text-align: right;
+}
+
+[dir="rtl"] .desktop-nav-tabs,
+[dir="rtl"] .bottom-nav-inner {
+  flex-direction: row-reverse;
+}
+
+[dir="rtl"] .planner-tabs-bar {
+  flex-direction: row-reverse;
 }

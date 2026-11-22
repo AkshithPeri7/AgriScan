@@ -382,13 +382,53 @@
 /* Primary Submit Action */
 .scan-footer-action {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.scan-guest-quota-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(34, 197, 94, 0.12);
+  border: 1px solid rgba(74, 222, 128, 0.35);
+  border-radius: 20px;
+  padding: 4px 14px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  transition: all 0.2s ease;
+}
+
+.scan-guest-quota-badge.limit-reached {
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.4);
+  color: #ef4444;
+}
+
+.scan-guest-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background-color: #22c55e;
+  box-shadow: 0 0 6px #22c55e;
+}
+
+.scan-guest-quota-badge.limit-reached .scan-guest-dot {
+  background-color: #ef4444;
+  box-shadow: 0 0 6px #ef4444;
 }
 
 .diagnose-submit-btn {
   width: 100%;
   padding: 14px;
   font-size: 1rem;
+}
+
+.diagnose-submit-btn.limit-btn {
+  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+  box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3);
 }
 
 .diagnose-submit-btn:disabled {

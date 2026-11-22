@@ -1,0 +1,341 @@
+/* ==========================================================================
+   AgriScan — Modern Left Sidebar Navigation Rail & Drawer System
+   Features:
+     - Sleek 72px collapsed rail with centered icons & floating popout tooltips
+     - Expandable to 240px drawer showing full localized feature labels
+     - Lime-green active item highlight (#c5f36b)
+     - Scrollable feature list for short viewports
+     - Pinned bottom section for Profile & Settings
+     - Zero clipping against screen boundaries
+     - 100% responsive: hidden on mobile (<900px) with zero layout shift
+   ========================================================================== */
+
+/* Hidden on mobile & tablet by default */
+.app-sidebar {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .app-sidebar {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    top: 62px; /* Sits immediately below sticky top header */
+    left: 0;
+    bottom: 0;
+    width: 72px;
+    background: var(--halvo-glass, rgba(10, 24, 15, 0.92));
+    border-right: 1px solid var(--halvo-glass-border, rgba(255, 255, 255, 0.12));
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    z-index: 900;
+    user-select: none;
+    box-sizing: border-box;
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.35);
+    transition: width 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .app-sidebar.expanded {
+    width: 240px;
+  }
+
+  /* Header Bar with Expand/Collapse Toggle */
+  .sidebar-header-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 10px 6px 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+    flex-shrink: 0;
+  }
+
+  .sidebar-collapse-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 44px;
+    height: 36px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--halvo-text-muted, rgba(255, 255, 255, 0.7));
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    cursor: pointer;
+    font-size: 0.8rem;
+    font-weight: 600;
+    transition: all 0.2s ease;
+  }
+
+  .app-sidebar.expanded .sidebar-collapse-toggle-btn {
+    width: 100%;
+    justify-content: flex-start;
+    padding: 0 12px;
+  }
+
+  .sidebar-collapse-toggle-btn:hover {
+    background: rgba(197, 243, 107, 0.14);
+    color: #c5f36b;
+    border-color: rgba(197, 243, 107, 0.4);
+  }
+
+  .toggle-label {
+    font-size: 0.8rem;
+    letter-spacing: 0.02em;
+  }
+
+  /* Navigation List Container */
+  .sidebar-nav-list {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: calc(100% - 53px);
+    width: 100%;
+    box-sizing: border-box;
+    overflow: hidden;
+  }
+
+  /* Main Group: Scrollable on small viewport heights */
+  .sidebar-group-main {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    flex: 1;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+  }
+
+  .sidebar-group-main::-webkit-scrollbar {
+    width: 4px;
+  }
+
+  .sidebar-group-main::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 4px;
+  }
+
+  /* Bottom Pinned Group: Profile & Settings */
+  .sidebar-group-bottom {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 0 10px 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    flex-shrink: 0;
+    background: rgba(0, 0, 0, 0.15);
+  }
+
+  /* Navigation Link Base */
+  .sidebar-link {
+    position: relative;
+    display: flex;
+    align-items: center;
+    height: 44px;
+    color: var(--halvo-text-muted, rgba(235, 246, 230, 0.7));
+    text-decoration: none;
+    border-radius: 12px;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    border: 1px solid transparent;
+  }
+
+  /* Collapsed Mode Link Geometry */
+  .app-sidebar.collapsed .sidebar-link {
+    width: 46px;
+    justify-content: center;
+    margin: 0 auto;
+  }
+
+  /* Expanded Mode Link Geometry */
+  .app-sidebar.expanded .sidebar-link {
+    width: calc(100% - 16px);
+    margin: 0 8px;
+    padding: 0 12px;
+    gap: 12px;
+  }
+
+  .sidebar-icon-wrapper {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    flex-shrink: 0;
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), color 0.2s ease;
+  }
+
+  .sidebar-link-text {
+    font-size: 0.88rem;
+    font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    letter-spacing: -0.01em;
+    color: var(--halvo-text-main, #f5faef);
+    transition: color 0.2s ease;
+  }
+
+  /* Hover State */
+  .sidebar-link:hover {
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+
+  .sidebar-link:hover .sidebar-icon-wrapper {
+    transform: scale(1.1);
+    color: #c5f36b;
+  }
+
+  .sidebar-link:hover .sidebar-link-text {
+    color: #ffffff;
+  }
+
+  /* Active State (AgriScan Signature Lime Glow) */
+  .sidebar-link.active {
+    color: #c5f36b;
+    background: rgba(197, 243, 107, 0.15);
+    border-color: rgba(197, 243, 107, 0.4);
+    box-shadow: 0 0 16px rgba(197, 243, 107, 0.12);
+  }
+
+  .sidebar-link.active .sidebar-icon-wrapper {
+    color: #c5f36b;
+  }
+
+  .sidebar-link.active .sidebar-link-text {
+    color: #c5f36b;
+    font-weight: 700;
+  }
+
+  /* Crisp Vertical Left Accent Bar on Active Link (Clean, no negative margins) */
+  .sidebar-link.active::before {
+    content: '';
+    position: absolute;
+    left: 2px;
+    top: 8px;
+    bottom: 8px;
+    width: 3.5px;
+    border-radius: 4px;
+    background: #c5f36b;
+    box-shadow: 0 0 8px #c5f36b;
+  }
+
+  /* Settings Link Accent (Warm Agrarian Amber) */
+  .sidebar-settings-link:hover {
+    color: #facc15;
+    background: rgba(250, 204, 21, 0.12);
+    border-color: rgba(250, 204, 21, 0.3);
+  }
+
+  .sidebar-settings-link:hover .sidebar-icon-wrapper {
+    color: #facc15;
+  }
+
+  .sidebar-settings-link.active {
+    color: #facc15;
+    background: rgba(250, 204, 21, 0.16);
+    border-color: rgba(250, 204, 21, 0.4);
+  }
+
+  .sidebar-settings-link.active .sidebar-icon-wrapper,
+  .sidebar-settings-link.active .sidebar-link-text {
+    color: #facc15;
+  }
+
+  .sidebar-settings-link.active::before {
+    background: #facc15;
+    box-shadow: 0 0 8px #facc15;
+  }
+
+  /* App Shell & Main Content Spacing Synchronization */
+  .app-layout {
+    display: flex;
+    width: 100%;
+    min-height: calc(100vh - 62px);
+  }
+
+  .app-layout .app-content {
+    margin-left: 72px;
+    width: calc(100% - 72px);
+    max-width: calc(100% - 72px);
+    box-sizing: border-box;
+    transition: margin-left 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+                width 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  /* When Expanded, shift content smoothly */
+  [data-sidebar-expanded="true"] .app-layout .app-content {
+    margin-left: 240px;
+    width: calc(100% - 240px);
+    max-width: calc(100% - 240px);
+  }
+}
+
+/* ==========================================================================
+   Floating Popout Tooltip for Collapsed Rail
+   Renders fixed to viewport to guarantee ZERO clipping by any container
+   ========================================================================== */
+.sidebar-floating-tooltip {
+  position: fixed;
+  left: 82px;
+  transform: translateY(-50%);
+  background: #0d2215;
+  color: #f5faef;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(197, 243, 107, 0.45);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.65), 0 0 10px rgba(197, 243, 107, 0.15);
+  pointer-events: none;
+  z-index: 999999;
+  animation: sidebarTooltipFadeIn 0.12s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sidebar-floating-tooltip::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  transform: translateY(-50%);
+  border-width: 5px;
+  border-style: solid;
+  border-color: transparent rgba(197, 243, 107, 0.45) transparent transparent;
+}
+
+@keyframes sidebarTooltipFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-50%) translateX(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-50%) translateX(0);
+  }
+}
+
+/* ==========================================================================
+   Mobile & Tablet Responsiveness (<900px)
+   ========================================================================== */
+@media (max-width: 899px) {
+  .app-sidebar {
+    display: none !important;
+  }
+
+  .sidebar-floating-tooltip {
+    display: none !important;
+  }
+
+  .app-layout .app-content {
+    margin-left: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    padding-bottom: 84px; /* Clearance for mobile bottom navigation dock */
+  }
+}

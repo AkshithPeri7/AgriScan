@@ -1,5 +1,8 @@
 import os
 import re
+import json
+import base64
+import urllib.request
 import logging
 from typing import Dict, Any, List, Optional
 from app.config import settings
@@ -262,11 +265,43 @@ def classify_query_intent(msg_lower: str) -> str:
     ]):
         return "prevention"
 
-    # 14. Conversational / Greetings / Courtesy
+    # 14. Plant / Crop Identification Intent
     if any(k in msg_lower for k in [
-        "hello", "hi", "namaste", "hey", "good morning", "good evening", "how are you", "who are you",
-        "thank you", "thanks", "ధన్యవాదాలు", "నమస్కారం", "బాగున్నారా", "ధన్యవాదం", "మీరెవరు",
-        "ಧನ್ಯವಾದ", "ನಮಸ್ಕಾರ", "ಚೆನ್ನಾಗಿದ್ದೀರಾ", "नमस्ते", "धन्यवाद", "வணக்கம்", "நன்றி"
+        "identify", "what plant", "which plant", "what crop", "which crop", "name of this plant",
+        "identify plant", "identify crop", "identify leaf", "what is this plant", "what is this crop",
+        "ಯಾವ ಬೆಳೆ", "ಏನು ಬೆಳೆ", "ಯಾವ ಸಸ್ಯ", "ಸಸ್ಯ ಯಾವುದು", "ಬೆಳೆ ಯಾವುದು",
+        "कौन सा पौधा", "कौन सी फसल", "पौधा पहचानें", "फसल पहचानें",
+        "ఏ పంట", "ఏ మొక్క", "పంట ఏది", "మొక్క ఏది", "ఈ పంట", "ఈ మొక్క", "మొక్కను గుర్తించండి", "పంటను గుర్తించండి",
+        "எந்த பயிர்", "என்ன தாவரம்", "தாவரத்தை அடையாளம் காணவும்",
+        "ഏത് വിള", "ഏത് ചെടി", "ചെടി തിരിച്ചറിയുക",
+        "कोणते पीक", "कोणते रोप", "पीक ओळखा",
+        "કયો પાક", "કયો છોડ", "છોડ ઓળખો",
+        "ਕਿਹੜੀ ਫ਼ਸਲ", "ਕਿਹੜਾ ਬੂਟਾ", "ਫ਼ਸਲ ਪਛਾਣੋ",
+        "কোন ফসল", "গাছটি কী", "উদ্ভিদ শনাক্তকরণ",
+        "କେଉଁ ଫସଲ", "କେଉଁ ଗଛ", "ଫସଲ ଚିହ୍ନଟ",
+        "কি খেতি", "কি উদ্ভিদ", "উদ্ভিদ চিনাক্তকৰণ",
+        "کون سا پودا", "کون سی فصل", "پودے کی شناخت"
+    ]):
+        return "plant_id"
+
+    # 15. Conversational / Greetings / Courtesy
+    words = set(re.findall(r'\b\w+\b', msg_lower, re.UNICODE))
+    short_greetings = {"hi", "hey", "hello", "namaste", "namaskara", "namaskar", "namaskaram", "vanakkam", "salaam", "adaab", "pranam"}
+    if any(k in words for k in short_greetings) or any(k in msg_lower for k in [
+        "sat sri akal", "assalam", "kem cho", "radhe radhe",
+        "good morning", "good evening", "good afternoon", "how are you", "who are you",
+        "thank you", "thanks", "ధన్యవాదాలు", "నమస్కారం", "నమస్తే", "బాగున్నారా", "ధన్యవాదం", "మీరెవరు",
+        "ಧನ್ಯವಾದ", "ನಮಸ್ಕಾರ", "ನಮಸ್ತೆ", "ಹಲೋ", "ಚೆನ್ನಾಗಿದ್ದೀರಾ",
+        "नमस्ते", "प्रणाम", "धन्यवाद", "कैसे हैं",
+        "வணக்கம்", "நன்றி", "நலமா",
+        "നമസ്കാരം", "ഹലോ", "നന്ദി",
+        "नमस्कार", "धन्यवाद", "कसे आहात",
+        "નમસ્તે", "કેમ છો", "આભાર",
+        "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ", "ਧੰਨਵਾਦ",
+        "নমস্কার", "ধন্যবাদ", "কেমন আছেন",
+        "ନମସ୍କାର", "ଧନ୍ୟବାଦ",
+        "নমস্কাৰ", "ধন্যবাদ",
+        "السلام علیکم", "شکریہ", "سلام"
     ]):
         return "conversational"
 
@@ -1869,15 +1904,337 @@ def handle_language_meta_or_switch(
     return None
 
 
+
+PHOTO_DIAGNOSIS_STRINGS = {
+    "en": {
+        "soil_surface_assessment": "🌱 **Visual Soil Surface Assessment:**",
+        "provisional_texture": "• **Provisional Texture:**",
+        "surface_condition": "• **Surface Condition:**",
+        "observed_traits": "• **Observed Traits:**",
+        "chemical_nutrients_note": "• **Chemical Nutrients (NPK / pH / EC):** Laboratory Soil Health Card test required. A camera cannot measure chemical nutrients.",
+        "soil_mgmt_steps": "🌿 **Recommended Soil Management Steps:**",
+        "top_recommended_crops": "🌾 **Top Recommended Crops for This Soil & Season:**",
+        "foliage_health_check": "🌿 **Plant Foliage Health Check:**",
+        "identified_crop": "• **Identified Crop:**",
+        "condition": "• **Condition:**",
+        "healthy_desc": "The crop foliage appears healthy and vigorous with no active foliar disease.",
+        "pathology_assessment": "🔍 **Visual Crop Pathology Assessment:**",
+        "suspected_condition": "• **Suspected Condition:**",
+        "visible_symptoms": "• **Visible Symptoms:**",
+        "low_risk_mgmt_steps": "🌿 **Recommended Low-Risk Management Steps:**",
+        "provisional_disclaimer": "⚠️ *Visual AI assessment is provisional. Confirm in person with your local Raitha Samparka Kendra (RSK) or KVK agronomist before applying chemical sprays.*",
+        "no_target_warning": "No plant leaf or agricultural soil was detected in the attached photo. Please attach a clear photo showing the crop foliage or field soil.",
+        "grade_healthy": "Grade: 0/4 - Healthy",
+        "visual_severity_prefix": "Visual Severity:",
+        "sugg_spray": "What organic spray is best for {crop}?",
+        "sugg_prevent": "How can I prevent this on {crop}?",
+        "sugg_rsk": "Where is the nearest Raitha Samparka Kendra / KVK?"
+    },
+    "hi": {
+        "soil_surface_assessment": "🌱 **दृश्य मृदा सतह मूल्यांकन:**",
+        "provisional_texture": "• **अनंतिम बनावट:**",
+        "surface_condition": "• **सतह की स्थिति:**",
+        "observed_traits": "• **देखे गए लक्षण:**",
+        "chemical_nutrients_note": "• **रासायनिक पोषक तत्व (NPK / pH / EC):** प्रयोगशाला मृदा स्वास्थ्य कार्ड परीक्षण आवश्यक है। कैमरा रासायनिक पोषक तत्वों को नहीं माप सकता।",
+        "soil_mgmt_steps": "🌿 **अनुशंसित मृदा प्रबंधन उपाय:**",
+        "top_recommended_crops": "🌾 **इस मिट्टी और मौसम के लिए शीर्ष अनुशंसित फसलें:**",
+        "foliage_health_check": "🌿 **पौधे की पत्तियों का स्वास्थ्य परीक्षण:**",
+        "identified_crop": "• **पहचानी गई फसल:**",
+        "condition": "• **स्थिति:**",
+        "healthy_desc": "फसल की पत्तियां स्वस्थ और मजबूत दिखती हैं, कोई सक्रिय पत्ती रोग नहीं है।",
+        "pathology_assessment": "🔍 **दृश्य फसल रोग मूल्यांकन:**",
+        "suspected_condition": "• **संभावित रोग/स्थिति:**",
+        "visible_symptoms": "• **दिखाई देने वाले लक्षण:**",
+        "low_risk_mgmt_steps": "🌿 **अनुशंसित कम जोखिम वाले प्रबंधन उपाय:**",
+        "provisional_disclaimer": "⚠️ *दृश्य एआई मूल्यांकन अनंतिम है। रासायनिक छिड़काव से पहले अपने नजदीकी रायता संपर्क केंद्र (RSK) या केवीके कृषि विशेषज्ञ से पुष्टि करें।*",
+        "no_target_warning": "संलग्न फोटो में कोई पौधे की पत्ती या कृषि मिट्टी नहीं मिली। कृपया स्पष्ट फोटो संलग्न करें।",
+        "grade_healthy": "ग्रेड: 0/4 - स्वस्थ",
+        "visual_severity_prefix": "दृश्य गंभीरता:",
+        "sugg_spray": "{crop} के लिए सबसे अच्छा जैविक स्प्रे क्या है?",
+        "sugg_prevent": "{crop} में इस रोग को कैसे रोकें?",
+        "sugg_rsk": "नजदीकी रायता संपर्क केंद्र (RSK) / केवीके कहां है?"
+    },
+    "kn": {
+        "soil_surface_assessment": "🌱 **ದೃಶ್ಯ ಮಣ್ಣಿನ ಮೇಲ್ಮೈ ಮೌಲ್ಯಮಾಪನ:**",
+        "provisional_texture": "• **ತಾತ್ಕಾಲಿಕ ವಿನ್ಯಾಸ:**",
+        "surface_condition": "• **ಮೇಲ್ಮೈ ಸ್ಥಿತಿ:**",
+        "observed_traits": "• **ಗಮನಿಸಿದ ಗುಣಲಕ್ಷಣಗಳು:**",
+        "chemical_nutrients_note": "• **ರಾಸಾಯನಿಕ ಪೋಷಕಾಂಶಗಳು (NPK / pH / EC):** ಪ್ರಯೋಗಾಲಯ ಮಣ್ಣು ಆರೋಗ್ಯ ಕಾರ್ಡ್ ಪರೀಕ್ಷೆ ಅಗತ್ಯವಿದೆ. ಕ್ಯಾಮೆರಾ ರಾಸಾಯನಿಕಗಳನ್ನು ಅಳೆಯಲು ಸಾಧ್ಯವಿಲ್ಲ.",
+        "soil_mgmt_steps": "🌿 **ಶಿಫಾರಸು ಮಾಡಿದ ಮಣ್ಣಿನ ನಿರ್ವಹಣಾ ಕ್ರಮಗಳು:**",
+        "top_recommended_crops": "🌾 **ಈ ಮಣ್ಣು ಮತ್ತು ಋತುವಿಗೆ ಪ್ರಮುಖ ಶಿಫಾರಸು ಮಾಡಿದ ಬೆಳೆಗಳು:**",
+        "foliage_health_check": "🌿 **ಸಸ್ಯ ಎಲೆಗಳ ಆರೋಗ್ಯ ತಪಾಸಣೆ:**",
+        "identified_crop": "• **ಗುರುತಿಸಲಾದ ಬೆಳೆ:**",
+        "condition": "• **ಸ್ಥಿತಿ:**",
+        "healthy_desc": "ಬೆಳೆಯ ಎಲೆಗಳು ಆರೋಗ್ಯಕರವಾಗಿ ಮತ್ತು ದೃಢವಾಗಿ ಕಂಡುಬರುತ್ತವೆ, ಯಾವುದೇ ರೋಗದ ಲಕ್ಷಣಗಳಿಲ್ಲ.",
+        "pathology_assessment": "🔍 **ದೃಶ್ಯ ಬೆಳೆ ರೋಗ ಮೌಲ್ಯಮಾಪನ:**",
+        "suspected_condition": "• **ಸಂಭಾವ್ಯ ಸ್ಥಿತಿ:**",
+        "visible_symptoms": "• **ಗೋಚರಿಸುವ ಲಕ್ಷಣಗಳು:**",
+        "low_risk_mgmt_steps": "🌿 **ಶಿಫಾರಸು ಮಾಡಿದ ಕಡಿಮೆ ಅಪಾಯದ ನಿರ್ವಹಣಾ ಕ್ರಮಗಳು:**",
+        "provisional_disclaimer": "⚠️ *ದೃಶ್ಯ ಎಐ ಮೌಲ್ಯಮಾಪನವು ತಾತ್ಕಾಲಿಕವಾಗಿದೆ. ರಾಸಾಯನಿಕ ಸಿಂಪಡಿಸುವ ಮುನ್ನ ಹತ್ತಿರದ ರೈತ ಸಂಪರ್ಕ ಕೇಂದ್ರ (RSK) ಅಥವಾ ಕೆವಿಕೆ ಕೃಷಿ ತಜ್ಞರನ್ನು ಸಂಪರ್ಕಿಸಿ.*",
+        "no_target_warning": "ಫೋಟೋದಲ್ಲಿ ಯಾವುದೇ ಸಸ್ಯದ ಎಲೆ ಅಥವಾ ಕೃಷಿ ಮಣ್ಣು ಕಂಡುಬಂದಿಲ್ಲ. ದಯವಿಟ್ಟು ಸ್ಪಷ್ಟವಾದ ಫೋಟೋ ಲಗತ್ತಿಸಿ.",
+        "grade_healthy": "ಶ್ರೇಣಿ: 0/4 - ಆರೋಗ್ಯಕರ",
+        "visual_severity_prefix": "ದೃಶ್ಯ ತೀವ್ರತೆ:",
+        "sugg_spray": "{crop} ಬೆಳೆಗೆ ಅತ್ಯುತ್ತಮ ಸಾವಯವ ಸಿಂಪಡಣೆ ಯಾವುದು?",
+        "sugg_prevent": "{crop} ಬೆಳೆಯಲ್ಲಿ ಇದನ್ನು ತಡೆಗಟ್ಟುವುದು ಹೇಗೆ?",
+        "sugg_rsk": "ಹತ್ತಿರದ ರೈತ ಸಂಪರ್ಕ ಕೇಂದ್ರ (RSK) / ಕೆವಿಕೆ ಎಲ್ಲಿದೆ?"
+    },
+    "te": {
+        "soil_surface_assessment": "🌱 **దృశ్య నేల ఉపరితల అంచనా:**",
+        "provisional_texture": "• **తాత్కాలిక నిర్మాణం:**",
+        "surface_condition": "• **ఉపరితల పరిస్థితి:**",
+        "observed_traits": "• **గమనించిన లక్షణాలు:**",
+        "chemical_nutrients_note": "• **రసాయన పోషకాలు (NPK / pH / EC):** ప్రయోగశాల నేల ఆరోగ్య కార్డు పరీక్ష అవసరం. కెమెరా రసాయనాలను కొలవలేదు.",
+        "soil_mgmt_steps": "🌿 **సిఫార్సు చేసిన నేల యాజమాన్య పద్ధతులు:**",
+        "top_recommended_crops": "🌾 **ఈ నేల మరియు కాలానికి సిఫార్సు చేసిన పంటలు:**",
+        "foliage_health_check": "🌿 **మొక్కల ఆకుల ఆరోగ్య పరీక్ష:**",
+        "identified_crop": "• **గుర్తించిన పంట:**",
+        "condition": "• **పరిస్థితి:**",
+        "healthy_desc": "పంట ఆకులు ఆరోగ్యంగా ఉన్నాయి, ఎటువంటి క్రియాశీల వ్యాధి లేదు.",
+        "pathology_assessment": "🔍 **దృశ్య పంట వ్యాధి అంచనా:**",
+        "suspected_condition": "• **అనుమానిత పరిస్థితి:**",
+        "visible_symptoms": "• **కనిపించే లక్షణాలు:**",
+        "low_risk_mgmt_steps": "🌿 **సిఫార్సు చేసిన తక్కువ ప్రమాద నిర్వహణ చర్యలు:**",
+        "provisional_disclaimer": "⚠️ *దృశ్య AI అంచనా తాత్కాలికం. రసాయన పిచికారీ చేయడానికి ముందు మీ స్థానిక రైతు భరోసా కేంద్రం (RSK) లేదా KVK నిపుణులను సంప్రదించండి.*",
+        "no_target_warning": "జోడించిన ఫోటోలో ఎటువంటి ఆకు లేదా వ్యవసాయ నేల గుర్తించబడలేదు.",
+        "grade_healthy": "గ్రేడ్: 0/4 - ఆరోగ్యకరమైనది",
+        "visual_severity_prefix": "దృశ్య తీవ్రత:",
+        "sugg_spray": "{crop} పంటకు ఉత్తమ సేంద్రీయ స్ప్రే ఏది?",
+        "sugg_prevent": "{crop} లో దీనిని ఎలా నివారించాలి?",
+        "sugg_rsk": "సమీప రైతు భరోసా కేంద్రం (RSK) / KVK ఎక్కడ ఉంది?"
+    },
+    "ta": {
+        "soil_surface_assessment": "🌱 **காட்சி மண் மேற்பரப்பு மதிப்பீடு:**",
+        "provisional_texture": "• **தற்காலிக கட்டமைப்பு:**",
+        "surface_condition": "• **மேற்பரப்பு நிலை:**",
+        "observed_traits": "• **கவனிக்கப்பட்ட பண்புகள்:**",
+        "chemical_nutrients_note": "• **இரசாயன ஊட்டச்சத்துக்கள் (NPK / pH / EC):** மண் பரிசோதனை அட்டை தேவைப்படுகிறது.",
+        "soil_mgmt_steps": "🌿 **பரிந்துரைக்கப்பட்ட மண் மேலாண்மை நடவடிக்கைகள்:**",
+        "top_recommended_crops": "🌾 **இந்த மண் மற்றும் பருவத்திற்கான சிறந்த பயிர்கள்:**",
+        "foliage_health_check": "🌿 **பயிர் இலை சுகாதார பரிசோதனை:**",
+        "identified_crop": "• **கண்டறியப்பட்ட பயிர்:**",
+        "condition": "• **நிலை:**",
+        "healthy_desc": "பயிரின் இலைகள் ஆரோக்கியமாகவும் பசுமையாகவும் உள்ளன.",
+        "pathology_assessment": "🔍 **பயிர் நோய் காட்சி மதிப்பீடு:**",
+        "suspected_condition": "• **சந்தேகிக்கப்படும் நிலை:**",
+        "visible_symptoms": "• **தெரியும் அறிகுறிகள்:**",
+        "low_risk_mgmt_steps": "🌿 **பரிந்துரைக்கப்பட்ட குறைந்த அபாய மேலாண்மை நடவடிக்கைகள்:**",
+        "provisional_disclaimer": "⚠️ *காட்சி AI மதிப்பீடு தற்காலிகமானது. ரசாயன தெளிப்புக்கு முன் உழவர் தொடர்பு மையம் (RSK) அல்லது KVK நிபுணரை அணுகவும்.*",
+        "no_target_warning": "இணைக்கப்பட்ட புகைப்படத்தில் பயிர் இலை அல்லது மண் கண்டறியப்படவில்லை.",
+        "grade_healthy": "தரம்: 0/4 - ஆரோக்கியமானது",
+        "visual_severity_prefix": "காட்சி தீவிரம்:",
+        "sugg_spray": "{crop} பயிருக்கு சிறந்த இயற்கை தெளிப்பான் எது?",
+        "sugg_prevent": "{crop} பயிரில் இதை எவ்வாறு தடுப்பது?",
+        "sugg_rsk": "அருகிலுள்ள உழவர் தொடர்பு மையம் (RSK) / KVK எங்கே உள்ளது?"
+    },
+    "ml": {
+        "soil_surface_assessment": "🌱 **മണ്ണ് ഉപരിതല ദൃശ്യ വിലയിരുത്തൽ:**",
+        "provisional_texture": "• **താൽക്കാലിക ഘടന:**",
+        "surface_condition": "• **ഉപരിതല അവസ്ഥ:**",
+        "observed_traits": "• **നിരീക്ഷിച്ച സവിശേഷതകൾ:**",
+        "chemical_nutrients_note": "• **രാസ പോഷകങ്ങൾ (NPK / pH / EC):** സോയിൽ ഹെൽത്ത് കാർഡ് പരിശോധന ആവശ്യമാണ്.",
+        "soil_mgmt_steps": "🌿 **ശുപാർശ ചെയ്യുന്ന മണ്ണ് പരിപാലന നടപടികൾ:**",
+        "top_recommended_crops": "🌾 **ഈ മണ്ണിനും സീസണിനും അനുയോജ്യമായ വിളകൾ:**",
+        "foliage_health_check": "🌿 **ചെടിയുടെ ഇലകളുടെ ആരോഗ്യ പരിശോധന:**",
+        "identified_crop": "• **തിരിച്ചറിഞ്ഞ വിള:**",
+        "condition": "• **അവസ്ഥ:**",
+        "healthy_desc": "വിളയുടെ ഇലകൾ ആരോഗ്യകരമായി കാണപ്പെടുന്നു, രോഗലക്ഷണങ്ങളില്ല.",
+        "pathology_assessment": "🔍 **വിള രോഗ ദൃശ്യ വിലയിരുത്തൽ:**",
+        "suspected_condition": "• **സാധ്യതാ രോഗാവസ്ഥ:**",
+        "visible_symptoms": "• **ദൃശ്യ ലക്ഷണങ്ങൾ:**",
+        "low_risk_mgmt_steps": "🌿 **ശുപാർശ ചെയ്യുന്ന കുറഞ്ഞ അപകടസാധ്യതയുള്ള പരിപാലന നടപടികൾ:**",
+        "provisional_disclaimer": "⚠️ *ദൃശ്യ AI വിലയിരുത്തൽ താൽക്കാലികമാണ്. രാസ തളിക്കുന്നതിന് മുൻപ് കൃഷി ഭവൻ അല്ലെങ്കിൽ കെവികെ വിദഗ്ദ്ധരുമായി ബന്ധപ്പെടുക.*",
+        "no_target_warning": "ഫോട്ടോയിൽ ചെടിയുടെ ഇലയോ മണ്ണോ കണ്ടെത്താനായില്ല.",
+        "grade_healthy": "ഗ്രേഡ്: 0/4 - ആരോഗ്യമുള്ളത്",
+        "visual_severity_prefix": "ദൃശ്യ തീവ്രത:",
+        "sugg_spray": "{crop} വിളയ്ക്ക് ഏറ്റവും അനുയോജ്യമായ ജൈവ സ്പ്രേ ഏതാണ്?",
+        "sugg_prevent": "{crop} വിളയിൽ ഇത് എങ്ങനെ തടയാം?",
+        "sugg_rsk": "ഏറ്റവും അടുത്തുള്ള കൃഷി ഭവൻ / കെവികെ എവിടെയാണ്?"
+    },
+    "mr": {
+        "soil_surface_assessment": "🌱 **दृश्य माती पृष्ठभाग मूल्यांकन:**",
+        "provisional_texture": "• **तात्पुरती रचना:**",
+        "surface_condition": "• **पृष्ठभाग स्थिती:**",
+        "observed_traits": "• **निरीक्षण केलेली वैशिष्ट्ये:**",
+        "chemical_nutrients_note": "• **रासायनिक पोषक घटक (NPK / pH / EC):** माती आरोग्य पत्रिका चाचणी आवश्यक आहे.",
+        "soil_mgmt_steps": "🌿 **शिफारस केलेले माती व्यवस्थापन उपाय:**",
+        "top_recommended_crops": "🌾 **या माती व हंगामासाठी शिफारस केलेली पिके:**",
+        "foliage_health_check": "🌿 **पिकाच्या पानांची आरोग्य तपासणी:**",
+        "identified_crop": "• **ओळखलेले पीक:**",
+        "condition": "• **स्थिती:**",
+        "healthy_desc": "पिकाची पाने निरोगी व जोमदार दिसत आहेत, कोणताही सक्रिय रोग नाही.",
+        "pathology_assessment": "🔍 **दृश्य पीक रोग मूल्यांकन:**",
+        "suspected_condition": "• **संभाव्य स्थिती:**",
+        "visible_symptoms": "• **दिसणारी लक्षणे:**",
+        "low_risk_mgmt_steps": "🌿 **शिफारस केलेल्या कमी जोखीम व्यवस्थापन उपाय:**",
+        "provisional_disclaimer": "⚠️ *दृश्य एआय मूल्यांकन तात्पुरते आहे. रासायनिक फवारणीपूर्वी कृषी केंद्र (RSK) किंवा केव्हीके तज्ञांशी खात्री करा.*",
+        "no_target_warning": "सोबत जोडलेल्या फोटोमध्ये पिकाचे पान किंवा माती आढळली नाही.",
+        "grade_healthy": "श्रेणी: 0/4 - निरोगी",
+        "visual_severity_prefix": "दृश्य तीव्रता:",
+        "sugg_spray": "{crop} साठी सर्वोत्तम सेंद्रिय फवारणी कोणती आहे?",
+        "sugg_prevent": "{crop} मध्ये याचा प्रतिबंध कसा करावा?",
+        "sugg_rsk": "जवळचे कृषी विज्ञान केंद्र (KVK) / RSK कुठे आहे?"
+    },
+    "gu": {
+        "soil_surface_assessment": "🌱 **દ્રશ્ય જમીન સપાટી મૂલ્યાંકન:**",
+        "provisional_texture": "• **કામચલાઉ પોત:**",
+        "surface_condition": "• **સપાટીની સ્થિતિ:**",
+        "observed_traits": "• **જોવાયેલા લક્ષણો:**",
+        "chemical_nutrients_note": "• **રાસાયણિક પોષક તત્વો (NPK / pH / EC):** લેબોરેટરી સોઈલ હેલ્થ કાર્ડ પરીક્ષણ જરૂરી છે.",
+        "soil_mgmt_steps": "🌿 **ભલામણ કરેલ જમીન વ્યવસ્થાપન પગલાં:**",
+        "top_recommended_crops": "🌾 **આ જમીન અને ઋતુ માટે મુખ્ય પાકો:**",
+        "foliage_health_check": "🌿 **છોડના પાંદડાની આરોગ્ય ચકાસણી:**",
+        "identified_crop": "• **ઓળખાયેલ પાક:**",
+        "condition": "• **સ્થિતિ:**",
+        "healthy_desc": "પાકના પાંદડા સ્વસ્થ અને મજબૂત દેખાય છે, કોઈ રોગ નથી.",
+        "pathology_assessment": "🔍 **દ્રશ્ય પાક રોગ મૂલ્યાંકન:**",
+        "suspected_condition": "• **સંભવિત સ્થિતિ:**",
+        "visible_symptoms": "• **દેખાતા લક્ષણો:**",
+        "low_risk_mgmt_steps": "🌿 **ભલામણ કરેલ ઓછાં જોખમી વ્યવસ્થાપન પગલાં:**",
+        "provisional_disclaimer": "⚠️ *દ્રશ્ય એઆઈ મૂલ્યાંકન કામચલાઉ છે. રાસાયણિક છંટકાવ પહેલાં કૃષિ વિજ્ઞાન કેન્દ્ર (KVK) નો સંપર્ક કરો.*",
+        "no_target_warning": "ફોટામાં છોડનું પાન અથવા ખેતરની જમીન મળી નથી.",
+        "grade_healthy": "ગ્રેડ: 0/4 - સ્વસ્થ",
+        "visual_severity_prefix": "દ્રશ્ય ગંભીરતા:",
+        "sugg_spray": "{crop} માટે શ્રેષ્ઠ જૈવિક સ્પ્રે કયો છે?",
+        "sugg_prevent": "{crop} માં આ રોગને કેવી રીતે અટકાવવો?",
+        "sugg_rsk": "નજીકનું કૃષિ વિજ્ઞાન કેન્દ્ર (KVK) ક્યાં છે?"
+    },
+    "pa": {
+        "soil_surface_assessment": "🌱 **ਦ੍ਰਿਸ਼ ਜ਼ਮੀਨ ਸਤ੍ਹਾ ਮੁਲਾਂਕਣ:**",
+        "provisional_texture": "• **ਆਰਜ਼ੀ ਬਣਤਰ:**",
+        "surface_condition": "• **ਸਤ੍ਹਾ ਦੀ ਸਥਿਤੀ:**",
+        "observed_traits": "• **ਦੇਖੇ ਗਏ ਲੱਛਣ:**",
+        "chemical_nutrients_note": "• **ਰਸਾਇਣਕ ਪੌਸ਼ਟਿਕ ਤੱਤ (NPK / pH / EC):** ਲੈਬ ਮਿੱਟੀ ਸਿਹਤ ਕਾਰਡ ਟੈਸਟ ਜ਼ਰੂਰੀ ਹੈ।",
+        "soil_mgmt_steps": "🌿 **ਸਿਫਾਰਸ਼ ਕੀਤੇ ਮਿੱਟੀ ਪ੍ਰਬੰਧਨ ਕਦਮ:**",
+        "top_recommended_crops": "🌾 **ਇਸ ਮਿੱਟੀ ਅਤੇ ਮੌਸਮ ਲਈ ਪ੍ਰਮੁੱਖ ਫਸਲਾਂ:**",
+        "foliage_health_check": "🌿 **ਪੌਦੇ ਦੇ ਪੱਤਿਆਂ ਦੀ ਸਿਹਤ ਜਾਂਚ:**",
+        "identified_crop": "• **ਪਛਾਣੀ ਗਈ ਫਸਲ:**",
+        "condition": "• **ਸਥਿਤੀ:**",
+        "healthy_desc": "ਫਸਲ ਦੇ ਪੱਤੇ ਸਿਹਤਮੰਦ ਅਤੇ ਮਜ਼ਬੂਤ ਦਿਖਾਈ ਦਿੰਦੇ ਹਨ, ਕੋਈ ਸਰਗਰਮ ਬਿਮਾਰੀ ਨਹੀਂ ਹੈ।",
+        "pathology_assessment": "🔍 **ਦ੍ਰਿਸ਼ ਫਸਲ ਰੋਗ ਮੁਲਾਂਕਣ:**",
+        "suspected_condition": "• **ਸ਼ੱਕੀ ਸਥਿਤੀ:**",
+        "visible_symptoms": "• **ਦਿਖਾਈ ਦੇਣ ਵਾਲੇ ਲੱਛਣ:**",
+        "low_risk_mgmt_steps": "🌿 **ਸਿਫਾਰਸ਼ ਕੀਤੇ ਘੱਟ ਜੋਖਮ ਵਾਲੇ ਪ੍ਰਬੰਧਨ ਕਦਮ:**",
+        "provisional_disclaimer": "⚠️ *ਦ੍ਰਿਸ਼ AI ਮੁਲਾਂਕਣ ਆਰਜ਼ੀ ਹੈ। ਰਸਾਇਣਕ ਛਿੜਕਾਅ ਤੋਂ ਪਹਿਲਾਂ ਕੇਵੀਕੇ (KVK) ਮਾਹਿਰ ਨਾਲ ਪੁਸ਼ਟੀ ਕਰੋ।*",
+        "no_target_warning": "ਫੋਟੋ ਵਿੱਚ ਕੋਈ ਪੌਦੇ ਦਾ ਪੱਤਾ ਜਾਂ ਖੇਤ ਦੀ ਮਿੱਟੀ ਨਹੀਂ ਮਿਲੀ।",
+        "grade_healthy": "ਦਰਜਾ: 0/4 - ਸਿਹਤਮੰਦ",
+        "visual_severity_prefix": "ਦ੍ਰਿਸ਼ ਗੰਭੀਰਤਾ:",
+        "sugg_spray": "{crop} ਲਈ ਸਭ ਤੋਂ ਵਧੀਆ ਜੈਵਿਕ ਸਪਰੇਅ ਕਿਹੜਾ ਹੈ?",
+        "sugg_prevent": "{crop} ਵਿੱਚ ਇਸਦੀ ਰੋਕਥਾਮ ਕਿਵੇਂ ਕਰੀਏ?",
+        "sugg_rsk": "ਨੇੜਲਾ ਕੇਵੀਕੇ (KVK) / ਖੇਤੀਬਾੜੀ ਕੇਂਦਰ ਕਿੱਥੇ ਹੈ?"
+    },
+    "bn": {
+        "soil_surface_assessment": "🌱 **দৃশ্যমান মাটির উপরিভাগ মূল্যায়ন:**",
+        "provisional_texture": "• **অস্থায়ী টেক্সচার:**",
+        "surface_condition": "• **উপরিভাগের অবস্থা:**",
+        "observed_traits": "• **পর্যবেক্ষিত বৈশিষ্ট্য:**",
+        "chemical_nutrients_note": "• **রাসায়নিক পুষ্টি উপাদান (NPK / pH / EC):** ল্যাবরেটরি মৃত্তিকা স্বাস্থ্য কার্ড পরীক্ষা প্রয়োজন।",
+        "soil_mgmt_steps": "🌿 **সুপারিশকৃত মাটি ব্যবস্থাপনা পদক্ষেপ:**",
+        "top_recommended_crops": "🌾 **এই মাটি ও মৌসুমের জন্য সেরা ফসল:**",
+        "foliage_health_check": "🌿 **গাছের পাতার স্বাস্থ্য পরীক্ষা:**",
+        "identified_crop": "• **শনাক্তকৃত ফসল:**",
+        "condition": "• **অবস্থা:**",
+        "healthy_desc": "ফসলের পাতা সুস্থ ও সতেজ দেখাচ্ছে, কোনো সক্রিয় রোগ নেই।",
+        "pathology_assessment": "🔍 **দৃশ্যমান ফসল রোগ মূল্যায়ন:**",
+        "suspected_condition": "• **সম্ভাব্য অবস্থা:**",
+        "visible_symptoms": "• **দৃশ্যমান লক্ষণসমূহ:**",
+        "low_risk_mgmt_steps": "🌿 **সুপারিশকৃত কম ঝুঁকিপূর্ণ ব্যবস্থাপনা পদক্ষেপ:**",
+        "provisional_disclaimer": "⚠️ *দৃশ্যমান এআই মূল্যায়ন অস্থায়ী। রাসায়নিক স্প্রে করার আগে স্থানীয় কৃষি কেন্দ্র বা কেভিকে বিশেষজ্ঞের পরামর্শ নিন।*",
+        "no_target_warning": "যুক্ত করা ছবিতে কোনো গাছের পাতা বা কৃষি জমি পাওয়া যায়নি।",
+        "grade_healthy": "গ্রেড: 0/4 - সুস্থ",
+        "visual_severity_prefix": "দৃশ্যমান তীব্রতা:",
+        "sugg_spray": "{crop} এর জন্য সেরা জৈব স্প্রে কোনটি?",
+        "sugg_prevent": "{crop} এ এটি কীভাবে প্রতিরোধ করবেন?",
+        "sugg_rsk": "নিকটতম কৃষি বিজ্ঞান কেন্দ্র (KVK) কোথায় অবস্থিত?"
+    },
+    "or": {
+        "soil_surface_assessment": "🌱 **ଦୃଶ୍ୟ ମାଟି ପୃଷ୍ଠଭାଗ ମୂଲ୍ୟାଙ୍କନ:**",
+        "provisional_texture": "• **ଅସ୍ଥାୟୀ ଗଠନ:**",
+        "surface_condition": "• **ପୃଷ୍ଠଭାଗ ସ୍ଥିତି:**",
+        "observed_traits": "• **ଦେଖାଯାଇଥିବା ଲକ୍ଷଣ:**",
+        "chemical_nutrients_note": "• **ରାସାୟନିକ ପୋଷକ ତତ୍ତ୍ୱ (NPK / pH / EC):** ମୃତ୍ତିକା ସ୍ୱାସ୍ଥ୍ୟ କାର୍ଡ ପରୀକ୍ଷା ଆବଶ୍ୟକ।",
+        "soil_mgmt_steps": "🌿 **ପରାମର୍ଶିତ ମୃତ୍ତିକା ପରିଚାଳନା ପଦକ୍ଷେପ:**",
+        "top_recommended_crops": "🌾 **ଏହି ମାଟି ଓ ଋତୁ ପାଇଁ ପ୍ରମୁଖ ଫସଲ:**",
+        "foliage_health_check": "🌿 **ଗଛ ପତ୍ର ସ୍ୱାସ୍ଥ୍ୟ ପରୀକ୍ଷା:**",
+        "identified_crop": "• **ଚିହ୍ନଟ ହୋଇଥିବା ଫସଲ:**",
+        "condition": "• **ସ୍ଥିତି:**",
+        "healthy_desc": "ଫସଲର ପତ୍ର ସୁସ୍ଥ ଓ ସତେଜ ଦେଖାଯାଉଛି, କୌଣସି ରୋଗ ନାହିଁ।",
+        "pathology_assessment": "🔍 **ଦୃଶ୍ୟ ଫସଲ ରୋଗ ମୂଲ୍ୟାଙ୍କନ:**",
+        "suspected_condition": "• **ସନ୍ଦେହଜନକ ସ୍ଥିତି:**",
+        "visible_symptoms": "• **ଦୃଶ୍ୟମାନ ଲକ୍ଷଣ:**",
+        "low_risk_mgmt_steps": "🌿 **ପରାମର୍ଶିତ କମ୍ ବିପଦ ପରିଚାଳନା ପଦକ୍ଷେପ:**",
+        "provisional_disclaimer": "⚠️ *ଦୃଶ୍ୟ AI ମୂଲ୍ୟାଙ୍କନ ଅସ୍ଥାୟୀ। ରାସାୟନିକ ପ୍ରୟୋଗ ପୂର୍ବରୁ କୃଷି କେନ୍ଦ୍ର କିମ୍ବା KVK ବିଶେଷଜ୍ଞଙ୍କ ସହ ପରାମର୍ଶ କରନ୍ତୁ।*",
+        "no_target_warning": "ଫଟୋରେ କୌଣସି ପତ୍ର କିମ୍ବା ଚାଷ ଜମି ମାଟି ମିଳିଲା ନାହିଁ।",
+        "grade_healthy": "ଗ୍ରେଡ୍: 0/4 - ସୁସ୍ଥ",
+        "visual_severity_prefix": "ଦୃଶ୍ୟ ଗମ୍ଭୀରତା:",
+        "sugg_spray": "{crop} ପାଇଁ ସର୍ବୋତ୍ତମ ଜୈବିକ ସ୍ପ୍ରେ କ’ଣ?",
+        "sugg_prevent": "{crop} ରେ ଏହାକୁ କିପରି ରୋକିବେ?",
+        "sugg_rsk": "ନିକଟସ୍ଥ କୃଷି ବିଜ୍ଞାନ କେନ୍ଦ୍ର (KVK) କେଉଁଠାରେ ଅଛି?"
+    },
+    "as": {
+        "soil_surface_assessment": "🌱 **দৃশ্যমান মাটিৰ পৃষ্ঠ মূল্যায়ন:**",
+        "provisional_texture": "• **অস্থায়ী গঠন:**",
+        "surface_condition": "• **পৃষ্ঠৰ অৱস্থা:**",
+        "observed_traits": "• **পৰ্যবেক্ষিত লক্ষণসমূহ:**",
+        "chemical_nutrients_note": "• **ৰাসায়নিক পুষ্টি উপাদান (NPK / pH / EC):** মৃত্তিকা স্বাস্থ্য কাৰ্ড পৰীক্ষাৰ প্ৰয়োজন।",
+        "soil_mgmt_steps": "🌿 **পৰামৰ্শ দিয়া মাটি ব্যৱস্থাপনা পদক্ষেপ:**",
+        "top_recommended_crops": "🌾 **এই মাটি আৰু ঋতুৰ বাবে শ্ৰেষ্ঠ শস্য:**",
+        "foliage_health_check": "🌿 **উদ্ভিদৰ পাতৰ স্বাস্থ্য পৰীক্ষা:**",
+        "identified_crop": "• **চিনাক্ত কৰা শস্য:**",
+        "condition": "• **অৱস্থা:**",
+        "healthy_desc": "শস্যৰ পাতবোৰ সুস্থ আৰু সতেজ দেখা গৈছে, কোনো সক্ৰিয় ৰোগ নাই।",
+        "pathology_assessment": "🔍 **দৃশ্যমান শস্য ৰোগ মূল্যায়ন:**",
+        "suspected_condition": "• **সম্ভাৱ্য অৱস্থা:**",
+        "visible_symptoms": "• **দৃশ্যমান লক্ষণসমূহ:**",
+        "low_risk_mgmt_steps": "🌿 **পৰামৰ্শ দিয়া কম বিপদাশংকাযুক্ত ব্যৱস্থাপনা পদক্ষেপসমূহ:**",
+        "provisional_disclaimer": "⚠️ *দৃশ্যমান AI মূল্যায়ন অস্থায়ী। ৰাসায়নিক প্ৰয়োগৰ পূৰ্বে স্থানীয় কৃষি কেন্দ্ৰ বা KVK বিশেষজ্ঞৰ সৈতে নিশ্চিত কৰক।*",
+        "no_target_warning": "সংলগ্ন ফটোত কোনো পাত বা কৃষি মাটি পোৱা নগ’ল।",
+        "grade_healthy": "শ্ৰেণী: 0/4 - সুস্থ",
+        "visual_severity_prefix": "দৃশ্যমান তীব্ৰতা:",
+        "sugg_spray": "{crop}ৰ বাবে সৰ্বোত্তম জৈৱিক স্প্ৰে কি?",
+        "sugg_prevent": "{crop}ত ইয়াক কেনেকৈ প্ৰতিৰোধ কৰিব?",
+        "sugg_rsk": "ওচৰৰ কৃষি বিজ্ঞান কেন্দ্ৰ (KVK) ক’ত আছে?"
+    },
+    "ur": {
+        "soil_surface_assessment": "🌱 **بصری مٹی کی سطح کا معائنہ:**",
+        "provisional_texture": "• **عارضی ساخت:**",
+        "surface_condition": "• **سطح کی حالت:**",
+        "observed_traits": "• **مشاہدہ کی گئی خصوصیات:**",
+        "chemical_nutrients_note": "• **کیمیائی غذائی اجزاء (NPK / pH / EC):** لیبارٹری مٹی ہیلتھ کارڈ ٹیسٹ درکار ہے۔ کیمرہ کیمیائی اجزاء نہیں ناپ سکتا۔",
+        "soil_mgmt_steps": "🌿 **تجویز کردہ مٹی کے انتظامی اقدامات:**",
+        "top_recommended_crops": "🌾 **اس مٹی اور موسم کے لیے بہترین فصلیں:**",
+        "foliage_health_check": "🌿 **پودے کے پتوں کی صحت کا معائنہ:**",
+        "identified_crop": "• **شناخت شدہ فصل:**",
+        "condition": "• **حالت:**",
+        "healthy_desc": "پودے کے پتے صحت مند نظر آتے ہیں، کوئی فعال بیماری نہیں ہے۔",
+        "pathology_assessment": "🔍 **بصری فصل کی بیماری کا تخمینہ:**",
+        "suspected_condition": "• **مشتبہ حالت:**",
+        "visible_symptoms": "• **نمایاں علامات:**",
+        "low_risk_mgmt_steps": "🌿 **تجویز کردہ کم خطرے کے انتظامی اقدامات:**",
+        "provisional_disclaimer": "⚠️ *بصری AI تخمینہ عارضی ہے۔ کیمیائی اسپرے کرنے سے پہلے اپنے مقامی زرعی ماہر یا KVK سے تصدیق کریں۔*",
+        "no_target_warning": "منسلک تصویر میں پودے کا پتہ یا زرعی مٹی نہیں ملی۔",
+        "grade_healthy": "درجہ: 0/4 - صحت مند",
+        "visual_severity_prefix": "بصری شدت:",
+        "sugg_spray": "{crop} کے لیے بہترین نامیاتی اسپرے کون سا ہے؟",
+        "sugg_prevent": "{crop} میں اس سے بچاؤ کیسے کریں؟",
+        "sugg_rsk": "قریب ترین زرعی امدادی مرکز / KVK کہاں ہے؟"
+    }
+}
+
+
 def generate_chat_llm(
     message: str,
     crop: str = "Tomato",
     lang_code: str = "en",
-    history: Optional[List[Dict[str, str]]] = None
+    history: Optional[List[Dict[str, str]]] = None,
+    audio_base64: Optional[str] = None,
+    image_base64: Optional[str] = None,
+    scan_target: str = "leaf",
+    diagnosis_context: Optional[Dict[str, Any]] = None
 ) -> Dict[str, Any]:
     """
     Generates a natural, intelligent, multi-topic agronomist response in the user's selected language.
-    Does NOT repeat the same canned answer. Adapts to symptoms, pests, fertilizers, dosages, and crops.
+    Supports text questions, attached leaf/soil photos, multi-turn follow-ups retaining diagnosis context,
+    and runs on local Ollama gemma3:4b (or Google Gemini if configured).
     """
     orig_lang = (lang_code or "en").lower().strip()
     lang_code = orig_lang
@@ -1894,12 +2251,98 @@ def generate_chat_llm(
     # Detect if user specifically mentioned another crop in the message
     active_crop = detect_crop_mention(message, crop)
 
-    # 0. Check for Language Meta-Questions & Language Shift Requests
+    # 0a. Handle attached photo diagnosis (Multimodal Chat)
+    if image_base64:
+        raw_b64 = image_base64.strip()
+        if "," in raw_b64:
+            raw_b64 = raw_b64.split(",", 1)[1]
+        try:
+            img_bytes = base64.b64decode(raw_b64)
+            from app.services.vision_diagnosis import analyze_vision
+            vision_res = analyze_vision(
+                image_bytes=img_bytes,
+                crop_hint=active_crop,
+                scan_target=scan_target,
+                lang=lang_code
+            )
+
+            detected_crop_name = vision_res.crop_identification.name or active_crop
+            condition_name = vision_res.diagnosis.label or "Visual Assessment"
+            severity_str = vision_res.visual_severity_grade or vision_res.diagnosis.severity
+            obs_text = " ".join(vision_res.image_observations) if vision_res.image_observations else ""
+            cures = [s.action for s in vision_res.care.steps[:4]] if vision_res.care and vision_res.care.steps else (
+                vision_res.care.immediate_steps[:3] if vision_res.care else []
+            )
+            cures_formatted = "\n".join([f"• {c}" for c in cures]) if cures else ""
+
+            p_strs = PHOTO_DIAGNOSIS_STRINGS.get(lang_code, PHOTO_DIAGNOSIS_STRINGS.get("en"))
+
+            if vision_res.status == "no_target":
+                reply = vision_res.warning or p_strs.get("no_target_warning")
+            elif vision_res.status == "unavailable":
+                reply = (
+                    f"AI diagnosis is not configured on this server. "
+                    f"Selected crop: {detected_crop_name}. Please configure GEMINI_API_KEY or VISION_PROVIDER=local in backend/.env."
+                )
+            elif scan_target == "soil" or vision_res.scan_target == "soil":
+                rec_text = ""
+                if vision_res.soil and vision_res.soil.recommendations and vision_res.soil.recommendations.best_matches:
+                    top_crops = [f"{b.localized_name} ({b.sowing_window})" for b in vision_res.soil.recommendations.best_matches[:4]]
+                    rec_header = p_strs.get("top_recommended_crops")
+                    rec_text = f"\n\n{rec_header}\n" + "\n".join([f"• {c}" for c in top_crops])
+
+                texture_info = f"{p_strs.get('provisional_texture')} {vision_res.soil.provisional_texture}\n" if vision_res.soil and vision_res.soil.provisional_texture else ""
+                reply = (
+                    f"{p_strs.get('soil_surface_assessment')}\n\n"
+                    f"{texture_info}"
+                    f"{p_strs.get('surface_condition')} {vision_res.soil.visible_condition if vision_res.soil else 'Surface examination completed.'}\n"
+                    f"{p_strs.get('observed_traits')} {obs_text or 'Visual surface examination completed.'}\n"
+                    f"{p_strs.get('chemical_nutrients_note')}\n\n"
+                    f"{p_strs.get('soil_mgmt_steps')}\n{cures_formatted}"
+                    f"{rec_text}"
+                )
+            else:
+                is_healthy = vision_res.diagnosis.category == "healthy" or "healthy" in condition_name.lower()
+                if is_healthy:
+                    reply = (
+                        f"{p_strs.get('foliage_health_check')}\n\n"
+                        f"{p_strs.get('identified_crop')} {detected_crop_name}\n"
+                        f"{p_strs.get('condition')} {condition_name} ({p_strs.get('grade_healthy')})\n"
+                        f"{p_strs.get('observed_traits')} {obs_text}\n\n"
+                        f"{p_strs.get('healthy_desc')}"
+                    )
+                else:
+                    reply = (
+                        f"{p_strs.get('pathology_assessment')}\n\n"
+                        f"{p_strs.get('identified_crop')} {detected_crop_name}\n"
+                        f"{p_strs.get('suspected_condition')} {condition_name} ({p_strs.get('visual_severity_prefix')} {severity_str})\n"
+                        f"{p_strs.get('visible_symptoms')} {obs_text}\n\n"
+                        f"{p_strs.get('low_risk_mgmt_steps')}\n{cures_formatted}\n\n"
+                        f"{p_strs.get('provisional_disclaimer')}"
+                    )
+
+            sugg1 = p_strs.get("sugg_spray", "").format(crop=detected_crop_name)
+            sugg2 = p_strs.get("sugg_prevent", "").format(crop=detected_crop_name)
+            sugg3 = p_strs.get("sugg_rsk", "")
+
+            return {
+                "reply": reply,
+                "crop": detected_crop_name,
+                "language": lang_code,
+                "provider": vision_res.provider,
+                "suggestions": [sugg1, sugg2, sugg3],
+                "diagnosis_result": vision_res,
+                "scan_target": scan_target
+            }
+        except Exception as e:
+            logger.warning(f"Error analyzing attached chat photo: {e}")
+
+    # 0b. Check for Language Meta-Questions & Language Shift Requests
     lang_meta = handle_language_meta_or_switch(message, lang_code, active_crop, history)
     if lang_meta:
         return lang_meta
 
-    # 0b. Handle non-plant / face / camera object feedback cleanly in Chat
+    # 0c. Handle non-plant / face / camera object feedback cleanly in Chat
     msg_low = (message or "").lower()
     if any(p in msg_low for p in [
         "my face", "not a plant", "i am not a plant", "i am human", "human face",
@@ -1910,6 +2353,14 @@ def generate_chat_llm(
             "te": "క్షమించండి! అగ్రిస్కాన్ కేవలం పంట ఆకులు మరియు వ్యవసాయ నేలను మాత్రమే పరీక్షించడానికి రూపొందించబడింది. మనిషి ముఖం, చేతులు లేదా పెన్/గోడ వంటి వస్తువులకు ఎలాంటి మొక్కల వ్యాధి లేదా మందు వర్తించదు. దయచేసి వీడియో కాల్‌లో కెమెరాను నేరుగా నిజమైన పంట ఆకు ఎదురుగా ఉంచండి.",
             "hi": "क्षमा करें! एग्रीस्कैन केवल फसल की पत्तियों और खेत की मिट्टी की जांच करने के लिए बनाया गया है। इंसान के चेहरे, हाथ या पेन/दीवार जैसी वस्तुओं पर कोई पौधे का रोग या दवा लागू नहीं होती। कृपया वीडियो कॉल में कैमरे को सीधे असली पौधे की पत्ती के सामने रखें।",
             "ta": "மன்னிக்கவும்! அக்ரிஸ்கேன் பயிர் இலைகள் மற்றும் மண்ணை மட்டுமே பரிசோதிக்க உருவாக்கப்பட்டது. மனித முகம் அல்லது பிற பொருட்களுக்கு எந்த தாவர மருந்தும் தேவையில்லை. வீடியோ அழைப்பில் கேமராவை நேரடியாக செடியின் இலையின் முன் காட்டவும்.",
+            "ml": "ക്ഷമിക്കുക! അഗ്രിസ്കാൻ വിള ഇലകളും മണ്ണും പരിശോധിക്കാൻ മാത്രമാണ് രൂപകൽപ്പന ചെയ്തിരിക്കുന്നത്. മനുഷ്യന്റെ മുഖത്തിനോ മറ്റ് വസ്തുക്കൾക്കോ സസ്യ രോഗങ്ങളോ മരുന്നുകളോ ആവശ്യമില്ല.",
+            "mr": "क्षमस्व! अॅग्रिस्कॅन केवळ पिकांची पाने आणि शेतातील माती तपासण्यासाठी तयार केले आहे. माणसाच्या चेहऱ्यावर किंवा वस्तूंवर कोणतेही झाडांचे रोग लागू होत नाहीत.",
+            "gu": "માફ કરશો! એગ્રીસ્કેન માત્ર પાકના પાંદડા અને ખેતરની માટીની તપાસ માટે બનાવવામાં આવ્યું છે. માનવ ચહેરા કે અન્ય વસ્તુઓ પર છોડના રોગ લાગુ પડતા નથી.",
+            "pa": "ਮਾਫ ਕਰਨਾ! ਐਗਰੀਸਕੈਨ ਸਿਰਫ ਫਸਲ ਦੇ ਪੱਤਿਆਂ ਅਤੇ ਖੇਤ ਦੀ ਮਿੱਟੀ ਦੀ ਜਾਂਚ ਲਈ ਬਣਾਇਆ ਗਿਆ ਹੈ। ਇਨਸਾਨੀ ਚਿਹਰੇ 'ਤੇ ਕੋਈ ਪੌਦਿਆਂ ਦੀ ਦਵਾਈ ਲਾਗੂ ਨਹੀਂ ਹੁੰਦੀ।",
+            "bn": "দুঃখিত! অ্যাগ্রিস্ক্যান শুধুমাত্র ফসলের পাতা এবং কৃষি মাটি পরীক্ষার জন্য ডিজাইন করা হয়েছে। মানুষের মুখ বা জড় বস্তুর জন্য কোনো উদ্ভিদের চিকিৎসা প্রযোজ্য নয়।",
+            "or": "କ୍ଷମା କରନ୍ତୁ! ଏଗ୍ରିସ୍କାନ୍ କେବଳ ଫସଲ ପତ୍ର ଏବଂ ମାଟି ପରୀକ୍ଷା ପାଇଁ ଡିଜାଇନ୍ କରାଯାଇଛି। ମଣିଷ ମୁହଁ କିମ୍ବା ବସ୍ତୁ ଉପରେ କୌଣସି ଗଛର ରୋଗ ଲାଗୁ ହୁଏ ନାହିଁ।",
+            "as": "ক্ষমা কৰিব! এগ্ৰিস্কেন কেৱল শস্যৰ পাত আৰু কৃষি মাটি পৰীক্ষাৰ বাবে তৈয়াৰ কৰা হৈছে। মানুহৰ মুখ বা কোনো বস্তুৰ বাবে উদ্ভিদৰ ঔষধ প্ৰযোজ্য নহয়।",
+            "ur": "معذرت! ایگری اسکین صرف فصل کے پتوں اور زرعی مٹی کے معائنے کے لیے بنایا گیا ہے۔ انسانی چہرے پر پودوں کا کوئی علاج لاگو نہیں ہوتا۔",
             "en": "I understand — human faces, hands, and everyday objects like pens, desks, or walls are NOT plants and should never be given a crop disease diagnosis or treatment. AgriScan only diagnoses genuine plant leaves (and agricultural soil when Soil Scan is selected). Please point your camera directly at a green crop leaf in bright light during a scan or video call."
         }
         return {
@@ -1923,7 +2374,84 @@ def generate_chat_llm(
             ]
         }
 
-    # 1. Real Google Gemini LLM API Call (if key is configured on server)
+    # 1. Local Ollama LLM provider (gemma3:4b)
+    if getattr(settings, "VISION_PROVIDER", "gemini").lower() == "local":
+        ollama_url = getattr(settings, "LOCAL_VISION_URL", "http://127.0.0.1:11434/api/generate")
+        ollama_model = getattr(settings, "LOCAL_VISION_MODEL", "gemma3:4b")
+        try:
+            prompt_parts = [
+                f"You are AgriScan AI, a trusted agricultural expert and AI crop doctor speaking warmly with an Indian farmer.",
+                f"Active Crop: {active_crop}.",
+                f"CRITICAL REQUIREMENT: You MUST respond EXCLUSIVELY in the native script of {lang_name} ({lang_code}).",
+                f"NATURAL HUMAN TONE: Speak like a real, helpful human agronomist in the farmer's mother tongue.",
+                f"Keep your response concise, helpful, and culturally respectful (3-5 sentences).",
+                f"Provide actionable organic and cultural guidance. Distinguish organic measures from chemical controls.",
+            ]
+            if diagnosis_context:
+                if diagnosis_context.get("scan_target") == "soil" or diagnosis_context.get("soil"):
+                    soil_data = diagnosis_context.get("soil", {})
+                    ctx_texture = soil_data.get("provisional_texture") or "Loamy"
+                    ctx_obs = soil_data.get("visible_condition") or "Soil surface checked"
+                    rec_crops = [b.get("localized_name") or b.get("crop_name") for b in soil_data.get("recommendations", {}).get("best_matches", [])[:3]]
+                    crops_str = ", ".join(rec_crops) if rec_crops else "Chickpea, Wheat, Ragi"
+                    prompt_parts.append(
+                        f"RECENT SOIL SCAN CONTEXT: The farmer previously scanned field soil. Provisional texture: {ctx_texture}. "
+                        f"Surface condition: {ctx_obs}. Top recommended crops: {crops_str}. "
+                        f"Answer the farmer's question regarding crop suitability, soil health, drainage, or organic amendments."
+                    )
+                else:
+                    ctx_crop = diagnosis_context.get("crop") or diagnosis_context.get("detected_crop") or active_crop
+                    ctx_disease = diagnosis_context.get("disease_name") or diagnosis_context.get("diagnosis", {}).get("label") or "Foliar Condition"
+                    ctx_sev = diagnosis_context.get("visual_severity_grade") or diagnosis_context.get("severity") or "Provisional"
+                    prompt_parts.append(
+                        f"RECENT DIAGNOSIS CONTEXT: The farmer previously scanned {ctx_crop} showing suspected {ctx_disease} (Visual Severity: {ctx_sev}). Answer follow-up questions in relation to this diagnosis."
+                    )
+
+            if history:
+                prev_text = "\n".join([f"{h.get('sender', 'user')}: {h.get('text', '')}" for h in history[-3:]])
+                prompt_parts.append(f"Recent Conversation:\n{prev_text}")
+
+            prompt_parts.append(f"Farmer Query: {message}\n\nAgriScan AI ({lang_name}):")
+            full_prompt = "\n\n".join(prompt_parts)
+
+            ollama_payload = {
+                "model": ollama_model,
+                "prompt": full_prompt,
+                "stream": False,
+                "keep_alive": "15m",
+                "options": {
+                    "num_predict": 250,
+                    "temperature": 0.3
+                }
+            }
+            req = urllib.request.Request(
+                ollama_url,
+                data=json.dumps(ollama_payload).encode("utf-8"),
+                headers={"Content-Type": "application/json", "User-Agent": "AgriScan-Chat/1.0"}
+            )
+            with urllib.request.urlopen(req, timeout=12) as resp:
+                if resp.status == 200:
+                    ollama_res = json.loads(resp.read().decode("utf-8"))
+                    gen_text = (ollama_res.get("response") or "").strip()
+                    if gen_text:
+                        res_payload = {
+                            "reply": gen_text,
+                            "crop": active_crop,
+                            "language": lang_code,
+                            "provider": f"Local AI ({ollama_model})",
+                            "suggestions": [
+                                f"How to prepare organic spray for {active_crop}?",
+                                f"What is the fertilizer schedule for {active_crop}?",
+                                "Where is the nearest RSK / KVK?"
+                            ]
+                        }
+                        if switch_lang_code:
+                            res_payload["switch_language"] = switch_lang_code
+                        return res_payload
+        except Exception as e:
+            logger.warning(f"Local Ollama chat generation skipped or timed out ({e}), falling back to agronomist engine")
+
+    # 1b. Real Google Gemini LLM API Call (if key is configured on server)
     if genai_client and active_gemini_key:
         try:
             model = genai_client.GenerativeModel(settings.LLM_MODEL)
@@ -1941,7 +2469,11 @@ def generate_chat_llm(
             )
 
             chat_context = system_prompt + f"\n\nActive Crop: {active_crop}\nFarmer Query: {message}"
-            if history:
+            if diagnosis_context:
+                ctx_crop = diagnosis_context.get("crop") or active_crop
+                ctx_disease = diagnosis_context.get("disease_name") or "Foliar Condition"
+                chat_context = f"{system_prompt}\n\nRecent Diagnosis Context:\nCrop: {ctx_crop}, Suspected: {ctx_disease}\n\nFarmer Query: {message}"
+            elif history:
                 prev_text = "\n".join([f"{h.get('sender', 'user')}: {h.get('text', '')}" for h in history[-4:]])
                 chat_context = f"{system_prompt}\n\nRecent Conversation Context:\n{prev_text}\n\nFarmer Query: {message}"
 

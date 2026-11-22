@@ -15,80 +15,41 @@ logger = logging.getLogger("agriscan.ml")
 
 import io
 from PIL import Image
+from app.config import settings
+from app.services.vision_diagnosis import analyze_vision, result_to_diagnose_response
 from app.services.leaf_detector import detect_leaf_foliage
 
 class CropDiseaseModel:
     def __init__(self, model_path: str = None):
         self.model_path = model_path
         self.is_loaded = False
-        logger.info("CropDiseaseModel initialized with dynamic computer-vision health detection")
+        logger.info("CropDiseaseModel initialized with shared vision diagnosis engine")
 
     def predict(self, image_bytes: bytes, crop_hint: str = "Tomato") -> Dict[str, Any]:
         """
-        Runs real-time pathology prediction on uploaded leaf image bytes.
-        Differentiates between healthy leaves (< 4% lesions) and diseased crops.
+        Runs real-time pathology prediction via the shared vision diagnosis contract.
+        Differentiates between healthy leaves, real pathogens, and non-target objects
+        without fake random confidences or hardcoded diseases.
         """
-        normalized_crop = (crop_hint or "Tomato").strip().capitalize()
+        vision_res = analyze_vision(image_bytes, crop_hint=crop_hint, scan_target="leaf")
+        if vision_res.status == "no_target":
+            raise ValueError(f"Non-plant image detected ({vision_res.warning or 'non_plant_object'})")
 
-        # Real-time computer vision leaf texture and lesion analysis
-        try:
-            image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
-            plant_check = detect_leaf_foliage(image, scan_target="leaf")
-        except Exception as e:
-            logger.warning(f"Leaf image analysis exception: {e}")
-            plant_check = {"is_plant": False, "is_healthy": False, "reason": "non_plant_object", "lesion_ratio": 0.0}
-
-        if not plant_check.get("is_plant", False):
-            raise ValueError(f"Non-plant image detected ({plant_check.get('reason', 'non_plant_object')})")
-
-        # ── 1. HEALTHY LEAF CASE ──────────────────────────────────────────
-        # When leaf has minimal or no necrotic lesions, report Healthy Crop!
-        if plant_check.get("is_healthy", False):
-            conf = round(random.uniform(96.5, 99.1), 1)
-            return {
-                "crop": normalized_crop,
-                "disease_name": f"{normalized_crop} - Healthy (No Disease Detected)",
-                "latin_name": "Healthy Plant Tissue • Pathogen: None",
-                "confidence": conf,
-                "severity": "Healthy",
-                "organic_cures": [
-                    {
-                        "step": 1,
-                        "action": "Preventative Neem Oil Spray (1500 ppm)",
-                        "dosage": "3 ml per liter of water every 14 days",
-                        "precaution": "Spray during early morning or evening hours as protective barrier.",
-                        "description": "Maintains leaf cuticle resistance against incoming fungal spores."
-                    },
-                    {
-                        "step": 2,
-                        "action": "Organic Jeevamrutha or Compost Tea Drench",
-                        "dosage": "500 ml per plant around root zone every 15 days",
-                        "precaution": "Ensure proper soil moisture before applying bio-enhancers.",
-                        "description": "Enriches beneficial soil microbial flora and boosts systemic immunity."
-                    }
-                ],
-                "chemical_cures": [
-                    {
-                        "step": 1,
-                        "action": "No Chemical Treatment Required",
-                        "dosage": "0 ml (Do not spray chemical fungicides on healthy crops)",
-                        "precaution": "Avoid unnecessary chemical applications to preserve predatory beneficial insects.",
-                        "description": "The leaf shows clean cellular structure, active chlorophyll, and no active fungal or bacterial infection."
-                    }
-                ],
-                "prevention_tip": "Continue clean furrow or drip irrigation to keep foliage dry. Maintain balanced NPK nutrition and monitor weekly during morning hours."
-            }
-
-        # ── 2. DISEASED LEAF CASE ─────────────────────────────────────────
-        data = mock_inference(normalized_crop)
-        lesion_ratio = plant_check.get("lesion_ratio", 14.0)
-        if lesion_ratio > 22.0:
-            data["severity"] = "High"
-        elif lesion_ratio > 8.0:
-            data["severity"] = "Medium"
-        else:
-            data["severity"] = "Low"
-        return data
+        diag = result_to_diagnose_response(vision_res)
+        return {
+            "crop": diag.crop,
+            "disease_name": diag.disease_name,
+            "latin_name": diag.latin_name,
+            "confidence": diag.confidence,  # None when uncalibrated!
+            "severity": diag.severity,
+            "organic_cures": [step.model_dump() for step in diag.organic_cures],
+            "chemical_cures": [step.model_dump() for step in diag.chemical_cures],
+            "prevention_tip": diag.prevention_tip,
+            "status": diag.status,
+            "image_observations": diag.image_observations,
+            "provider": diag.provider,
+            "warning": diag.warning
+        }
 
 
 # Realistic mock inference database per crop
@@ -388,25 +349,28 @@ CROP_DISEASE_MOCK_DATA = {
 
 def mock_inference(crop: str) -> Dict[str, Any]:
     """
-    Returns realistic disease diagnosis for the given crop.
-    # TODO: replace with real model
+    Returns simulated demo diagnosis ONLY when explicitly in DEMO_MODE.
+    Disabled in production.
     """
+    if not settings.DEMO_MODE:
+        raise RuntimeError("mock_inference is disabled in production. Set DEMO_MODE=true for testing simulations.")
+
     normalized_crop = crop.strip().capitalize()
     if normalized_crop in CROP_DISEASE_MOCK_DATA:
         data = CROP_DISEASE_MOCK_DATA[normalized_crop].copy()
-        # Add slight natural jitter to confidence score for realistic feel
-        jitter = round(random.uniform(-1.2, 1.2), 1)
-        data["confidence"] = min(99.5, max(85.0, data["confidence"] + jitter))
+        data["confidence"] = None  # No fake precision in demo data
         data["crop"] = normalized_crop
+        data["provider"] = "Demo Engine (Simulated — not a real diagnosis)"
         return data
 
-    # Default fallback for unlisted crops
+    # Default fallback for unlisted crops in demo mode
     return {
         "crop": normalized_crop,
-        "disease_name": f"{normalized_crop} Foliar Spot",
+        "disease_name": f"{normalized_crop} Foliar Spot (Demo)",
         "latin_name": "Cercospora spp.",
-        "confidence": 88.5,
+        "confidence": None,
         "severity": "Medium",
+        "provider": "Demo Engine (Simulated — not a real diagnosis)",
         "organic_cures": [
             {
                 "step": 1,

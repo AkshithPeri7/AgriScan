@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { loginFarmer } from '../api/client';
 import { speakTextUniversal, stopAllSpeech } from '../utils/speech';
 import { detectRegionalLanguage } from '../utils/locationLanguage';
-import { Check, Sparkles, Volume2, User, Phone, MapPin, ArrowRight, ShieldCheck, Compass } from 'lucide-react';
+import { Check, Sparkles, Volume2, ArrowRight, ArrowLeft, Globe } from 'lucide-react';
 import './LanguageGate.css';
 
 const SAMPLE_GREETINGS = {
-  te: 'నమస్కారం! అగ్రిస్కాన్ కు స్వాగతం. మీ పంట రక్షణలో మేము తోడుంటాము.',
+  te: 'నమస్కారం! అగ్రిస్కాన్ కు స్వాಗతం. మీ పంట రక్షణలో మేము తోడుంటాము.',
   kn: 'ನಮಸ್ಕಾರ! ಅಗ್ರಿಸ್ಕ್ಯಾನ್‌ಗೆ ಸ್ವಾಗತ. ನಿಮ್ಮ ಬೆಳೆ ರಕ್ಷಣೆಗೆ ನಾವು ಸದಾ ಸಿದ್ಧ.',
   hi: 'नमस्ते! एग्रीस्कैन में आपका स्वागत है। फसल रोग निदान और उपचार में हम आपके साथ हैं।',
   ta: 'வணக்கம்! அக்ரிஸ்கேன் உங்களை அன்புடன் வரவேற்கிறது.',
@@ -22,43 +22,46 @@ const SAMPLE_GREETINGS = {
   en: 'Welcome to AgriScan. Your AI crop doctor and treatment locator.'
 };
 
-export default function LanguageGate({ onComplete }) {
+const CONTINUE_LABELS = {
+  kn: 'ಕನ್ನಡದಲ್ಲಿ ಮುಂದುವರಿಯಿರಿ',
+  hi: 'हिन्दी में आगे बढ़ें',
+  te: 'తెలుగులో కొనసాగించండి',
+  ta: 'தமிழில் தொடரவும்',
+  ml: 'മലയാളത്തിൽ തുടരുക',
+  mr: 'मराठीत पुढे सुरू ठेवा',
+  gu: 'ગુજરાતીમાં આગળ વધો',
+  pa: 'ਪੰਜਾਬੀ ਵਿੱਚ ਅੱਗੇ ਵਧੋ',
+  bn: 'বাংলায় এগিয়ে যান',
+  or: 'ଓଡ଼ିଆରେ ଆଗକୁ ବଢ଼ନ୍ତୁ',
+  as: 'অসমীয়াত আগবাঢ়ক',
+  ur: 'اردو میں آگے بڑھیں',
+  en: 'Continue to AgriScan'
+};
+
+export default function LanguageGate({ onComplete, onBack }) {
+  const navigate = useNavigate();
   const {
     selectedLang,
     chooseLanguage,
     setLanguagePreview,
     supportedLanguages,
-    t,
-    farmerUser,
-    loginFarmerProfile,
-    setUserLocation
+    setUserLocation,
+    languageReturnUrl,
+    clearLanguageReturnUrl
   } = useApp();
 
-  const [activeLang, setActiveLang] = useState(selectedLang || 'kn');
+  const [activeLang, setActiveLang] = useState(selectedLang || 'en');
   const [playingAudioLang, setPlayingAudioLang] = useState(null);
-  const [farmerName, setFarmerName] = useState(farmerUser?.name || '');
-  const [farmerPhone, setFarmerPhone] = useState(farmerUser?.phone || '');
-  const [farmerLocation, setFarmerLocation] = useState('Karnataka');
   const [detectedRegion, setDetectedRegion] = useState(null);
-  const [isLocating, setIsLocating] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Auto-detect farmer location and identify local regional language
+  // Auto-detect farmer location and identify local regional language (suggested only, never auto-selected)
   useEffect(() => {
     let isMounted = true;
     detectRegionalLanguage().then((info) => {
       if (isMounted) {
         setDetectedRegion(info);
-        setIsLocating(false);
-        if (info?.code) {
-          setActiveLang(info.code);
-          setLanguagePreview(info.code);
-        }
         if (info?.coords) {
           setUserLocation(info.coords);
-        }
-        if (info?.state) {
-          setFarmerLocation(info.city ? `${info.city}, ${info.state}` : info.state);
         }
       }
     });
@@ -68,17 +71,37 @@ export default function LanguageGate({ onComplete }) {
     };
   }, []);
 
+  const handleConfirmLanguage = (langToUse) => {
+    stopAllSpeech();
+    const finalLang = langToUse || activeLang;
+    chooseLanguage(finalLang);
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    if (document.documentElement) document.documentElement.scrollTop = 0;
+    if (document.body) document.body.scrollTop = 0;
+    if (onComplete) {
+      onComplete(finalLang);
+    } else if (languageReturnUrl) {
+      const target = languageReturnUrl;
+      clearLanguageReturnUrl();
+      navigate(target);
+    }
+  };
+
+  const handleBack = () => {
+    stopAllSpeech();
+    if (onBack) {
+      onBack();
+    } else if (languageReturnUrl) {
+      const target = languageReturnUrl;
+      clearLanguageReturnUrl();
+      chooseLanguage(activeLang);
+      navigate(target);
+    }
+  };
+
   const handleSelectLanguage = (langCode) => {
     setActiveLang(langCode);
     setLanguagePreview(langCode);
-  };
-
-  const handleGuestContinue = () => {
-    stopAllSpeech();
-    chooseLanguage(activeLang);
-    if (onComplete) {
-      onComplete();
-    }
   };
 
   const handlePlayLanguageAudio = (e, langCode) => {
@@ -99,58 +122,37 @@ export default function LanguageGate({ onComplete }) {
     });
   };
 
-  const handleEnterApp = async (e) => {
-    e?.preventDefault();
-    setIsSubmitting(true);
-    stopAllSpeech();
-
-    const nameToSave = farmerName.trim() || 'Farmer';
-    const phoneToSave = farmerPhone.trim() || null;
-
-    try {
-      // Sync with backend API
-      const backendUser = await loginFarmer(nameToSave, phoneToSave, activeLang).catch(() => null);
-
-      // Save to React Context & sessionStorage
-      loginFarmerProfile({
-        id: backendUser?.id || Date.now(),
-        name: nameToSave,
-        phone: phoneToSave,
-        location: farmerLocation,
-        preferred_lang: activeLang,
-        isLoggedIn: true
-      });
-
-      if (onComplete) {
-        onComplete();
-      }
-    } catch (err) {
-      console.warn('Error during login, using local profile:', err);
-      loginFarmerProfile({
-        name: nameToSave,
-        phone: phoneToSave,
-        preferred_lang: activeLang,
-        isLoggedIn: true
-      });
-      if (onComplete) {
-        onComplete();
-      }
-    } finally {
-      setIsSubmitting(false);
-    }
+  const currentLangObj = supportedLanguages.find((l) => l.code === activeLang) || {
+    name: 'English',
+    nativeName: 'English'
   };
+
+  const continueButtonText = CONTINUE_LABELS[activeLang] || 'Continue';
 
   return (
     <div className="language-gate-page">
       <div className="language-gate-container">
+        {(onBack || languageReturnUrl) && (
+          <button
+            type="button"
+            className="language-gate-back-btn"
+            onClick={handleBack}
+            aria-label="Back"
+            title="Back"
+          >
+            <ArrowLeft size={18} />
+            <span>Back</span>
+          </button>
+        )}
+
         {/* Header */}
         <div className="language-gate-header">
           <div className="hero-emblem">🌿</div>
           <h1 className="gate-title">AgriScan</h1>
           <p className="gate-tagline">AI Crop Disease Detection & Local Treatment Locator</p>
           <div className="gate-instructions">
-            <Sparkles size={16} className="sparkle-icon" />
-            <span>Select Your Language & Farmer Login</span>
+            <Globe size={15} className="sparkle-icon" />
+            <span>Select Your Language • ನಿಮ್ಮ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ • अपनी भाषा चुनें</span>
           </div>
         </div>
 
@@ -229,66 +231,28 @@ export default function LanguageGate({ onComplete }) {
           })}
         </div>
 
-        {/* Farmer Profile / Quick Login Card */}
-        <form className="farmer-login-card" onSubmit={handleEnterApp}>
-          <div className="login-card-header">
-            <User size={18} className="text-leaf" />
-            <h4 className="login-card-title">{t.farmer_profile_title || 'Farmer Details'}</h4>
-          </div>
-
-          <div className="farmer-inputs-row">
-            <div className="input-group">
-              <label className="input-label">
-                <User size={14} /> {t.farmer_name_label || 'Farmer Name'}
-              </label>
-              <input
-                type="text"
-                className="farmer-text-input"
-                placeholder={t.farmer_name_placeholder || 'e.g. Ramesh Kumar'}
-                value={farmerName}
-                onChange={(e) => setFarmerName(e.target.value)}
-              />
-            </div>
-
-            <div className="input-group">
-              <label className="input-label">
-                <Phone size={14} /> {t.farmer_phone_label || 'Mobile (Optional)'}
-              </label>
-              <input
-                type="tel"
-                maxLength={10}
-                className="farmer-text-input"
-                placeholder="e.g. 9876543210"
-                value={farmerPhone}
-                onChange={(e) => setFarmerPhone(e.target.value)}
-              />
+        {/* Clean, Prominent Language Confirmation Bar (Login form removed) */}
+        <div className="language-confirm-bar">
+          <div className="selected-language-display">
+            <span className="lang-status-dot" />
+            <div className="selected-lang-meta">
+              <span className="selected-lang-label">Selected Language:</span>
+              <span className="selected-lang-names">
+                <strong>{currentLangObj.nativeName}</strong> ({currentLangObj.name})
+              </span>
             </div>
           </div>
 
-          <div className="login-benefits-badge">
-            <ShieldCheck size={14} className="text-leaf" />
-            <span>{t.login_benefits_tip || 'Your session stays active while using the app; closing the app logs out securely and returns to Language Gate.'}</span>
-          </div>
-
-          <div className="login-actions-group">
-            <button
-              type="submit"
-              className="btn-primary continue-btn"
-              disabled={isSubmitting}
-            >
-              <span>{isSubmitting ? (t.entering_label || 'Entering AgriScan...') : (t.login_and_enter_btn || t.continue_btn || 'Login & Enter AgriScan')}</span>
-              <ArrowRight size={18} />
-            </button>
-
-            <button
-              type="button"
-              className="guest-continue-btn"
-              onClick={handleGuestContinue}
-            >
-              <span>{t.guest_continue_btn || 'Continue as Guest'}</span>
-            </button>
-          </div>
-        </form>
+          <button
+            type="button"
+            className="btn-primary language-continue-btn"
+            onClick={() => handleConfirmLanguage(activeLang)}
+          >
+            <span className="btn-native-text">{continueButtonText}</span>
+            <span className="btn-english-hint">({currentLangObj.name})</span>
+            <ArrowRight size={18} />
+          </button>
+        </div>
 
         <p className="gate-footnote">
           VTU 5th-Semester CSE Mini Project • Supports 13 Indian Languages with Native Voice Audio

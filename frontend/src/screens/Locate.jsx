@@ -386,7 +386,7 @@ export default function Locate() {
 
   // Geolocation trigger
   const handleUseMyLocation = () => {
-    setGeoStatus('Locating your GPS coordinates...');
+    setGeoStatus(t.locating_gps || 'Locating your GPS coordinates...');
     if ('geolocation' in navigator) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
@@ -395,17 +395,17 @@ export default function Locate() {
             lng: Number(pos.coords.longitude.toFixed(4))
           };
           setUserLocation(newCoords);
-          setGeoStatus('GPS location locked!');
+          setGeoStatus(t.gps_locked || 'GPS location locked!');
           setTimeout(() => setGeoStatus(null), 3000);
         },
         () => {
-          setGeoStatus('GPS access denied. Using Karnataka agricultural hub default.');
+          setGeoStatus(t.gps_denied || 'GPS access denied. Using regional agricultural center default.');
           setTimeout(() => setGeoStatus(null), 4000);
         },
         { enableHighAccuracy: true, timeout: 8000 }
       );
     } else {
-      setGeoStatus('Browser geolocation not supported.');
+      setGeoStatus(t.browser_geo_unsupported || 'Browser geolocation not supported.');
       setTimeout(() => setGeoStatus(null), 3000);
     }
   };

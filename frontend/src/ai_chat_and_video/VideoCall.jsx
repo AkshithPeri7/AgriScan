@@ -12,6 +12,7 @@ import {
   VolumeX,
   PhoneOff,
   CheckCircle2,
+  AlertCircle,
   Sparkles,
   SwitchCamera,
   Radio,
@@ -20,20 +21,48 @@ import {
 } from 'lucide-react';
 import './VideoCall.css';
 
-const VIDEO_GREETINGS = {
-  te: 'నమస్కారం! నేను మీ లైవ్ {crop} ఆకులను పరిశీలిస్తున్నాను. ఆకును కెమెరాకు చూపిస్తూ మాట్లాడండి.',
-  kn: 'ನಮಸ್ಕಾರ! ನಾನು ನಿಮ್ಮ {crop} ಎಲೆಯನ್ನು ವೀಡಿಯೊದಲ್ಲಿ ನೋಡುತ್ತಿದ್ದೇನೆ. ಎಲೆ ತೋರಿಸಿ ಪ್ರಶ್ನೆ ಕೇಳಿ.',
-  hi: 'नमस्ते! मैं आपकी {crop} की पत्ती की लाइव जांच कर रहा हूँ। पत्ती दिखाकर प्रश्न पूछें।',
-  ta: 'வணக்கம்! உங்கள் {crop} இலையை நேரலையில் பார்க்கிறேன். இலையைக் காட்டி கேள்வி கேளுங்கள்.',
-  ml: 'നമസ്കാരം! ഞാൻ നിങ്ങളുടെ {crop} ഇലകൾ ലൈവായി പരിശോധിക്കുകയാണ്. ഇല ക്യാമറയ്ക്ക് മുന്നിൽ കാണിച്ച് ചോദ്യം ചോദിക്കൂ.',
-  mr: 'नमस्कार! मी आपल्या {crop} पिकाच्या पानांचे थेट निरीक्षण करत आहे. पान कॅमेऱ्यासमोर दाखवून प्रश्न विचारा.',
-  gu: 'નમસ્તે! હું તમારા {crop} પાકના પાંદડાનું લાઈવ નિરીક્ષણ કરી રહ્યો છું. પાંદડું કેમેરા સામે રાખી પ્રશ્ન પૂછો.',
-  pa: 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਮੈਂ ਤੁਹਾਡੀ {crop} ਫ਼ਸਲ ਦੇ ਪੱਤਿਆਂ ਦੀ ਲਾਈਵ ਜਾਂਚ ਕਰ ਰਿਹਾ ਹਾਂ। ਪੱਤਾ ਕੈਮਰੇ ਅੱਗੇ ਕਰਕੇ ਸਵਾਲ ਪੁੱਛੋ।',
-  bn: 'নমস্কার! আমি আপনার {crop} ফসলের পাতা সরাসরি পরীক্ষা করছি। পাতাটি ক্যামেরার সামনে ধরে প্রশ্ন করুন।',
-  or: 'ନମସ୍କାର! ମୁଁ ଆପଣଙ୍କ {crop} ଫସଲର ପତ୍ର ଲାଇଭ୍ ଦେଖୁଛି। ପତ୍ର କ୍ୟାମେରା ଆଗରେ ଦେଖାଇ ପ୍ରଶ୍ନ ପଚାରନ୍ତୁ।',
-  as: 'নমস্কাৰ! মই আপোনাৰ {crop} খেতিৰ পাত লাইভ পৰীক্ষা কৰি আছোঁ। পাতটো কেমেৰাৰ সন্মুখত ধৰি প্ৰশ্ন সোধক।',
-  ur: 'السلام علیکم! میں آپ کی {crop} کی فصل کے پتوں کا براہ راست معائنہ کر رہا ہوں۔ پتہ کیمرے کے سامنے دکھا کر سوال پوچھیں۔',
-  en: 'Namaskara! I am inspecting your live {crop} foliage. Point camera at the affected leaves and ask any question.'
+const OPEN_VIDEO_GREETINGS = {
+  te: 'నమస్కారం! అగ్రిస్కాన్ లైవ్ సంప్రదింపులకు స్వాగతం. మీ పంట లేదా నేల గురించి ఎలాంటి సందేಹమైనా అడగండి.',
+  kn: 'ನಮಸ್ಕಾರ! ಅಗ್ರಿಸ್ಕ್ಯಾನ್ ಲೈವ್ ಸಮಾಲೋಚನೆಗೆ ಸುಸ್ವಾಗತ. ನಾನು ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಬಹುದು? ನಿಮ್ಮ ಬೆಳೆಯ ಎಲೆ ಅಥವಾ ಮಣ್ಣನ್ನು ತೋರಿಸಿ ಪ್ರಶ್ನೆ ಕೇಳಿ.',
+  hi: 'नमस्ते! एग्रीस्कैन लाइव परामर्श में आपका स्वागत है। मैं आपकी क्या सहायता कर सकता हूँ? अपनी फसल की पत्ती या खेत की मिट्टी दिखाएं और कोई भी सवाल पूछें।',
+  ta: 'வணக்கம்! அக்ரிஸ்கேன் நேரலை ஆலோசனைக்கு வரவேற்கிறோம். உங்கள் பயிர் இலை அல்லது மண்ணைக் காட்டி கேள்வி கேளுங்கள்.',
+  ml: 'നമസ്കാരം! അഗ്രിസ്കാൻ ലൈവ് കൺസൾട്ടേഷനിലേക്ക് സ്വാഗതം. നിങ്ങളുടെ വിളയുടെ ഇലയോ മണ്ണോ കാണിച്ച് സംശയങ്ങൾ ചോദിക്കൂ.',
+  mr: 'नमस्कार! ॲग्रीस्कॅन थेट सल्ल्यामध्ये आपले स्वागत आहे. आपल्या पिकाचे पान किंवा शेतातील माती दाखवून प्रश्न विचारा.',
+  gu: 'નમસ્તે! એગ્રીસ્કેન લાઈવ પરામર્શમાં તમારું સ્વાગત છે. તમારા પાકનું પાન અથવા ખેતરની માટી બતાવી પ્રશ્ન પૂછો.',
+  pa: 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਐਗਰੀਸਕੈਨ ਲਾਈਵ ਸਲਾਹ ਵਿੱਚ ਤੁਹਾਡਾ ਸਵਾਗਤ ਹੈ। ਆਪਣੀ ਫ਼ਸਲ ਦਾ ਪੱਤਾ ਜਾਂ ਜ਼ਮੀਨ ਦਿਖਾ ਕੇ ਸਵਾਲ ਪੁੱਛੋ।',
+  bn: 'নমস্কার! এগ্রিস্ক্যান লাইভ পরামর্শে আপনাকে স্বাগতম। আপনার ফসলের পাতা বা মাটির ছবি দেখিয়ে যেকোনো প্রশ্ন করুন।',
+  or: 'ନମସ୍କାର! ଏଗ୍ରିସ୍କାନ୍ ଲାଇଭ୍ ପରାମର୍ଶକୁ ସ୍ୱାଗତ। ଆପଣଙ୍କ ଫସଲ ପତ୍ର କିମ୍ବା ମାଟି ଦେଖାଇ ପ୍ରଶ୍ନ ପଚାରନ୍ତୁ।',
+  as: 'নমস্কাৰ! এগ্ৰিস্কেন লাইভ পৰামৰ্শলৈ স্বাগতম। আপোনাৰ খেতিৰ পাত বা মাটি দেখুৱাই প্ৰশ্ন সোধক।',
+  ur: 'السلام علیکم! ایگری اسکین لائیو مشاورت میں خوش آمدید۔ اپنی فصل کا پتہ یا زمین دکھا کر کوئی بھی سوال پوچھیں۔',
+  en: 'Hello and welcome to AgriScan live consultation! How can I help your farm today? Show your crop leaf or farm soil, and ask any question.'
+};
+
+const CLARIFYING_OPTIONS = {
+  te: [
+    { label: '🔍 మొక్కను గుర్తించండి', query: 'ఈ మొక్క లేదా పంట ఏమిటి? దయచేసి గుర్తించండి.', target: 'leaf' },
+    { label: '🌿 ఆకు ఆరోగ్యం & తెగుళ్లు', query: 'ఈ పంట ఆకును పరిశీలించి తెగుళ్లు మరియు నివారణ చర్యలు చెప్పండి.', target: 'leaf' },
+    { label: '🌱 నేల / మట్టి విశ్లేషణ', query: 'ఈ వ్యవసాయ నేల మరియు మట్టి పరిస్థితిని విశ్లేషించండి.', target: 'soil' }
+  ],
+  kn: [
+    { label: '🔍 ಸಸ್ಯವನ್ನು ಗುರುತಿಸಿ', query: 'ಇದು ಯಾವ ಬೆಳೆ ಅಥವಾ ಸಸ್ಯ? ದಯವಿಟ್ಟು ಗುರುತಿಸಿ.', target: 'leaf' },
+    { label: '🌿 ಎಲೆ ಆರೋಗ್ಯ & ರೋಗ', query: 'ಈ ಬೆಳೆಯ ಎಲೆಯ ರೋಗ ಲಕ್ಷಣಗಳನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಔಷಧ ತಿಳಿಸಿ.', target: 'leaf' },
+    { label: '🌱 ಮಣ್ಣಿನ ಗುಣ ವಿಶ್ಲೇಷಣೆ', query: 'ಈ ಹೊಲದ ಮಣ್ಣಿನ ಸ್ಥಿತಿಯನ್ನು ವಿಶ್ಲೇಷಿಸಿ.', target: 'soil' }
+  ],
+  hi: [
+    { label: '🔍 पौधा पहचानें', query: 'यह कौन सा पौधा या फसल है? कृपया पहचानें।', target: 'leaf' },
+    { label: '🌿 पत्ती स्वास्थ्य व रोग', query: 'इस पत्ती के रोग लक्षणों की जांच करें और उपचार बताएं।', target: 'leaf' },
+    { label: '🌱 मिट्टी परीक्षण', query: 'खेत की इस मिट्टी की बनावट और स्वास्थ्य की जांच करें।', target: 'soil' }
+  ],
+  ta: [
+    { label: '🔍 தாவரத்தை அடையாளம் காணவும்', query: 'இது என்ன பயிர்? அடையாளம் காணவும்.', target: 'leaf' },
+    { label: '🌿 இலை நோய் பரிசோதனை', query: 'இந்த இலையில் உள்ள நோய் அறிகுறிகளை ஆய்வு செய்யவும்.', target: 'leaf' },
+    { label: '🌱 மண் பரிசோதனை', query: 'விவசாய நிலத்தின் மண்ணை ஆய்வு செய்யவும்.', target: 'soil' }
+  ],
+  en: [
+    { label: '🔍 Identify Plant', query: 'What plant or crop is this? Please identify the species.', target: 'leaf' },
+    { label: '🌿 Check Leaf Health', query: 'Examine this plant leaf for any diseases, lesions or deficiency symptoms.', target: 'leaf' },
+    { label: '🌱 Analyze Soil', query: 'Analyze this agricultural soil surface texture and moisture condition.', target: 'soil' }
+  ]
 };
 
 const LOCALIZED_VOICE_QUESTIONS = {
@@ -194,8 +223,15 @@ function analyzeCanvasClientSide(canvas, targetMode = 'leaf') {
       const cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b;
       const cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
       const minR = targetMode === 'soil' ? 95 : 85;
+      const isBrownLoam = r >= 30 && g >= 20 && b >= 10 && r >= g && g >= b - 12 && (r - b) >= 4 && r <= 240;
+      const isRedLaterite = r >= 50 && g >= 20 && b >= 10 && r > g && g > b && (r - g) >= 6 && (r - b) >= 12;
+      const isBlackSoil = r <= 95 && g <= 95 && b <= 95 && Math.abs(r - g) <= 24 && Math.abs(g - b) <= 24;
+      const isSandy = r >= 95 && g >= 75 && b >= 45 && r >= g && g > b && (r - b) >= 8;
+      const isSoil = targetMode === 'soil' && !isGreen && (isBrownLoam || isRedLaterite || isBlackSoil || isSandy);
+
       const isSkin =
         !isGreen &&
+        !(targetMode === 'soil' && isSoil) &&
         cb >= 74 &&
         cb <= 130 &&
         cr >= 132 &&
@@ -205,27 +241,15 @@ function analyzeCanvasClientSide(canvas, targetMode = 'leaf') {
         b >= 20 &&
         r > g &&
         r - b >= 14;
-      const isSoil =
-        targetMode === 'soil' &&
-        !isGreen &&
-        !isSkin &&
-        r >= 20 &&
-        r <= 115 &&
-        g >= 14 &&
-        g <= 85 &&
-        b >= 10 &&
-        b <= 65 &&
-        r > g &&
-        g >= b;
 
       if (isGreen) {
         greenCount++;
         if (inCenter) centerGreen++;
+      } else if (isSoil) {
+        soilCount++;
       } else if (isSkin) {
         skinCount++;
         if (inCenter) centerSkin++;
-      } else if (isSoil) {
-        soilCount++;
       }
     }
 
@@ -235,21 +259,25 @@ function analyzeCanvasClientSide(canvas, targetMode = 'leaf') {
     const centerSkinRatio = centerSkin / Math.max(centerTotal, 1);
     const centerGreenRatio = centerGreen / Math.max(centerTotal, 1);
 
-    const hasOverwhelmingLeaf = greenRatio >= 0.25 && centerGreenRatio >= 0.2 && greenRatio > skinRatio * 1.5;
-    if ((skinRatio >= 0.08 || centerSkinRatio >= 0.1) && !hasOverwhelmingLeaf) {
-      return { isPlant: false, reason: 'face_or_person' };
-    }
     if (targetMode === 'soil') {
-      if (soilRatio >= 0.22 && skinRatio < 0.06) return { isPlant: true, isSoil: true };
-      return { isPlant: false, reason: skinRatio >= 0.05 ? 'face_or_person' : 'non_plant_object' };
+      if (soilRatio >= 0.12 || (soilRatio + greenRatio >= 0.15 && soilRatio >= 0.06)) {
+        return { isPlant: true, isSoil: true };
+      }
+      if (skinRatio >= 0.20 && centerSkinRatio >= 0.25 && soilRatio < 0.08) {
+        return { isPlant: false, reason: 'face_or_person' };
+      }
+      return { isPlant: false, reason: 'non_plant_object' };
     }
-    if (greenRatio >= 0.08 && greenRatio > skinRatio * 1.5) {
+
+    if (greenRatio >= 0.08) {
       return { isPlant: true, isSoil: false };
     }
-    return {
-      isPlant: false,
-      reason: skinRatio >= 0.05 || centerSkinRatio >= 0.07 ? 'face_or_person' : 'non_plant_object'
-    };
+
+    if ((skinRatio >= 0.08 || centerSkinRatio >= 0.1) && greenRatio < 0.08) {
+      return { isPlant: false, reason: 'face_or_person' };
+    }
+
+    return { isPlant: false, reason: 'non_plant_object' };
   } catch (_) {
     return { isPlant: false, reason: 'non_plant_object' };
   }
@@ -330,7 +358,16 @@ function generateDynamicFallback(crop, lang, query) {
 }
 
 export default function VideoCall({ isModal = false, isOpen = true, onClose = null }) {
-  const { t, selectedCrop, selectedLang, setLatestDiagnosis } = useApp();
+  const {
+    t,
+    selectedCrop,
+    selectedLang,
+    setLatestDiagnosis,
+    isGuest,
+    isGuestLimitReached,
+    openGuestLimitModal,
+    refreshGuestQuota
+  } = useApp();
   const navigate = useNavigate();
 
   const videoRef = useRef(null);
@@ -359,12 +396,30 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
 
   // Real-time AI state
   const [isAiThinking, setIsAiThinking] = useState(false);
+  const [aiThinkingElapsed, setAiThinkingElapsed] = useState(0);
   const [isAiSpeaking, setIsAiSpeaking] = useState(false);
   const [userTranscript, setUserTranscript] = useState('');
+  // 6 user-driven consultation states: 'CONNECTED', 'WAITING_FOR_USER', 'UNDERSTANDING_INTENT', 'ANALYZING', 'RESPONDING', 'FOLLOW_UP'
+  const [consultationState, setConsultationState] = useState('CONNECTED');
+  const isAiSpeakingRef = useRef(false);
+
+  useEffect(() => {
+    let timer = null;
+    if (isAiThinking) {
+      setAiThinkingElapsed(0);
+      timer = setInterval(() => {
+        setAiThinkingElapsed((prev) => prev + 1);
+      }, 1000);
+    } else {
+      setAiThinkingElapsed(0);
+    }
+    return () => {
+      if (timer) clearInterval(timer);
+    };
+  }, [isAiThinking]);
 
   const getGreeting = () => {
-    const tmpl = VIDEO_GREETINGS[selectedLang] || VIDEO_GREETINGS['en'];
-    return tmpl.replace('{crop}', selectedCrop);
+    return OPEN_VIDEO_GREETINGS[selectedLang] || OPEN_VIDEO_GREETINGS['en'];
   };
 
   const [aiSpokenText, setAiSpokenText] = useState(getGreeting);
@@ -493,15 +548,16 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
       startCamera(facingMode);
     }
 
+    setConsultationState('CONNECTED');
     const greetTimer = setTimeout(() => {
       if (isOpenRef.current && !isAnalyzingRef.current) {
-        speakAiResponse(greeting);
+        speakAiResponse(greeting, () => {
+          if (isOpenRef.current) {
+            setConsultationState('WAITING_FOR_USER');
+          }
+        });
       }
     }, 600);
-
-    const recTimer = setTimeout(() => {
-      if (isOpenRef.current) startLiveSpeechRecognition();
-    }, 800);
 
     const timer = setInterval(() => {
       if (isOpenRef.current) {
@@ -512,10 +568,9 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
     return () => {
       clearInterval(timer);
       clearTimeout(greetTimer);
-      clearTimeout(recTimer);
       cleanupResources();
     };
-  }, [isOpen, selectedLang, selectedCrop]);
+  }, [isOpen, selectedLang]);
 
   const startCamera = async (facing = 'environment') => {
     // 1. Stop any existing stream first to cancel prior in-flight requests cleanly
@@ -602,7 +657,7 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
       recognition.continuous = true;
 
       recognition.onresult = (event) => {
-        if (isMutedRef.current || !isOpenRef.current) {
+        if (isMutedRef.current || !isOpenRef.current || isAiSpeakingRef.current) {
           setUserTranscript('');
           return;
         }
@@ -666,8 +721,21 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
   const captureAndAnalyzeFrame = async (question, overrideBase64 = null, overrideTarget = null) => {
     if (!isOpenRef.current || isAnalyzingRef.current) return;
 
+    if (isGuest && isGuestLimitReached) {
+      const limitMsg = selectedLang === 'kn'
+        ? 'ನಿಮ್ಮ ೨ ಉಚಿತ AI ಸ್ಕ್ಯಾನ್‌ಗಳು ಪೂರ್ಣಗೊಂಡಿವೆ. ದಯವಿಟ್ಟು ಮುಂದುವರಿಯಲು ಖಾತೆ ತೆರೆಯಿರಿ.'
+        : 'Your 2 free AI scans are complete. Please create an account or log in to continue.';
+      setAiSpokenText(limitMsg);
+      if (!isAiMuted && isOpenRef.current) {
+        speakAiResponse(limitMsg);
+      }
+      openGuestLimitModal();
+      return;
+    }
+
     isAnalyzingRef.current = true;
     setIsAiThinking(true);
+    setConsultationState('ANALYZING');
 
     stopAllSpeech();
     setIsAiSpeaking(false);
@@ -693,7 +761,13 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
         frameBase64 = canvas.toDataURL('image/jpeg', 0.85);
         capturedFromLiveCamera = true;
       } else {
-        frameBase64 = activeTarget === 'soil' ? DEMO_SOIL_BASE64 : DEMO_LEAF_BASE64;
+        const noCamMsg = selectedLang === 'kn'
+          ? 'ಕ್ಯಾಮರಾ ಸಕ್ರಿಯವಾಗಿಲ್ಲ. ದಯವಿಟ್ಟು ಕ್ಯಾಮರಾ ಅನುಮತಿ ನೀಡಿ ಅಥವಾ ಫೋಟೋ ಅಪ್ಲೋಡ್ ಮಾಡಿ.'
+          : 'Camera is not active. Please grant camera permission or upload a photo to analyze.';
+        setAiSpokenText(noCamMsg);
+        setIsAiThinking(false);
+        isAnalyzingRef.current = false;
+        return;
       }
     }
 
@@ -713,6 +787,8 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
 
       if (!isOpenRef.current) return;
 
+      refreshGuestQuota();
+
       setAiSpokenText(result.spoken_response);
 
       if (
@@ -726,10 +802,22 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
         setDetectedData(null);
       }
 
+      setConsultationState('RESPONDING');
       if (!isAiMuted && isOpenRef.current) {
-        speakAiResponse(result.spoken_response);
+        speakAiResponse(result.spoken_response, () => {
+          if (isOpenRef.current) {
+            setConsultationState('FOLLOW_UP');
+          }
+        });
+      } else {
+        setConsultationState('FOLLOW_UP');
       }
     } catch (err) {
+      if (err.code === 'GUEST_SCAN_LIMIT_REACHED') {
+        refreshGuestQuota();
+        openGuestLimitModal();
+        return;
+      }
       console.warn('Video frame AI inference fallback:', err);
       if (!isOpenRef.current) return;
 
@@ -747,10 +835,12 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
         }
       }
 
-      const fallbackSpeech = generateDynamicFallback(selectedCrop, selectedLang, question);
-      setAiSpokenText(fallbackSpeech);
+      const errMsg = selectedLang === 'kn'
+        ? 'ಸರ್ವರ್ ಸಂಪರ್ಕ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ನಿಮ್ಮ ಇಂಟರ್ನೆಟ್ ಪರಿಶೀಲಿಸಿ ಅಥವಾ ಮರುಪ್ರಯತ್ನಿಸಿ.'
+        : 'AI service is temporarily unavailable. Please check your connection and retry.';
+      setAiSpokenText(errMsg);
       if (!isAiMuted && isOpenRef.current) {
-        speakAiResponse(fallbackSpeech);
+        speakAiResponse(errMsg);
       }
     } finally {
       if (isOpenRef.current) {
@@ -772,63 +862,124 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
         stopCamera();
         uploadedImageRef.current = b64;
         setUploadedImage(b64);
-        const q = scanTargetRef.current === 'soil'
-          ? `Analyze this agricultural soil sample for ${selectedCrop}`
-          : `Diagnose the symptoms visible in this plant leaf`;
-        captureAndAnalyzeFrame(q, b64);
+        setDetectedData(null);
+        setConsultationState('UNDERSTANDING_INTENT');
+        const intentPrompt = selectedLang === 'kn'
+          ? 'ಫೋಟೋ ಲೋಡ್ ಆಗಿದೆ. ಸಸ್ಯವನ್ನು ಗುರುತಿಸಬೇಕೇ, ಎಲೆ ರೋಗ ಪರೀಕ್ಷಿಸಬೇಕೇ ಅಥವಾ ಮಣ್ಣನ್ನು ವಿಶ್ಲೇಷಿಸಬೇಕೇ?'
+          : selectedLang === 'hi'
+          ? 'फोटो लोड हो गई है। कृपया बताएं: पौधा पहचानना है, पत्ती रोग जांचना है या मिट्टी परीक्षण?'
+          : selectedLang === 'te'
+          ? 'ఫోటో లోడ్ అయింది. మొక్కను గుర్తించాలా, తెగుళ్లు పరీక్షించాలా లేదా నేలను విశ్లేషించాలా?'
+          : 'Photo loaded. Please select what you would like to inspect: identify plant, check leaf health, or analyze soil.';
+        setAiSpokenText(intentPrompt);
+        if (!isAiMuted && isOpenRef.current) {
+          speakAiResponse(intentPrompt);
+        }
       }
     };
     reader.readAsDataURL(file);
     e.target.value = '';
   };
 
-  const speakAiResponse = (text) => {
+  const speakAiResponse = (text, onFinish) => {
     if (!isOpenRef.current || !text) return;
+
+    // Suspend microphone during AI speech output to prevent acoustic echo loop
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.abort();
+      } catch (_) {}
+    }
+
+    isAiSpeakingRef.current = true;
+    setIsAiSpeaking(true);
     stopAllSpeech();
+
     speakTextUniversal(text, selectedLang, {
       onStart: () => {
-        if (isOpenRef.current) setIsAiSpeaking(true);
+        if (isOpenRef.current) {
+          setIsAiSpeaking(true);
+          isAiSpeakingRef.current = true;
+        }
       },
-      onEnd: () => setIsAiSpeaking(false),
-      onError: () => setIsAiSpeaking(false)
+      onEnd: () => {
+        if (isOpenRef.current) {
+          setIsAiSpeaking(false);
+          isAiSpeakingRef.current = false;
+          if (onFinish) onFinish();
+          // 350ms acoustic dissipation delay before safely resuming microphone
+          setTimeout(() => {
+            if (isOpenRef.current && !isMutedRef.current && !isAiSpeakingRef.current) {
+              startLiveSpeechRecognition();
+            }
+          }, 350);
+        }
+      },
+      onError: () => {
+        if (isOpenRef.current) {
+          setIsAiSpeaking(false);
+          isAiSpeakingRef.current = false;
+          if (onFinish) onFinish();
+          setTimeout(() => {
+            if (isOpenRef.current && !isMutedRef.current) {
+              startLiveSpeechRecognition();
+            }
+          }, 350);
+        }
+      }
     });
   };
 
   const handleSaveToPrescription = () => {
+    const detectedCrop =
+      detectedData?.detected_crop ||
+      detectedData?.shared_diagnosis?.crop_identification?.name ||
+      selectedCrop;
+
+    const steps =
+      detectedData?.treatment_steps && detectedData.treatment_steps.length > 0
+        ? detectedData.treatment_steps
+        : detectedData?.shared_diagnosis?.care?.steps && detectedData.shared_diagnosis.care.steps.length > 0
+        ? detectedData.shared_diagnosis.care.steps
+        : detectedData?.cure_recommendation
+        ? [
+            {
+              step: 1,
+              title: 'Sanitation & Pruning',
+              action: detectedData.cure_recommendation,
+              dosage: null,
+              precaution: 'Check local label and inspect foliage response.',
+              description: 'Recommendation from visual consultation.',
+              how_to_perform: 'Prune infected parts carefully with sterilized shears.',
+              category: 'immediate'
+            }
+          ]
+        : [];
+
+    const isHealthy = detectedData?.severity === 'Healthy';
+    const visScore = detectedData?.visual_severity_score ?? detectedData?.shared_diagnosis?.visual_severity_score ?? (isHealthy ? 0 : 2);
+    const visGrade = detectedData?.visual_severity_grade || detectedData?.shared_diagnosis?.visual_severity_grade || (isHealthy ? '0/4' : '2/4');
+    const visLabel = detectedData?.visual_severity_label || detectedData?.shared_diagnosis?.visual_severity_label || (isHealthy ? 'No obvious visible damage' : 'Moderate visible damage');
+
     const dataToSave = {
-      scan_id: 'scn_gemini_' + Date.now().toString().slice(-6),
-      crop: selectedCrop,
-      disease_name: detectedData?.detected_pathogen || `${selectedCrop} Early Blight`,
-      latin_name: detectedData?.latin_name || 'Alternaria solani',
-      confidence: detectedData?.confidence || 94.6,
-      severity: detectedData?.severity || 'Medium',
-      organic_cures: [
-        {
-          step: 1,
-          action: 'Neem Oil Spray (1500 ppm)',
-          dosage: '5 ml per liter of water',
-          precaution: 'Apply during early morning or evening hours.',
-          description: 'Suppresses fungal mycelial expansion.'
-        },
-        {
-          step: 2,
-          action: 'Trichoderma viride Bio-fungicide',
-          dosage: '10 g per liter of water',
-          precaution: 'Do not combine with chemical fungicides.',
-          description: 'Beneficial antagonist bio-agent.'
-        }
-      ],
-      chemical_cures: [
-        {
-          step: 1,
-          action: 'Mancozeb 75% WP',
-          dosage: '2.5 g per liter of water',
-          precaution: '7-day pre-harvest waiting period.',
-          description: 'Protective broad-spectrum dithiocarbamate fungicide.'
-        }
-      ],
+      scan_id: 'scn_ai_' + Date.now().toString().slice(-6),
+      crop: detectedCrop,
+      selected_crop: selectedCrop,
+      detected_crop: detectedCrop,
+      disease_name: detectedData?.detected_pathogen || `${detectedCrop} Visual Consultation`,
+      latin_name: detectedData?.latin_name || 'Visual AI Assessment',
+      confidence: null,
+      is_provisional: true,
+      severity: detectedData?.severity || 'Provisional',
+      visual_severity_score: visScore,
+      visual_severity_grade: visGrade,
+      visual_severity_label: visLabel,
+      severity_evidence: detectedData?.severity_evidence || null,
+      organic_cures: steps,
+      chemical_cures: [],
       prevention_tip:
-        'Avoid overhead sprinkler irrigation and maintain 60cm row spacing for good air circulation.',
+        detectedData?.shared_diagnosis?.care?.prevention?.join(' ') ||
+        'Avoid overhead sprinkler irrigation and maintain adequate plant spacing for good ventilation.',
       timestamp: new Date().toISOString()
     };
 
@@ -899,16 +1050,18 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
             onClick={() => {
               setScanTarget('leaf');
               scanTargetRef.current = 'leaf';
+              setDetectedData(null);
+              setUserTranscript('');
+              setConsultationState('WAITING_FOR_USER');
               const wasPhoto = Boolean(uploadedImageRef.current);
               uploadedImageRef.current = null;
               setUploadedImage(null);
               if (wasPhoto) {
                 startCamera(facingMode);
               }
-              captureAndAnalyzeFrame(`Diagnose the plant leaf foliage for ${selectedCrop}`, null, 'leaf');
             }}
           >
-            <span>🌿</span> {selectedLang === 'te' ? 'ఆకు స్కాన్' : selectedLang === 'kn' ? 'ಎಲೆ ಸ್ಕ್ಯಾನ್' : selectedLang === 'hi' ? 'पत्ती स्कैन' : selectedLang === 'ta' ? 'இலை ஸ்கேன்' : 'Scan Leaf'}
+            <span>🌿</span> {t.scan_target_leaf || 'Scan Leaf'}
           </button>
 
           <button
@@ -917,16 +1070,18 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
             onClick={() => {
               setScanTarget('soil');
               scanTargetRef.current = 'soil';
+              setDetectedData(null);
+              setUserTranscript('');
+              setConsultationState('WAITING_FOR_USER');
               const wasPhoto = Boolean(uploadedImageRef.current);
               uploadedImageRef.current = null;
               setUploadedImage(null);
               if (wasPhoto) {
                 startCamera(facingMode);
               }
-              captureAndAnalyzeFrame(`Analyze the agricultural soil and ground condition for ${selectedCrop}`, null, 'soil');
             }}
           >
-            <span>🟫</span> {selectedLang === 'te' ? 'నేల / మట్టి స్కాన్' : selectedLang === 'kn' ? 'ಮಣ್ಣು ಸ್ಕ್ಯಾನ್' : selectedLang === 'hi' ? 'मिट्टी स्कैन' : selectedLang === 'ta' ? 'மண் ஸ்கேன்' : 'Scan Soil'}
+            <span>🟫</span> {t.scan_target_soil || 'Scan Soil'}
           </button>
 
           <button
@@ -935,7 +1090,7 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
             onClick={() => fileInputRef.current?.click()}
             title="Upload photo from device"
           >
-            <ImageIcon size={13} /> {uploadedImage ? (selectedLang === 'hi' ? 'फोटो लोड है' : 'Photo Active') : (selectedLang === 'hi' ? 'फोटो अपलोड' : selectedLang === 'te' ? 'ఫోటో అప్‌లోడ్' : 'Upload')}
+            <ImageIcon size={13} /> {uploadedImage ? (t.photo_active || 'Photo Active') : (t.upload_photo || t.upload_tab || 'Upload')}
           </button>
 
           {uploadedImage && (
@@ -954,7 +1109,7 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
               }}
               title="Return to live camera"
             >
-              <Camera size={13} /> {selectedLang === 'hi' ? 'लाइव कैमरा' : 'Live'}
+              <Camera size={13} /> {t.live_camera || 'Live'}
             </button>
           )}
 
@@ -1005,14 +1160,23 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
 
           {/* Bounding Box Pathogen Tag */}
           {detectedData && (
-            <div className="detection-banner">
-              <CheckCircle2 size={15} className="text-leaf" />
+            <div className={`detection-banner ${detectedData.status === 'success' ? 'detection-success' : 'detection-unverified'}`}>
+              {detectedData.status === 'success' ? (
+                <CheckCircle2 size={15} className="text-leaf" />
+              ) : (
+                <AlertCircle size={15} style={{ color: 'var(--gold-accent)' }} />
+              )}
               <div className="detection-text">
                 <strong>{detectedData.detected_pathogen}</strong>
                 <span>
-                  {detectedData.severity === 'Healthy' ? (t.healthy_status || 'Healthy Plant') : `${t.severity_level || 'Severity'}: ${detectedData.severity}`}{' '}
-                  {detectedData.confidence ? `• ${detectedData.confidence}%` : ''}{' '}
-                  {detectedData.lesion_percentage ? `(${detectedData.lesion_percentage}% lesion)` : ''}
+                  {detectedData.status === 'success'
+                    ? (detectedData.severity === 'Healthy'
+                        ? (t.healthy_status || 'Healthy Plant')
+                        : `${t.severity_level || 'Severity'}: ${detectedData.severity} • Visual Grade: ${detectedData.visual_severity_grade || 'Provisional'}`)
+                    : 'Severity: Not assessed'}
+                </span>
+                <span style={{ fontSize: '0.74rem', opacity: 0.9, marginTop: '2px', display: 'block' }}>
+                  Selected Crop: {selectedCrop} • AI-Detected: {detectedData.detected_crop || detectedData.shared_diagnosis?.crop_identification?.name || selectedCrop}
                 </span>
               </div>
             </div>
@@ -1030,7 +1194,7 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
                   : isAiSpeaking
                   ? ((t.ai_speaking || 'AI Speaking in') + ' ' + (LANG_SPEECH_MAP[selectedLang]?.native || selectedLang.toUpperCase()))
                   : isAiThinking
-                  ? (scanTarget === 'soil' ? (t.analyzing_soil || 'Analyzing Soil & Ground...') : (t.analyzing_leaf || 'Analyzing Leaf...'))
+                  ? `${scanTarget === 'soil' ? (t.analyzing_soil || 'Analyzing Soil & Ground...') : (t.analyzing_leaf || 'Analyzing Leaf...')} (${aiThinkingElapsed}s)`
                   : ((t.listening || 'Listening') + ' (' + (LANG_SPEECH_MAP[selectedLang]?.native || selectedLang.toUpperCase()) + ')...')}
               </span>
             </div>
@@ -1047,27 +1211,64 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
           </div>
         </div>
 
-        {/* Suggested Quick Spoken Questions Strip in Selected Language */}
-        <div className="live-question-chips-strip">
-          {questionChips.map((q, idx) => (
-            <button
-              key={idx}
-              className="live-chip-btn"
-              onClick={() => captureAndAnalyzeFrame(q)}
-              disabled={isAiThinking}
-            >
-              <Radio size={11} />
-              <span>{q}</span>
-            </button>
-          ))}
-        </div>
+        {/* Clarifying Intent Chips or Suggested Spoken Questions */}
+        {consultationState === 'UNDERSTANDING_INTENT' && uploadedImage ? (
+          <div className="live-question-chips-strip intent-clarify-strip">
+            {(CLARIFYING_OPTIONS[selectedLang] || CLARIFYING_OPTIONS['en']).map((opt, idx) => (
+              <button
+                key={idx}
+                className="live-chip-btn intent-chip-btn"
+                onClick={() => {
+                  setScanTarget(opt.target);
+                  scanTargetRef.current = opt.target;
+                  captureAndAnalyzeFrame(opt.query, uploadedImage, opt.target);
+                }}
+                disabled={isAiThinking}
+                style={{ fontWeight: 600, borderColor: 'var(--leaf-green-dark)' }}
+              >
+                <span>{opt.label}</span>
+              </button>
+            ))}
+          </div>
+        ) : (
+          <div className="live-question-chips-strip">
+            {questionChips.map((q, idx) => (
+              <button
+                key={idx}
+                className="live-chip-btn"
+                onClick={() => {
+                  setConsultationState('UNDERSTANDING_INTENT');
+                  captureAndAnalyzeFrame(q);
+                }}
+                disabled={isAiThinking}
+              >
+                <Radio size={11} />
+                <span>{q}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Bottom Action Bar */}
         <div className="video-bottom-drawer">
           {detectedData && (
-            <button className="btn-primary save-prescription-btn" onClick={handleSaveToPrescription}>
-              <CheckCircle2 size={16} />
-              <span>{t.save_locate_btn || 'Save Report & Locate Nearby RSK'}</span>
+            <button
+              className={`btn-primary save-prescription-btn ${detectedData.status !== 'success' ? 'disabled-report-btn' : ''}`}
+              onClick={detectedData.status === 'success' ? handleSaveToPrescription : undefined}
+              disabled={detectedData.status !== 'success'}
+              style={{
+                opacity: detectedData.status === 'success' ? 1 : 0.6,
+                cursor: detectedData.status === 'success' ? 'pointer' : 'not-allowed'
+              }}
+            >
+              {detectedData.status === 'success' ? (
+                <>
+                  <CheckCircle2 size={16} />
+                  <span>{t.save_locate_btn || 'Save Report & Locate Nearby RSK'}</span>
+                </>
+              ) : (
+                <span>Diagnosis Incomplete (Report Disabled)</span>
+              )}
             </button>
           )}
 
@@ -1094,7 +1295,7 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
             >
               <RefreshCw size={20} className={isAiThinking ? 'spin-slow' : ''} />
               <span className="control-btn-sublabel">
-                {scanTarget === 'soil' ? (selectedLang === 'hi' ? 'मिट्टी' : selectedLang === 'te' ? 'నేల' : 'Soil') : (t.scan_tab || 'Scan')}
+                {scanTarget === 'soil' ? (t.scan_target_soil || 'Soil') : (t.scan_tab || 'Scan')}
               </span>
             </button>
 

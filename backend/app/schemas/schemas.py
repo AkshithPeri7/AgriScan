@@ -5,23 +5,181 @@ from pydantic import BaseModel, Field
 # Treatment details schema
 class TreatmentStep(BaseModel):
     step: int
+    title: str = ""
     action: str
-    dosage: str
+    dosage: Optional[str] = None
     precaution: Optional[str] = None
-    description: Optional[str] = None
+    description: Optional[str] = None  # Why it helps / rationale
+    how_to_perform: Optional[str] = None
+    category: str = "cultural"  # immediate | cultural | monitoring | prevention | professional
+    action_type: str = "curative"  # curative | preventative | supportive
 
-# Diagnose response schema
+# =====================================================================
+# SHARED TRUTHFUL VISION DIAGNOSIS CONTRACT (LEAF & SOIL)
+# =====================================================================
+class CropIdentification(BaseModel):
+    name: Optional[str] = None
+    alternatives: List[str] = Field(default_factory=list)
+    confidence: Optional[float] = None
+
+class DiagnosisDetail(BaseModel):
+    label: Optional[str] = None
+    category: str = "unknown"  # healthy | fungal | bacterial | viral | pest | nutrient | water_stress | physical | unknown
+    alternatives: List[str] = Field(default_factory=list)
+    severity: str = "unknown"  # healthy | low | medium | high | unknown
+    severity_score: Optional[int] = None  # 0 to 4 explainable visual score
+    severity_grade: Optional[str] = None  # "0/4", "1/4", "2/4", "3/4", "4/4"
+    severity_label: Optional[str] = None  # "No obvious visible damage", "Moderate visible damage", etc.
+    severity_evidence: Optional[str] = None  # Specific evidence justifying severity
+    confidence: Optional[float] = None
+
+class CarePlan(BaseModel):
+    immediate_steps: List[str] = Field(default_factory=list)
+    prevention: List[str] = Field(default_factory=list)
+    steps: List[TreatmentStep] = Field(default_factory=list)  # Structured 3-5 distinct steps
+    expert_review_needed: bool = False
+
+class CropRecommendationItem(BaseModel):
+    crop_name: str
+    localized_name: str
+    scientific_name: Optional[str] = None
+    suitability_status: str = "suitable"  # suitable | conditionally_suitable | insufficient_information
+    suitability_score: int = 90
+    why_suits_soil: str
+    why_suits_season: str
+    suitable_season: str
+    sowing_window: str
+    growing_duration_days: Optional[str] = None
+    water_requirement: str
+    drainage_requirement: str
+    soil_prep_advice: str
+    limitations: str
+    source: str
+
+class CropRecommendationResult(BaseModel):
+    location_state: Optional[str] = "Karnataka"
+    location_district: Optional[str] = "Bengaluru Rural"
+    planting_month: Optional[int] = None
+    season_name: Optional[str] = None
+    water_availability: Optional[str] = "limited"
+    provisional_texture: Optional[str] = "Soil texture not yet confirmed"
+    suitable_for_soil: List[CropRecommendationItem] = Field(default_factory=list)
+    suitable_for_season: List[CropRecommendationItem] = Field(default_factory=list)
+    best_matches: List[CropRecommendationItem] = Field(default_factory=list)
+    data_sources: List[str] = Field(default_factory=list)
+    limitations: List[str] = Field(default_factory=list)
+
+class SoilAnalysis(BaseModel):
+    visible_condition: Optional[str] = None
+    surface_color: Optional[str] = None
+    visible_particles: Optional[str] = None
+    visible_clumps: Optional[str] = None
+    surface_cracking: Optional[str] = None
+    crusting_status: Optional[str] = None
+    stones_and_gravel: Optional[str] = None
+    apparent_moisture: Optional[str] = None
+    surface_residues: Optional[str] = None
+    erosion_signs: Optional[str] = None
+    provisional_texture: Optional[str] = "Soil texture not yet confirmed"
+    texture_verification_method: Optional[str] = "Visual observation (provisional)"
+    drainage_observation: Optional[str] = None
+    possible_issues: List[str] = Field(default_factory=list)
+    ph: Optional[float] = None
+    nitrogen: Optional[float] = None
+    phosphorus: Optional[float] = None
+    potassium: Optional[float] = None
+    lab_test_recommended: bool = True
+    chemical_disclaimer: str = "Soil pH, NPK nutrients, and EC cannot be measured from a photograph. Laboratory soil testing required."
+    recommendations: Optional[CropRecommendationResult] = None
+
+class CropRecommendationRequest(BaseModel):
+    soil_texture: Optional[str] = "loamy"
+    state: Optional[str] = "Karnataka"
+    district: Optional[str] = "Bengaluru Rural"
+    planting_month: Optional[int] = None
+    water_availability: Optional[str] = "limited"  # rainfed | limited | assured
+    lang: Optional[str] = "en"
+    previous_crop: Optional[str] = None
+
+class VisionDiagnosisResult(BaseModel):
+    status: str = "success"  # success | uncertain | no_target | unavailable
+    scan_target: str = "leaf"  # leaf | soil
+    image_observations: List[str] = Field(default_factory=list)
+    crop_identification: CropIdentification = Field(default_factory=CropIdentification)
+    diagnosis: DiagnosisDetail = Field(default_factory=DiagnosisDetail)
+    care: CarePlan = Field(default_factory=CarePlan)
+    questions: List[str] = Field(default_factory=list)
+    soil: Optional[SoilAnalysis] = None
+    provider: str = "unavailable"
+    warning: Optional[str] = None
+    is_provisional: bool = True
+    visual_severity_score: Optional[int] = None
+    visual_severity_grade: Optional[str] = None
+    visual_severity_label: Optional[str] = None
+    selected_crop_hint: Optional[str] = None
+    performance_metrics: Optional[Dict[str, Any]] = None
+
+class GuestQuotaInfo(BaseModel):
+    is_guest: bool = True
+    scan_limit: Optional[int] = 2
+    scans_used: int = 0
+    scans_remaining: Optional[int] = 2
+    can_scan: bool = True
+    session_id: Optional[str] = None
+
+class GuestQuotaResponse(BaseModel):
+    is_guest: bool
+    scan_limit: Optional[int] = 2
+    scans_used: int = 0
+    scans_remaining: Optional[int] = 2
+    can_scan: bool = True
+    session_id: Optional[str] = None
+
+class GuestClaimRequest(BaseModel):
+    confirm_consent: bool = Field(True, description="Explicit farmer consent to transfer guest diagnosis reports to their authenticated account")
+    guest_session_id: Optional[str] = Field(None, description="Optional active session verification token")
+
+class GuestClaimResponse(BaseModel):
+    claimed_scans: int
+    message: str
+
+# Diagnose response schema (Unified with VisionDiagnosisResult + backwards compatibility)
 class DiagnoseResponse(BaseModel):
-    scan_id: str
-    crop: str
-    disease_name: str
-    latin_name: str
-    confidence: float
-    severity: str
-    organic_cures: List[TreatmentStep]
-    chemical_cures: List[TreatmentStep]
-    prevention_tip: str
-    timestamp: str
+    scan_id: str = ""
+    status: str = "success"
+    scan_target: str = "leaf"
+    image_observations: List[str] = Field(default_factory=list)
+    crop_identification: Optional[CropIdentification] = None
+    diagnosis: Optional[DiagnosisDetail] = None
+    care: Optional[CarePlan] = None
+    questions: List[str] = Field(default_factory=list)
+    soil: Optional[SoilAnalysis] = None
+    provider: str = "AgriScan Vision"
+    warning: Optional[str] = None
+    # Crop & Disease identification
+    crop: str = "Unknown"                     # Primary AI detected crop or fallback
+    selected_crop: Optional[str] = None      # UI preselected crop (e.g. Tomato)
+    detected_crop: Optional[str] = None      # AI recognized crop (e.g. Potato)
+    is_provisional: bool = True               # Flag indicating visual assessment is provisional
+    visual_severity_score: Optional[int] = None  # 0 to 4
+    visual_severity_grade: Optional[str] = None  # "0/4", "1/4", "2/4", "3/4", "4/4"
+    visual_severity_label: Optional[str] = None  # "No obvious visible damage", etc.
+    provisional_notes: Optional[str] = None   # Explanation of provisional uncertainty
+    disease_name: str = "Unknown"
+    latin_name: str = "Unknown"
+    confidence: Optional[float] = None
+    severity: str = "Unknown"
+    severity_evidence: Optional[str] = None  # Observation explaining severity
+    organic_cures: List[TreatmentStep] = Field(default_factory=list)
+    chemical_cures: List[TreatmentStep] = Field(default_factory=list)
+    prevention_tip: str = ""
+    timestamp: str = ""
+    performance_metrics: Optional[Dict[str, Any]] = None
+    guest_quota: Optional[GuestQuotaInfo] = None
+
+class DiagnoseRelocalizeRequest(BaseModel):
+    diagnosis: Dict[str, Any]
+    lang: str = "en"
 
 # Disease Knowledge Base response schema
 class DiseaseDetailResponse(BaseModel):
@@ -67,6 +225,9 @@ class ChatRequest(BaseModel):
     lang_code: Optional[str] = "en"
     history: Optional[List[Dict[str, Any]]] = []
     audio_base64: Optional[str] = None
+    image_base64: Optional[str] = None
+    scan_target: Optional[str] = "leaf"
+    diagnosis_context: Optional[Dict[str, Any]] = None
 
 class ChatResponse(BaseModel):
     reply: str
@@ -76,6 +237,8 @@ class ChatResponse(BaseModel):
     source: str = "AgriScan Intelligent Agronomist"
     provider: Optional[str] = "AgriScan Engine"
     switch_language: Optional[str] = None
+    diagnosis_result: Optional[VisionDiagnosisResult] = None
+    scan_target: Optional[str] = "leaf"
 
 # Multimodal Video Chat schema (Gemini Live Video Mode)
 class VideoChatRequest(BaseModel):
@@ -91,14 +254,25 @@ class VideoChatRequest(BaseModel):
 class VideoChatResponse(BaseModel):
     spoken_response: str
     detected_pathogen: str
+    detected_crop: Optional[str] = None
+    selected_crop: Optional[str] = None
     latin_name: Optional[str] = None
-    severity: str
-    confidence: float
+    severity: str = "unknown"
+    visual_severity_score: Optional[int] = None
+    visual_severity_grade: Optional[str] = None
+    visual_severity_label: Optional[str] = None
+    severity_evidence: Optional[str] = None
+    confidence: Optional[float] = None
+    is_provisional: bool = True
+    treatment_steps: List[TreatmentStep] = Field(default_factory=list)
     bounding_box: Optional[List[float]] = None
     cure_recommendation: Optional[str] = None
     provider: str = "AgriScan Real-time Vision"
     language: Optional[str] = "en"
     lesion_percentage: Optional[float] = None
+    status: str = "success"
+    scan_target: str = "leaf"
+    shared_diagnosis: Optional[VisionDiagnosisResult] = None
 
 # Scan History schema
 class ScanHistoryItem(BaseModel):
@@ -106,11 +280,19 @@ class ScanHistoryItem(BaseModel):
     crop_name: str
     disease_name: str
     latin_name: str
-    confidence: float
+    confidence: Optional[float] = None
     severity: str
+    visual_severity_score: Optional[int] = None
+    visual_severity_grade: Optional[str] = None
+    visual_severity_label: Optional[str] = None
     image_url: Optional[str] = None
     notes: Optional[str] = None
     created_at: str
+    diagnosis_data: Optional[Dict[str, Any]] = None
+    scan_target: str = "leaf"
+    summary_observation: Optional[str] = None
+    status: str = "success"
+    user_id: Optional[int] = None
 
 # Health check schema
 class HealthResponse(BaseModel):

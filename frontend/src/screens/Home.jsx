@@ -3,31 +3,66 @@ import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import CropChip from '../components/CropChip';
 import OutbreakAlert from '../components/OutbreakAlert';
-import VideoCallModal from '../components/VideoCallModal';
 import { fetchHistory } from '../api/client';
 import { getCropDisplayName } from '../utils/cropNames';
 import { stopAllSpeech } from '../utils/speech';
-import { Camera, Video, ArrowRight, ShieldCheck, Activity, Award, Sparkles } from 'lucide-react';
+import {
+  Camera,
+  Video,
+  ArrowRight,
+  ShieldCheck,
+  Activity,
+  Award,
+  Sparkles
+} from 'lucide-react';
 import './Home.css';
 
 export default function Home() {
-  const { t, selectedCrop, selectedLang, chooseCrop, cropsCatalog, setLatestDiagnosis } = useApp();
+  const {
+    t,
+    selectedCrop,
+    selectedLang,
+    chooseCrop,
+    cropsCatalog,
+    setLatestDiagnosis,
+    farmerUser,
+    isGuest,
+    guestScanCount,
+    guestScansRemaining,
+    isGuestLimitReached,
+    openGuestLimitModal
+  } = useApp();
   const navigate = useNavigate();
 
   const [recentScans, setRecentScans] = useState([]);
-  const [isVideoModalOpen, setIsVideoModalOpen] = useState(false);
 
   useEffect(() => {
-    fetchHistory(null, selectedLang)
+    fetchHistory(farmerUser?.id || null, selectedLang)
       .then((data) => {
         if (Array.isArray(data)) {
           setRecentScans(data.slice(0, 3));
         }
       })
       .catch((err) => console.warn('Could not load recent scans:', err));
-  }, [selectedLang]);
+  }, [selectedLang, farmerUser?.id]);
 
   const handleScanItemClick = (scan) => {
+    if (scan.diagnosis_data && typeof scan.diagnosis_data === 'object') {
+      setLatestDiagnosis({
+        ...scan.diagnosis_data,
+        scan_id: scan.id,
+        crop: scan.crop_name,
+        disease_name: scan.disease_name,
+        latin_name: scan.latin_name,
+        severity: scan.severity,
+        visual_severity_score: scan.visual_severity_score,
+        visual_severity_grade: scan.visual_severity_grade,
+        visual_severity_label: scan.visual_severity_label
+      });
+      navigate('/diagnose');
+      return;
+    }
+
     // Populate latest diagnosis with this item's details and navigate
     setLatestDiagnosis({
       scan_id: scan.id,
@@ -68,6 +103,35 @@ export default function Home() {
           {/* Outbreak Alert Card */}
           <OutbreakAlert />
 
+          {/* Guest Mode Quota Banner */}
+          {isGuest && (
+            <div
+              className={`home-guest-quota-banner ${isGuestLimitReached ? 'limit-reached' : ''}`}
+              onClick={isGuestLimitReached ? openGuestLimitModal : undefined}
+              style={{ cursor: isGuestLimitReached ? 'pointer' : 'default' }}
+            >
+              <div className="home-guest-quota-left">
+                <span className="guest-quota-dot" />
+                <span className="guest-quota-text">
+                  {guestScansRemaining === 2
+                    ? (t.guest_2_free_scans || 'Guest Mode — 2 Free AI Scans')
+                    : guestScansRemaining === 1
+                    ? (t.guest_1_scan_remaining || 'Guest · 1 free scan remaining')
+                    : (t.guest_0_scans_remaining || 'Guest · Scan limit reached (2/2 used)')}
+                </span>
+              </div>
+              {isGuestLimitReached ? (
+                <span className="guest-quota-action-link">
+                  {t.guest_limit_create_account || 'Create Account →'}
+                </span>
+              ) : (
+                <span className="guest-quota-count-badge">
+                  {guestScansRemaining}/2
+                </span>
+              )}
+            </div>
+          )}
+
           {/* Hero Quick Scan Action Card */}
           <div className="hero-scan-card card">
             <div className="hero-scan-badge">
@@ -86,7 +150,7 @@ export default function Home() {
                 <span>{t.nav_scan || 'Start Leaf Scan'}</span>
               </button>
 
-              <button className="btn-secondary hero-video-btn" onClick={() => { stopAllSpeech(); setIsVideoModalOpen(true); }}>
+              <button className="btn-secondary hero-video-btn" onClick={() => { stopAllSpeech(); navigate('/video-call'); }}>
                 <Video size={18} className="text-rust" />
                 <span>{t.live_video_call || 'Live Video Call'}</span>
               </button>
@@ -121,8 +185,8 @@ export default function Home() {
                 <Activity size={18} />
               </div>
               <div className="stat-details">
-                <span className="stat-value">98.4%</span>
-                <span className="stat-label">{t.stat_accuracy || 'Model Accuracy'}</span>
+                <span className="stat-value">Gemma 3</span>
+                <span className="stat-label">{t.stat_model_engine || 'Vision AI Model'}</span>
               </div>
             </div>
 
@@ -134,7 +198,7 @@ export default function Home() {
               </div>
               <div className="stat-details">
                 <span className="stat-value">13</span>
-                <span className="stat-label">{t.stat_languages || 'Indian Languages'}</span>
+                <span className="stat-label">{t.stat_languages_label || 'Indian Languages'}</span>
               </div>
             </div>
 
@@ -146,7 +210,7 @@ export default function Home() {
               </div>
               <div className="stat-details">
                 <span className="stat-value">1,200+</span>
-                <span className="stat-label">{t.stat_centers || 'RSKs & KVKs'}</span>
+                <span className="stat-label">{t.stat_centers_label || 'RSKs & KVKs'}</span>
               </div>
             </div>
           </div>
@@ -203,7 +267,7 @@ export default function Home() {
                       <span className="scan-latin-name">{scan.latin_name}</span>
                       <div className="scan-item-meta">
                         <span className="scan-crop-tag">{getCropDisplayName(scan.crop_name, selectedLang)}</span>
-                        <span className="scan-confidence-tag">{scan.confidence}% {t.match_label || 'match'}</span>
+                        <span className="scan-confidence-tag">{scan.confidence ? `${scan.confidence}% ${t.match_label || 'match'}` : (t.provisional_badge || 'Provisional')}</span>
                       </div>
                     </div>
 
@@ -223,18 +287,12 @@ export default function Home() {
             <div className="doctor-card-icon">👨‍⚕️</div>
             <div className="doctor-card-body">
               <h4 className="doctor-card-title">{t.agro_doctor_title || 'AI Agro-Doctor Consultation'}</h4>
-              <p className="doctor-card-desc">Ask crop treatment questions in your local regional language with instant voice readout.</p>
-              <span className="doctor-card-link">Start Consultation <ArrowRight size={14} /></span>
+              <p className="doctor-card-desc">{t.agro_doctor_desc || 'Ask crop treatment questions in your local regional language with instant voice readout.'}</p>
+              <span className="doctor-card-link">{t.start_consultation || 'Start Consultation'} <ArrowRight size={14} /></span>
             </div>
           </div>
         </div>
       </div>
-
-      {/* Video Call Modal for Live AI Inspection */}
-      <VideoCallModal
-        isOpen={isVideoModalOpen}
-        onClose={() => setIsVideoModalOpen(false)}
-      />
     </div>
   );
 }

@@ -17,7 +17,15 @@ class User(Base):
     id = Column(Integer, primary_key=True, index=True)
     name = Column(String(100), default="Farmer")
     phone = Column(String(20), nullable=True)
+    email = Column(String(120), nullable=True, unique=True, index=True)
+    password_hash = Column(String(255), nullable=True)
     preferred_lang = Column(String(10), default="en")
+    birthdate = Column(String(50), nullable=True)
+    farm_description = Column(Text, nullable=True)
+    primary_crop = Column(String(50), nullable=True)
+    state = Column(String(100), nullable=True)
+    district = Column(String(100), nullable=True)
+    irrigation_type = Column(String(50), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     scans = relationship("Scan", back_populates="user")
@@ -89,6 +97,7 @@ class Scan(Base):
 
     id = Column(String(50), primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
+    guest_session_id = Column(String(64), nullable=True, index=True)
     crop_name = Column(String(50), nullable=False)
     disease_name = Column(String(150), nullable=False)
     latin_name = Column(String(150), nullable=False)
@@ -99,3 +108,16 @@ class Scan(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     user = relationship("User", back_populates="scans")
+
+
+class GuestUsage(Base):
+    __tablename__ = "guest_usages"
+
+    session_id = Column(String(64), primary_key=True, index=True)
+    scans_used = Column(Integer, default=0, nullable=False)
+    status = Column(String(32), default="idle", nullable=False)  # idle | processing | completed
+    reservation_id = Column(String(64), nullable=True)
+    last_completed_reservation_id = Column(String(64), nullable=True)
+    reserved_until = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)

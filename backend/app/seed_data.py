@@ -1,6 +1,6 @@
 import logging
 from sqlalchemy.orm import Session
-from app.database import SessionLocal, Base, engine, is_postgres
+from app.database import SessionLocal, Base, engine, is_postgres, ensure_schema_migrations
 from app.models.models import Crop, Disease, Treatment, Dealer, User, HAS_POSTGIS
 
 # Try importing WKTElement for PostGIS geometry population
@@ -440,6 +440,7 @@ def seed_database():
     """
     logger.info("Initializing database schema...")
     Base.metadata.create_all(bind=engine)
+    ensure_schema_migrations(engine)
 
     db: Session = SessionLocal()
     try:

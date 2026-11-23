@@ -169,7 +169,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
             <span className="auth-emblem">🌿</span>
             <div>
               <h3 className="auth-title">AgriScan</h3>
-              <p className="auth-subtitle">Farmer Account & Diagnostic Security</p>
+              <p className="auth-subtitle">{t.auth_subtitle || 'Farmer Account & Diagnostic Security'}</p>
             </div>
           </div>
           <button

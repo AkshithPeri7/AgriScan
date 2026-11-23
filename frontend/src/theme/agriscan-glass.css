@@ -711,11 +711,16 @@ textarea::placeholder {
 
 .home-screen,
 .diagnose-screen,
-.locate-screen,
 .history-screen {
   max-width: 1280px;
   margin: 0 auto;
   padding: 0 20px;
+}
+
+.locate-screen {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 0 24px;
 }
 
 .scan-title,

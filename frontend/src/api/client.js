@@ -167,26 +167,26 @@ export async function fetchLanguages() {
 /**
  * Fetches soil-based and seasonal crop recommendations from backend
  */
-export async function fetchCropRecommendations({
-  soilTexture = 'loamy',
-  state = 'Karnataka',
-  district = 'Bengaluru Rural',
-  plantingMonth = null,
-  waterAvailability = 'limited',
-  lang = 'en',
-  previousCrop = null
-} = {}) {
+export async function fetchCropRecommendations(params = {}) {
+  const soil_texture = params.soil_texture || params.soilTexture || 'loamy';
+  const state = params.state || 'Karnataka';
+  const district = params.district || 'Bengaluru Rural';
+  const planting_month = params.planting_month !== undefined ? params.planting_month : (params.plantingMonth !== undefined ? params.plantingMonth : null);
+  const water_availability = params.water_availability || params.waterAvailability || 'limited';
+  const lang = params.lang || 'en';
+  const previous_crop = params.previous_crop || params.previousCrop || null;
+
   const response = await fetch(`${API_BASE_URL}/recommend-crops`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      soil_texture: soilTexture,
+      soil_texture,
       state,
       district,
-      planting_month: plantingMonth,
-      water_availability: waterAvailability,
+      planting_month,
+      water_availability,
       lang,
-      previous_crop: previousCrop
+      previous_crop
     })
   });
   if (!response.ok) {
@@ -537,11 +537,12 @@ export async function fetchTankMixCommonProducts() {
 /**
  * Fetches government agricultural schemes, subsidies, and welfare benefits
  */
-export async function fetchGovernmentSchemes(category = 'all', query = '', state = 'all') {
+export async function fetchGovernmentSchemes(category = 'all', query = '', state = 'all', lang = 'en') {
   const params = new URLSearchParams();
   if (category && category !== 'all') params.append('category', category);
   if (query) params.append('q', query);
   if (state && state !== 'all') params.append('state', state);
+  if (lang) params.append('lang', lang);
 
   const response = await fetch(`${API_BASE_URL}/schemes?${params.toString()}`);
   if (!response.ok) {
@@ -575,8 +576,8 @@ export async function fetchSchemeDetails(schemeId) {
 /**
  * Fetches stage-by-stage growth calendar milestones for a crop
  */
-export async function fetchCropGrowthStages(crop = 'Tomato') {
-  const response = await fetch(`${API_BASE_URL}/calendar/stages?crop=${encodeURIComponent(crop)}`);
+export async function fetchCropGrowthStages(crop = 'Tomato', lang = 'en') {
+  const response = await fetch(`${API_BASE_URL}/calendar/stages?crop=${encodeURIComponent(crop)}&lang=${encodeURIComponent(lang)}`);
   if (!response.ok) {
     throw new Error(`Failed to fetch growth stages: ${response.statusText}`);
   }

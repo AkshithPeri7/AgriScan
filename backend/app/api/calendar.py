@@ -249,17 +249,75 @@ GENERIC_STAGES = [
     }
 ]
 
+GROWTH_STAGES_I18N = {
+    "nursery": {
+        "en": "Nursery & Seedling Establishment", "kn": "ಸಸಿಮಡಿ ಮತ್ತು ಸಸಿ ನಾಟಿ ಹಂತ", "te": "నారుమడి మరియు మొలకల దశ",
+        "hi": "नर्सरी और पौध स्थापना अवस्था", "ta": "நாற்றங்கால் மற்றும் நடவு நிலை", "ml": "നഴ്സറിയും തൈ നടീലും",
+        "mr": "रोपवाटिका आणि पुनर्लागवड अवस्था", "gu": "ધરૂવાડિયું અને ફેરરોપણી તબક્કો", "pa": "ਨਰਸਰੀ ਅਤੇ ਪਨੀਰੀ ਲਗਾਉਣ ਦਾ ਪੜਾਅ",
+        "bn": "বীজতলা ও চারা রোপণ পর্যায়", "or": "ତଳିଘା ଏବଂ ଚାରା ରୋପଣ ପର୍ଯ୍ୟାୟ", "as": "বীজতলা আৰু পুলಿ ৰোপণৰ পৰ্যায়",
+        "ur": "نرسری اور پود کی منتقلی کا مرحلہ"
+    },
+    "vegetative": {
+        "en": "Active Vegetative Growth", "kn": "ಚುರುಕಾದ ಸಸ್ಯಕ ಬೆಳವಣಿಗೆಯ ಹಂತ", "te": "చురుకైన శాఖీయ పెరుగుదల దశ",
+        "hi": "सक्रिय वानस्पतिक वृद्धि अवस्था", "ta": "தீவிர தாவர வளர்ச்சி நிலை", "ml": "തീവ്ര വളർച്ചാ ഘട്ടം",
+        "mr": "शाकीय वाढीची अवस्था", "gu": "વાનસ્પતિક વૃદ્ધિનો તબક્કો", "pa": "ਬਨਸਪਤੀ ਵਾਧੇ ਦਾ ਪੜਾਅ",
+        "bn": "অঙ্গজ বৃদ্ধি পর্যায়", "or": "ଶାଖା ପ୍ରଶାଖା ବୃଦ୍ଧି ପର୍ଯ୍ୟାୟ", "as": "অঙ্গজ বৃদ্ধিৰ পৰ্যায়",
+        "ur": "بڑھوتری کا فعال مرحلہ"
+    },
+    "flowering": {
+        "en": "Flowering & Fruit Setting", "kn": "ಹೂವಾಡುವ ಮತ್ತು ಕಾಯಿ ಕಟ್ಟುವ ಹಂತ", "te": "పూత మరియు పిందె కట్టే దశ",
+        "hi": "फूल और फल लगने की अवस्था", "ta": "பூக்கும் மற்றும் காய் பிடிக்கும் நிலை", "ml": "പൂവിടലും കായ്പിടുത്തവും",
+        "mr": "फुलोरा आणि फळधारणा अवस्था", "gu": "ફૂલ અને ફળ બેસવાનો તબક્કો", "pa": "ਫੁੱਲ ਅਤੇ ਫਲ ਬਣਨ ਦਾ ਪੜਾਅ",
+        "bn": "ফুল ও ফল ধরার পর্যায়", "or": "ଫୁଲ ଏବଂ ଫଳ ଧରିବା ପର୍ଯ୍ୟାୟ", "as": "ফুল আৰু ফল ধৰাৰ পৰ্যায়",
+        "ur": "پھول اور پھل لگنے کا مرحلہ"
+    },
+    "fruiting": {
+        "en": "Fruit Bulking & Maturation", "kn": "ಕಾಯಿ ಬೆಳೆಯುವ ಮತ್ತು ಮಾಗುವ ಹಂತ", "te": "కాయ ఎదుగుదల మరియు పరిపక్వత దశ",
+        "hi": "फल विकास और परिपक्वता अवस्था", "ta": "காய் பெருக்கம் மற்றும் முதிர்ச்சி நிலை", "ml": "കായ്കളുടെ വളർച്ചയും വിളവും",
+        "mr": "फळ वाढ आणि पक्वता अवस्था", "gu": "ફળ વિકાસ અને પાકવાનો તબક્કો", "pa": "ਫਲ ਦੇ ਵਾਧੇ ਅਤੇ ਪੱਕਣ ਦਾ ਪੜਾਅ",
+        "bn": "ফল বৃদ্ধি ও পরিপক্কতা পর্যায়", "or": "ଫଳ ବୃଦ୍ଧି ଏବଂ ପରିପକ୍ୱତା ପର୍ଯ୍ୟାୟ", "as": "ফল বৃদ্ধি আৰু পকাৰ পৰ্যায়",
+        "ur": "پھل کا حجم اور پختگی کا مرحلہ"
+    },
+    "maturity": {
+        "en": "Final Harvest & Maturation", "kn": "ಅಂತಿಮ ಕೊಯ್ಲು ಮತ್ತು ಹಣ್ಣಾಗುವಿಕೆ", "te": "తుది కోత మరియు పరిపక్వత",
+        "hi": "अंतिम कटाई और परिपक्वता", "ta": "இறுதி அறுவடை மற்றும் முதிர்ச்சி", "ml": "വിളവെടുപ്പ് ഘട്ടം",
+        "mr": "अंतिम काढणी आणि परिपक्वता", "gu": "છેલ્લી લણણી અને પરિપક્વતા", "pa": "ਆਖਰੀ ਵਾਢੀ ਅਤੇ ਪੱਕਣਾ",
+        "bn": "চূড়ান্ত ফসল সংগ্রহ ও পরিপক্কতা", "or": "ଚୂଡ଼ାନ୍ତ ଅମଳ ଏବଂ ପରିପକ୍ୱତା", "as": "চূড়ান্ত শস্য চপোৱা আৰু পূৰঠ হোৱা",
+        "ur": "حتمی کٹائی اور پختگی"
+    }
+}
+
 @router.get("/stages")
-def get_growth_stages(crop: str = Query("Tomato", description="Crop name")):
+def get_growth_stages(
+    crop: str = Query("Tomato", description="Crop name"),
+    lang: Optional[str] = Query("en", description="Language code")
+):
     """
-    Returns the stage-by-stage growth timeline and agronomic milestones for a crop.
+    Returns the stage-by-stage growth timeline and agronomic milestones for a crop with optional language localization.
     """
     crop_clean = crop.capitalize()
     stages = CROP_GROWTH_STAGES.get(crop_clean, GENERIC_STAGES)
+    code = (lang or "en").lower().strip()
+
+    if code == "en":
+        return {
+            "crop": crop_clean,
+            "stages_count": len(stages),
+            "stages": stages
+        }
+
+    localized_stages = []
+    for s in stages:
+        stage_copy = dict(s)
+        stage_id = s.get("id", "")
+        if stage_id in GROWTH_STAGES_I18N and code in GROWTH_STAGES_I18N[stage_id]:
+            stage_copy["name"] = GROWTH_STAGES_I18N[stage_id][code]
+        localized_stages.append(stage_copy)
+
     return {
         "crop": crop_clean,
-        "stages_count": len(stages),
-        "stages": stages
+        "stages_count": len(localized_stages),
+        "stages": localized_stages
     }
 
 @router.post("/calculate-dosage")

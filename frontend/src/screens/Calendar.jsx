@@ -18,6 +18,8 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { fetchCropGrowthStages, calculateFertilizerDosage, getAudioTTSUrl } from '../api/client';
+import { getLocalizedGrowthStageName } from '../utils/localizedData';
+import { getCropDisplayName } from '../utils/cropNames';
 import './Calendar.css';
 
 export default function Calendar() {
@@ -66,7 +68,7 @@ export default function Calendar() {
     let isSubscribed = true;
     setLoadingStages(true);
 
-    fetchCropGrowthStages(activeCrop)
+    fetchCropGrowthStages(activeCrop, selectedLang)
       .then((data) => {
         if (isSubscribed) {
           setStages(data.stages || []);
@@ -100,7 +102,7 @@ export default function Calendar() {
     return () => {
       isSubscribed = false;
     };
-  }, [activeCrop, currentDas]);
+  }, [activeCrop, currentDas, selectedLang]);
 
   // Calculate dosage whenever parameters change
   useEffect(() => {
@@ -213,7 +215,7 @@ export default function Calendar() {
               onClick={() => handleSelectCrop(c.name)}
             >
               <span className="crop-chip-icon">{c.icon}</span>
-              <span className="crop-chip-name">{c.name}</span>
+              <span className="crop-chip-name">{getCropDisplayName(c.name, selectedLang)}</span>
             </button>
           ))}
         </div>
@@ -230,11 +232,12 @@ export default function Calendar() {
         </div>
 
         {loadingStages ? (
-          <div className="timeline-loading">Loading growth stages...</div>
+          <div className="timeline-loading">{t.loading_growth_stages || 'Loading growth stages...'}</div>
         ) : (
           <div className="growth-stages-grid">
             {stages.map((stage, idx) => {
               const isSelected = activeStageId === stage.id;
+              const localizedStageName = getLocalizedGrowthStageName(stage.id, selectedLang) || stage.name;
               return (
                 <div
                   key={stage.id}
@@ -244,8 +247,8 @@ export default function Calendar() {
                   <div className="stage-card-header">
                     <span className="stage-icon">{stage.icon}</span>
                     <div className="stage-header-text">
-                      <span className="stage-step-tag">Stage {idx + 1}</span>
-                      <h4 className="stage-name">{stage.name}</h4>
+                      <span className="stage-step-tag">{t.stage_step || 'Stage'} {idx + 1}</span>
+                      <h4 className="stage-name">{localizedStageName}</h4>
                     </div>
                   </div>
 
@@ -272,7 +275,7 @@ export default function Calendar() {
                   </div>
 
                   <div className="stage-select-cta">
-                    <span>{isSelected ? '✓ Currently Selected for Calculator' : 'Select Stage & Calculate Dosage →'}</span>
+                    <span>{isSelected ? (t.currently_selected_calc || '✓ Currently Selected for Calculator') : (t.select_stage_calc || 'Select Stage & Calculate Dosage →')}</span>
                   </div>
                 </div>
               );
@@ -291,7 +294,7 @@ export default function Calendar() {
             <div>
               <h3 className="calc-title">{t.calc_section_title || 'Dynamic Fertilizer Dosage & Dilution Calculator'}</h3>
               <p className="calc-subtitle">
-                Accurately scaled for {activeCrop} during <strong>{dosageResult?.stage_name}</strong>
+                {t.accurately_scaled_for || 'Accurately scaled for'} {getCropDisplayName(activeCrop, selectedLang)} {t.during_stage || 'during'} <strong>{getLocalizedGrowthStageName(activeStageId, selectedLang) || dosageResult?.stage_name}</strong>
               </p>
             </div>
           </div>

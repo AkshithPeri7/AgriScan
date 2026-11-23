@@ -234,11 +234,11 @@ export default function Profile() {
     <div className="profile-screen container">
       {/* Back button & Title */}
       <div className="profile-top-bar">
-        <button className="profile-back-btn" onClick={() => navigate(-1)} title="Back">
+        <button className="profile-back-btn" onClick={() => navigate(-1)} title={t.back_btn || 'Back'}>
           <ArrowLeft size={18} />
-          <span>Back</span>
+          <span>{t.back_btn || 'Back'}</span>
         </button>
-        <h2 className="profile-heading">Farmer Profile & Field Details</h2>
+        <h2 className="profile-heading">{t.farmer_profile_heading || 'Farmer Profile & Field Details'}</h2>
       </div>
 
       {/* Guest Mode Notice & Account Upgrade Callout */}
@@ -246,9 +246,9 @@ export default function Profile() {
         <div className="guest-mode-callout card">
           <div className="guest-mode-icon">🌱</div>
           <div className="guest-mode-content">
-            <h4>Using AgriScan as Guest</h4>
+            <h4>{t.using_guest_title || 'Using AgriScan as Guest'}</h4>
             <p>
-              Your field scans and custom tags are currently stored locally. Log in or create a free farmer account to securely sync your farm profile, enable encrypted cloud backups, and access customized soil prescriptions across devices.
+              {t.using_guest_desc || 'Your field scans and custom tags are currently stored locally. Log in or create a free farmer account to securely sync your farm profile, enable encrypted cloud backups, and access customized soil prescriptions across devices.'}
             </p>
             <button
               type="button"
@@ -256,7 +256,7 @@ export default function Profile() {
               onClick={() => openAuthModal('login')}
             >
               <User size={15} />
-              <span>Login or Sign Up for Free Farmer Cloud Sync</span>
+              <span>{t.login_signup_cloud || 'Login or Sign Up for Free Farmer Cloud Sync'}</span>
             </button>
           </div>
         </div>
@@ -269,20 +269,20 @@ export default function Profile() {
             <span className="hero-avatar-emoji">👨‍🌾</span>
           </div>
           <div className="hero-details">
-            <h3 className="hero-name">{name || farmerUser?.name || 'Farmer'}</h3>
+            <h3 className="hero-name">{name || farmerUser?.name || t.farmer_default_title || 'Farmer'}</h3>
             <p className="hero-phone">
               <Phone size={14} />
-              <span>{phone || farmerUser?.phone || 'No phone registered'}</span>
+              <span>{phone || farmerUser?.phone || t.no_phone_registered || 'No phone registered'}</span>
             </p>
             {birthdate && (
               <p className="hero-birthdate">
                 <Calendar size={14} />
-                <span>Born: {new Date(birthdate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                <span>{t.born_prefix || 'Born:'} {new Date(birthdate).toLocaleDateString(selectedLang, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
               </p>
             )}
             <div className="hero-status-pills">
-              <span className="badge-active-user">Verified Farmer</span>
-              {joinedDate && <span className="badge-date">Member since {joinedDate}</span>}
+              <span className="badge-active-user">{t.registered_farmer || 'Registered Farmer'}</span>
+              {joinedDate && <span className="badge-date">{t.member_since || 'Member since'} {joinedDate}</span>}
             </div>
           </div>
         </div>
@@ -293,7 +293,7 @@ export default function Profile() {
             <Activity size={18} className="text-leaf" />
             <div className="stat-meta">
               <span className="stat-number">{scanCount}</span>
-              <span className="stat-label">Scans Completed</span>
+              <span className="stat-label">{t.scans_completed || 'Scans Completed'}</span>
             </div>
           </div>
 
@@ -301,7 +301,7 @@ export default function Profile() {
             <Sprout size={18} className="text-gold" />
             <div className="stat-meta">
               <span className="stat-number">{selectedCrop}</span>
-              <span className="stat-label">Active Field Crop</span>
+              <span className="stat-label">{t.active_field_crop || 'Active Field Crop'}</span>
             </div>
           </div>
 
@@ -309,7 +309,7 @@ export default function Profile() {
             <Globe size={18} className="text-leaf" />
             <div className="stat-meta">
               <span className="stat-number">{selectedLang.toUpperCase()}</span>
-              <span className="stat-label">Language Dialect</span>
+              <span className="stat-label">{t.language_dialect || 'Language Dialect'}</span>
             </div>
           </div>
         </div>
@@ -325,7 +325,7 @@ export default function Profile() {
           onClick={() => setActiveTab('details')}
         >
           <User size={16} />
-          <span>Profile & Farm Details</span>
+          <span>{t.tab_profile_details || 'Profile & Farm Details'}</span>
         </button>
 
         {!isGuest ? (
@@ -337,7 +337,7 @@ export default function Profile() {
             onClick={() => setActiveTab('security')}
           >
             <Lock size={16} />
-            <span>Change Password</span>
+            <span>{t.tab_change_password || 'Change Password'}</span>
           </button>
         ) : (
           <button
@@ -345,10 +345,10 @@ export default function Profile() {
             role="tab"
             className="profile-tab-btn guest-lock-tab"
             onClick={() => openAuthModal('login')}
-            title="Login to manage account security"
+            title={t.tab_account_security_guest || 'Login to manage account security'}
           >
             <Lock size={16} />
-            <span>Account Security (Login Required)</span>
+            <span>{t.tab_account_security_guest || 'Account Security (Login Required)'}</span>
           </button>
         )}
       </div>
@@ -361,8 +361,8 @@ export default function Profile() {
           <div className="section-title-row">
             <User size={18} className="text-leaf" />
             <div>
-              <h4 className="section-title">Personal & Agricultural Profile</h4>
-              <p className="section-sub">Keep your farmer credentials and field characteristics up to date</p>
+              <h4 className="section-title">{t.personal_agricultural_profile || 'Personal & Agricultural Profile'}</h4>
+              <p className="section-sub">{t.personal_agricultural_desc || 'Keep your farmer credentials and field characteristics up to date'}</p>
             </div>
           </div>
 
@@ -383,7 +383,7 @@ export default function Profile() {
           <div className="form-grid-2">
             <div className="input-field-group">
               <label className="field-label">
-                <User size={14} /> Farmer Full Name
+                <User size={14} /> {t.farmer_full_name || 'Farmer Full Name'}
               </label>
               <input
                 type="text"
@@ -397,7 +397,7 @@ export default function Profile() {
 
             <div className="input-field-group">
               <label className="field-label">
-                <Phone size={14} /> 10-Digit Mobile Number
+                <Phone size={14} /> {t.mobile_number_label || '10-Digit Mobile Number'}
               </label>
               <input
                 type="tel"
@@ -414,7 +414,7 @@ export default function Profile() {
           <div className="form-grid-2">
             <div className="input-field-group">
               <label className="field-label">
-                <Mail size={14} /> Email Address (Optional)
+                <Mail size={14} /> {t.email_optional || 'Email Address (Optional)'}
               </label>
               <input
                 type="email"
@@ -423,12 +423,12 @@ export default function Profile() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
               />
-              <span className="field-hint">Used for account notifications & recovery</span>
+              <span className="field-hint">{t.email_hint || 'Used for account notifications & recovery'}</span>
             </div>
 
             <div className="input-field-group">
               <label className="field-label">
-                <Calendar size={14} /> Birthdate (Optional)
+                <Calendar size={14} /> {t.birthdate_optional || 'Birthdate (Optional)'}
               </label>
               <input
                 type="date"
@@ -436,19 +436,19 @@ export default function Profile() {
                 value={birthdate}
                 onChange={(e) => setBirthdate(e.target.value)}
               />
-              <span className="field-hint">Used for age-appropriate advisory & government scheme eligibility</span>
+              <span className="field-hint">{t.birthdate_hint || 'Used for age-appropriate advisory & government scheme eligibility'}</span>
             </div>
           </div>
 
           {/* Section: Optional Farming Characteristics */}
           <div className="profile-section-divider">
-            <span className="divider-text">Optional Farm Characteristics & Crop Focus</span>
+            <span className="divider-text">{t.optional_farm_characteristics || 'Optional Farm Characteristics & Crop Focus'}</span>
           </div>
 
           <div className="form-grid-2">
             <div className="input-field-group">
               <label className="field-label">
-                <Sprout size={14} /> Primary Crop Focus (Optional)
+                <Sprout size={14} /> {t.primary_crop_focus_optional || 'Primary Crop Focus (Optional)'}
               </label>
               <select
                 className="profile-input"
@@ -461,33 +461,33 @@ export default function Profile() {
                   </option>
                 ))}
               </select>
-              <span className="field-hint">Sets your preferred default crop across diagnostics & planner</span>
+              <span className="field-hint">{t.primary_crop_hint || 'Sets your preferred default crop across diagnostics & planner'}</span>
             </div>
 
             <div className="input-field-group">
               <label className="field-label">
-                <Droplets size={14} /> Irrigation Availability (Optional)
+                <Droplets size={14} /> {t.irrigation_availability_optional || 'Irrigation Availability (Optional)'}
               </label>
               <select
                 className="profile-input"
                 value={irrigationType}
                 onChange={(e) => setIrrigationType(e.target.value)}
               >
-                <option value="">Not Specified</option>
-                <option value="Drip System">Drip Irrigation System</option>
-                <option value="Borewell Irrigation">Borewell Irrigation</option>
-                <option value="Canal Water">Canal / Surface Water</option>
-                <option value="Rainfed">Rainfed (Monsoon Dependent)</option>
-                <option value="Sprinkler System">Sprinkler System</option>
+                <option value="">{t.not_specified || 'Not Specified'}</option>
+                <option value="Drip System">{t.drip_system || 'Drip Irrigation System'}</option>
+                <option value="Borewell Irrigation">{t.borewell_irrigation || 'Borewell Irrigation'}</option>
+                <option value="Canal Water">{t.canal_water || 'Canal / Surface Water'}</option>
+                <option value="Rainfed">{t.rainfed || 'Rainfed (Monsoon Dependent)'}</option>
+                <option value="Sprinkler System">{t.sprinkler_system || 'Sprinkler System'}</option>
               </select>
-              <span className="field-hint">Helps tailor drought risk & fertilizer dosage schedules</span>
+              <span className="field-hint">{t.irrigation_hint || 'Helps tailor drought risk & fertilizer dosage schedules'}</span>
             </div>
           </div>
 
           <div className="form-grid-2">
             <div className="input-field-group">
               <label className="field-label">
-                <MapPin size={14} /> State (Optional)
+                <MapPin size={14} /> {t.state_optional || 'State (Optional)'}
               </label>
               <input
                 type="text"
@@ -500,7 +500,7 @@ export default function Profile() {
 
             <div className="input-field-group">
               <label className="field-label">
-                <MapPin size={14} /> District / Taluk (Optional)
+                <MapPin size={14} /> {t.district_optional || 'District / Taluk (Optional)'}
               </label>
               <input
                 type="text"
@@ -515,22 +515,22 @@ export default function Profile() {
           {/* Farm Soil, Seasonal Crops & Water Supply Description Box */}
           <div className="input-field-group">
             <label className="field-label">
-              <Layers size={14} /> Farm Soil, Seasonal Crops & Water Supply Description
+              <Layers size={14} /> {t.farm_soil_desc_label || 'Farm Soil, Seasonal Crops & Water Supply Description'}
             </label>
             <textarea
               className="profile-textarea"
               rows={5}
-              placeholder="Describe your farm's soil characteristics (e.g. Red loamy, alluvial, black cotton soil), crop rotations across Kharif, Rabi, and Summer seasons, water supply/irrigation sources (borewell, canal, drip, rainwater harvesting), acreage, and field conditions..."
+              placeholder={t.farm_soil_desc_placeholder || "Describe your farm's soil characteristics (e.g. Red loamy, alluvial, black cotton soil), crop rotations across Kharif, Rabi, and Summer seasons, water supply/irrigation sources (borewell, canal, drip, rainwater harvesting), acreage, and field conditions..."}
               value={farmDescription}
               onChange={(e) => setFarmDescription(e.target.value)}
             />
             <span className="field-hint">
-              This helps AgriScan's AI Doctor give highly customized organic & chemical treatment recommendations tailored to your soil pH and water availability.
+              {t.farm_soil_desc_hint || "This helps AgriScan's AI Doctor give highly customized organic & chemical treatment recommendations tailored to your soil pH and water availability."}
             </span>
 
             {/* Quick Tag Recommendations */}
             <div className="quick-tags-container">
-              <span className="quick-tags-title">Click to add quick tags:</span>
+              <span className="quick-tags-title">{t.click_to_add_tags || 'Click to add quick tags:'}</span>
               <div className="quick-tags-wrap">
                 {FARM_TAGS.map((tag, idx) => (
                   <button
@@ -549,7 +549,7 @@ export default function Profile() {
           <div className="form-actions-row">
             <button type="submit" className="btn-primary save-btn" disabled={isSavingProfile}>
               <Save size={16} />
-              <span>{isSavingProfile ? 'Saving Changes...' : 'Save Profile Changes'}</span>
+              <span>{isSavingProfile ? (t.saving_changes || 'Saving Changes...') : (t.save_profile_changes || 'Save Profile Changes')}</span>
             </button>
           </div>
         </form>
@@ -563,8 +563,8 @@ export default function Profile() {
           <div className="section-title-row">
             <Lock size={18} className="text-leaf" />
             <div>
-              <h4 className="section-title">Change Account Password</h4>
-              <p className="section-sub">Update your password to keep your farmer profile secure</p>
+              <h4 className="section-title">{t.change_account_password || 'Change Account Password'}</h4>
+              <p className="section-sub">{t.change_account_password_sub || 'Update your password to keep your farmer profile secure'}</p>
             </div>
           </div>
 
@@ -583,12 +583,12 @@ export default function Profile() {
           )}
 
           <div className="input-field-group">
-            <label className="field-label">Current Password</label>
+            <label className="field-label">{t.current_password_label || 'Current Password'}</label>
             <div className="password-input-box">
               <input
                 type={showCurrentPassword ? 'text' : 'password'}
                 className="profile-input"
-                placeholder="Enter current password"
+                placeholder={t.current_password_placeholder || 'Enter current password'}
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 required
@@ -606,12 +606,12 @@ export default function Profile() {
 
           <div className="form-grid-2">
             <div className="input-field-group">
-              <label className="field-label">New Password</label>
+              <label className="field-label">{t.new_password_label || 'New Password'}</label>
               <div className="password-input-box">
                 <input
                   type={showNewPassword ? 'text' : 'password'}
                   className="profile-input"
-                  placeholder="Minimum 4 characters"
+                  placeholder={t.new_password_placeholder || 'Minimum 4 characters'}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   required
@@ -628,12 +628,12 @@ export default function Profile() {
             </div>
 
             <div className="input-field-group">
-              <label className="field-label">Confirm New Password</label>
+              <label className="field-label">{t.confirm_new_password_label || 'Confirm New Password'}</label>
               <div className="password-input-box">
                 <input
                   type={showConfirmPassword ? 'text' : 'password'}
                   className="profile-input"
-                  placeholder="Re-enter new password"
+                  placeholder={t.confirm_new_password_placeholder || 'Re-enter new password'}
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   required
@@ -653,7 +653,7 @@ export default function Profile() {
           <div className="form-actions-row">
             <button type="submit" className="btn-primary save-btn" disabled={isChangingPassword}>
               <Lock size={16} />
-              <span>{isChangingPassword ? 'Updating Password...' : 'Update Password'}</span>
+              <span>{isChangingPassword ? (t.updating_password || 'Updating Password...') : (t.update_password_btn || 'Update Password')}</span>
             </button>
           </div>
         </form>
@@ -664,9 +664,9 @@ export default function Profile() {
         <div className="logout-info">
           <LogOut size={20} className="logout-icon text-rust" />
           <div>
-            <h4 className="logout-title">Sign Out of AgriScan</h4>
+            <h4 className="logout-title">{t.sign_out_title || 'Sign Out of AgriScan'}</h4>
             <p className="logout-sub">
-              Your profile and farm data remain securely saved in the database. Signing out will return you to the Language Gate.
+              {t.sign_out_sub || 'Your profile and farm data remain securely saved in the database. Signing out will return you to the Language Gate.'}
             </p>
           </div>
         </div>
@@ -674,14 +674,14 @@ export default function Profile() {
           type="button"
           className="btn-logout"
           onClick={() => {
-            if (window.confirm('Are you sure you want to log out of AgriScan?')) {
+            if (window.confirm(t.logout_confirm_full || 'Are you sure you want to log out of AgriScan?')) {
               navigate('/', { replace: true });
               logoutFarmer();
             }
           }}
         >
           <LogOut size={16} />
-          <span>Log Out</span>
+          <span>{t.logout_btn || 'Log Out'}</span>
         </button>
       </div>
     </div>

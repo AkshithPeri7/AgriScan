@@ -311,6 +311,305 @@ def fetch_open_meteo_raw(lat: float, lng: float, timeout_sec: int = 10) -> Dict[
 
     raise last_err
 
+from app.services.treatment_localizer import CROP_NAMES_TRANSLATION
+
+ADVISORY_I18N = {
+    "categories": {
+        "foliar_spray": {
+            "en": "Foliar Spray & Crop Protection", "hi": "पर्णीय छिड़काव एवं फसल सुरक्षा", "kn": "ಎಲೆಗಳ ಸಿಂಪಡಣೆ ಮತ್ತು ಬೆಳೆ ಸಂರಕ್ಷಣೆ",
+            "te": "ఆకులపై పిచికారీ & పంట రక్షణ", "ta": "இலைவழி தெளிப்பு & பயிர் பாதுகாப்பு", "ml": "ഇലത്തളിർ തളിയും വിള സംരക്ഷണവും",
+            "mr": "पानांवर फवारणी आणि पीक संरक्षण", "gu": "પર્ણિય છંટકાવ અને પાક સંરક્ષણ", "pa": "ਪੱਤਿਆਂ 'ਤੇ ਸਪ੍ਰੇਅ ਅਤੇ ਫਸਲ ਸੁਰੱਖਿਆ",
+            "bn": "পাতায় স্প্রে ও ফসল সুরক্ষা", "or": "ପତ୍ର ସ୍ପ୍ରେ ଏବଂ ଫସଲ ସୁରକ୍ଷା", "as": "পাতত স্প্ৰে আৰু শস্য সুৰক্ষা",
+            "ur": "پتوں پر اسپرے اور فصل کا تحفظ"
+        },
+        "irrigation": {
+            "en": "Irrigation Calibration", "hi": "सिंचाई अंशांकन एवं प्रबंधन", "kn": "ನೀರಾವರಿ ಸಮನ್ವಯತೆ",
+            "te": "నీటిపారుదల క్రమాంకనం", "ta": "பாசன அளவுத்திருத்தம்", "ml": "നന ക്രമീകരണം",
+            "mr": "सिंचन नियोजन व नियंत्रण", "gu": "સિંચાઈ વ્યવસ્થાપન", "pa": "ਸਿੰਚਾਈ ਪ੍ਰਬੰਧਨ",
+            "bn": "সেচ সমন্বয় ও নিয়ন্ত্রণ", "or": "ଜଳସେଚନ ନିୟନ୍ତ୍ରଣ", "as": "জলসিঞ্চন ব্যৱস্থাপনা",
+            "ur": "آبپاشی کا نظم و ضبط"
+        },
+        "scouting": {
+            "en": "Field Scouting & Monitoring", "hi": "खेत का निरीक्षण एवं निगरानी", "kn": "ಹೊಲದ ಪರಿಶೀಲನೆ ಮತ್ತು ನಿಗಾ",
+            "te": "పొలం పరిశీలన & పర్యవేక్షణ", "ta": "வயல் ஆய்வு & கண்காணிப்பு", "ml": "പാടം നിരീക്ഷണവും പരിശോധനയും",
+            "mr": "शेत पाहणी आणि देखरेख", "gu": "ખેત નિરીક્ષણ અને દેખરેખ", "pa": "ਖੇਤ ਦਾ ਨਿਰੀਖਣ ਅਤੇ ਨਿਗਰਾਨੀ",
+            "bn": "মাঠ পরিদর্শন ও নজরদারি", "or": "କ୍ଷେତ୍ର ପରିଦର୍ଶନ ଏବଂ ତଦାରଖ", "as": "পথাৰ পৰিদৰ্শন আৰু নিৰীক্ষণ",
+            "ur": "کھیت کا معائنہ اور نگرانی"
+        }
+    },
+    "titles": {
+        "foliar_spray": {
+            "en": "Foliar Protection for {crop}", "hi": "{crop} के लिए पर्णीय सुरक्षा", "kn": "{crop} ಬೆಳೆಗಾಗಿ ಎಲೆ ಸಂರಕ್ಷಣೆ",
+            "te": "{crop} కోసం ఆకుల రక్షణ", "ta": "{crop} பயிருக்கான இலை பாதுகாப்பு", "ml": "{crop} വിളയ്ക്കുള്ള ഇല സംരക്ഷണം",
+            "mr": "{crop} पिकासाठी पर्ण संरक्षण", "gu": "{crop} માટે પર્ણ સંરક્ષણ", "pa": "{crop} ਲਈ ਪੱਤਿਆਂ ਦੀ ਸੁਰੱਖਿਆ",
+            "bn": "{crop} ফসলের জন্য পাতার সুরক্ষা", "or": "{crop} ଫସଲ ପାଇଁ ପତ୍ର ସୁରକ୍ଷା", "as": "{crop} শস্যৰ বাবে পাতৰ সুৰক্ষা",
+            "ur": "{crop} کے لیے پتوں کا تحفظ"
+        },
+        "irrigation": {
+            "en": "Soil Moisture & Irrigation Scheduling", "hi": "मृदा नमी एवं सिंचाई कार्यक्रम", "kn": "ಮಣ್ಣಿನ ತೇವಾಂಶ ಮತ್ತು ನೀರಾವರಿ ವೇಳಾಪಟ್ಟಿ",
+            "te": "నేల తేమ & నీటిపారుదల షెడ్యూల్", "ta": "மண் ஈரம் & பாசன கால அட்டவணை", "ml": "മണ്ണിലെ ഈർപ്പവും നന സമയക്രമവും",
+            "mr": "जमिनीतील ओलावा आणि सिंचन वेळापत्रक", "gu": "જમીન ભેજ અને સિંચાઈ સમયપત્રક", "pa": "ਮਿੱਟੀ ਦੀ ਨਮੀ ਅਤੇ ਸਿੰਚਾਈ ਸਮਾਂ-ਸਾਰਣੀ",
+            "bn": "মাটির আর্দ্রতা ও সেচ সময়সূচী", "or": "ମାଟିର ଆର୍ଦ୍ରତା ଏବଂ ଜଳସେଚନ କାର୍ଯ୍ୟସୂଚୀ", "as": "মাটিৰ আৰ্দ্ৰতা আৰু জলসিঞ্চন সময়সূচী",
+            "ur": "مٹی کی نمی اور آبپاشی کا شیڈول"
+        },
+        "scouting": {
+            "en": "Canopy Inspection for {crop}", "hi": "{crop} चंदवा (कैनोपी) का निरीक्षण", "kn": "{crop} ಸಸ್ಯದ ಮೇಲಾವರಣ ತಪಾಸಣೆ",
+            "te": "{crop} ఆకుల పందిరి తనిఖీ", "ta": "{crop} விதானம் ஆய்வு", "ml": "{crop} ഇലപ്പടർപ്പ് പരിശോധന",
+            "mr": "{crop} पिकाच्या पानांची पाहणी", "gu": "{crop} છોડનું પર્ણ નિરીક્ષણ", "pa": "{crop} ਪੌਦਿਆਂ ਦੇ ਛਤਰੀ ਦਾ ਨਿਰੀਖਣ",
+            "bn": "{crop} গাছের ছাউনি পরিদর্শন", "or": "{crop} ଗଛର ଛାତୁଆ ନିରୀକ୍ଷଣ", "as": "{crop} শস্যৰ চালি পৰীক্ষণ",
+            "ur": "{crop} کے کینوپی کا معائنہ"
+        }
+    },
+    "badges": {
+        "favorable": {
+            "en": "Favorable", "hi": "अनुकूल", "kn": "ಅನುಕೂಲಕರ", "te": "అనుకూలం", "ta": "சாதகமானது",
+            "ml": "അനുകൂലം", "mr": "अनुकूल", "gu": "અનુકૂળ", "pa": "ਅਨੁਕੂਲ", "bn": "অনুকূল",
+            "or": "ଅନୁକୂଳ", "as": "অনুকূল", "ur": "سازگار"
+        },
+        "unfavorable": {
+            "en": "Unfavorable", "hi": "प्रतिकूल", "kn": "ಅನನುಕೂಲಕರ", "te": "ప్రతికూలం", "ta": "பாதகமானது",
+            "ml": "പ്രതികൂലം", "mr": "प्रतिकूल", "gu": "પ્રતિકૂળ", "pa": "ਪ੍ਰਤੀਕੂਲ", "bn": "প্রতিকূল",
+            "or": "ପ୍ରତିକୂଳ", "as": "প্ৰতিকূল", "ur": "نامساعد"
+        },
+        "water_management": {
+            "en": "Water Management", "hi": "जल प्रबंधन", "kn": "ಜಲ ನಿರ್ವಹಣೆ", "te": "నీటి యాజమాన్యం", "ta": "நீர் மேலாண்மை",
+            "ml": "ജല പരിപാലനം", "mr": "पाणी व्यवस्थापन", "gu": "જળ વ્યવસ્થાપન", "pa": "ਜਲ ਪ੍ਰਬੰਧਨ", "bn": "জল ব্যবস্থাপনা",
+            "or": "ଜଳ ପରିଚାଳନା", "as": "পানী ব্যৱস্থাপনা", "ur": "واٹر مینجمنٹ"
+        },
+        "cultural_practice": {
+            "en": "Cultural Practice", "hi": "सस्य क्रियाएँ / कृषि पद्धति", "kn": "ಕೃಷಿ ಪದ್ಧತಿ", "te": "వ్యవసాయ పద్ధతి", "ta": "வேளாண் நடைமுறை",
+            "ml": "കൃഷി രീതികൾ", "mr": "कृषी पद्धत", "gu": "ખેતી પદ્ધતિ", "pa": "ਖੇਤੀ ਅਭਿਆਸ", "bn": "কৃষি পদ্ধতি",
+            "or": "କୃଷି ପ୍ରଣାଳୀ", "as": "কৃষি পদ্ধতি", "ur": "زرعی طریقہ کار"
+        }
+    },
+    "timings": {
+        "morning": {
+            "en": "Morning (6:30 AM – 9:00 AM)", "hi": "सुबह (6:30 AM – 9:00 AM)", "kn": "ಬೆಳಿಗ್ಗೆ (6:30 AM – 9:00 AM)",
+            "te": "ఉదయం (ఉదయం 6:30 – 9:00)", "ta": "காலை (6:30 AM – 9:00 AM)", "ml": "രാവിലെ (6:30 AM – 9:00 AM)",
+            "mr": "सकाळी (6:30 AM – 9:00 AM)", "gu": "સવારે (6:30 AM – 9:00 AM)", "pa": "ਸਵੇਰੇ (6:30 AM – 9:00 AM)",
+            "bn": "সকাল (6:30 AM – 9:00 AM)", "or": "ସକାଳ (6:30 AM – 9:00 AM)", "as": "পুৱা (6:30 AM – 9:00 AM)",
+            "ur": "صبح (6:30 AM – 9:00 AM)"
+        },
+        "postpone": {
+            "en": "Postpone Spraying", "hi": "छिड़काव स्थगित करें", "kn": "ಸಿಂಪಡಿಸುವುದನ್ನು ಮುಂದೂಡಿ",
+            "te": "పిచికారీని వాయిదా వేయండి", "ta": "தெளிப்பதை ஒத்திவைக்கவும்", "ml": "തളിക്കുന്നത് മാറ്റിവയ്ക്കുക",
+            "mr": "फवारणी पुढे ढकला", "gu": "છંટકાવ મુલતવી રાખો", "pa": "ਸਪ੍ਰੇਅ ਮੁਲਤਵੀ ਕਰੋ",
+            "bn": "স্প্রে স্থগিত রাখুন", "or": "ସ୍ପ୍ରେ ସ୍ଥଗିତ ରଖନ୍ତୁ", "as": "স্প্ৰে স্থগিত ৰাখক",
+            "ur": "اسپرے ملتوی کریں"
+        },
+        "immediate": {
+            "en": "Immediate Action", "hi": "त्वरित कार्रवाई", "kn": "ತಕ್ಷಣದ ಕ್ರಮ",
+            "te": "తక్షణ చర్య", "ta": "உடனடி நடவடிக்கை", "ml": "ഉടൻ നടപടി",
+            "mr": "त्वरित कृती", "gu": "તાત્કાલિક પગલાં", "pa": "ਤੁਰੰਤ ਕਾਰਵਾਈ",
+            "bn": "তাৎক্ষণিক পদক্ষেপ", "or": "ତୁରନ୍ତ ପଦକ୍ଷେପ", "as": "তাৎক্ষণিক ব্যৱস্থা",
+            "ur": "فوری کارروائی"
+        },
+        "daily": {
+            "en": "Daily Walk", "hi": "दैनिक निरीक्षण", "kn": "ದೈನಂದಿನ ಪರಿವೀಕ್ಷಣೆ",
+            "te": "రోజువారీ పరిశీలన", "ta": "தினசரி ஆய்வு", "ml": "ദിവസേനയുള്ള പരിശോധന",
+            "mr": "दैनिक फेरफटका", "gu": "દૈનિક નિરીક્ષણ", "pa": "ਰੋਜ਼ਾਨਾ ਗੇੜਾ",
+            "bn": "দৈনিক পর্যবেক্ষণ", "or": "ଦୈନନ୍ଦିନ ନିରୀକ୍ଷଣ", "as": "দৈনিক নিৰীক্ষণ",
+            "ur": "روزانہ کا جائزہ"
+        }
+    },
+    "spray_notes": {
+        "rain_risk": {
+            "en": "Elevated rain wash-off risk. Postpone foliar application until leaf canopy dries.",
+            "hi": "बारिश के कारण दवा धुलने का खतरा है। पत्तियों की सतह सूखने तक छिड़काव स्थगित करें।",
+            "kn": "ಮಳೆಯಿಂದಾಗಿ ಔಷಧ ಕೊಚ್ಚಿಹೋಗುವ ಅಪಾಯವಿದೆ. ಎಲೆಗಳ ಮೇಲಾವರಣ ಒಣಗುವವರೆಗೆ ಸಿಂಪಡಣೆಯನ್ನು ಮುಂದೂಡಿ.",
+            "te": "వర్షం వల్ల మందు కొట్టుకుపోయే ప్రమాదం ఉంది. ఆకుల పందిరి ఆరే వరకు పిచికారీని వాయిదా వేయండి.",
+            "ta": "மழையால் மருந்து அடித்துச் செல்லப்படும் அபாயம். இலைகள் உலரும் வரை தெளிப்பை ஒத்திவைக்கவும்.",
+            "ml": "മഴ മൂലം മരുന്ന് കഴുകിപ്പോകാൻ സാധ്യതയുണ്ട്. ഇലകൾ ഉണങ്ങുന്നത് വരെ തളിക്കൽ മാറ്റിവയ്ക്കുക.",
+            "mr": "पावसामुळे औषध वाहून जाण्याचा धोका. पानांचा पृष्ठभाग कोरडा होईपर्यंत फवारणी पुढे ढकला.",
+            "gu": "વરસાદને કારણે દવા ધોવાઈ જવાનું જોખમ છે. પાન સુકાય ત્યાં સુધી છંટકાવ મુલતવી રાખો.",
+            "pa": "ਮੀਂਹ ਕਾਰਨ ਦਵਾਈ ਵਹਿਣ ਦਾ ਖ਼ਤਰਾ ਹੈ। ਪੱਤੇ ਸੁੱਕਣ ਤੱਕ ਸਪ੍ਰੇਅ ਮੁਲਤਵੀ ਕਰੋ।",
+            "bn": "বৃষ্টির কারণে ওষুধ ধুয়ে যাওয়ার ঝুঁকি। পাতার ছাউনি শুকানো পর্যন্ত স্প্রে স্থগিত রাখুন।",
+            "or": "ବର୍ଷା ହେତୁ ଔଷଧ ଧୋଇଯିବାର ଆଶଙ୍କା। ପତ୍ର ଶୁଖିବା ପର୍ଯ୍ୟନ୍ତ ସ୍ପ୍ରେ ସ୍ଥଗିତ ରଖନ୍ତୁ।",
+            "as": "বৰষুণৰ বাবে ঔষধ ধুই যোৱাৰ আশংকা। পাত শুকোৱালৈকে স্প্ৰে স্থগিত ৰাখক।",
+            "ur": "بارش سے دوا دھلنے کا خطرہ ہے۔ پتوں کی سطح خشک ہونے تک اسپرے ملتوی کریں۔"
+        },
+        "wind_risk": {
+            "en": "High wind speed ({wind_kmh} km/h) creates spray drift. Postpone to twilight hours.",
+            "hi": "हवा की तेज गति ({wind_kmh} km/h) से दवा का बहाव होता है। शांत मौसम तक प्रतीक्षा करें।",
+            "kn": "ಹೆಚ್ಚಿನ ಗಾಳಿಯ ವೇಗ ({wind_kmh} km/h) ಔಷಧ ಪೋಲಾಗಲು ಕಾರಣವಾಗುತ್ತದೆ. ಶಾಂತ ಸಂಜೆಯ ವೇಳೆಗೆ ಮುಂದೂಡಿ.",
+            "te": "గాలి వేగం ({wind_kmh} km/h) ఎక్కువగా ఉంది, మందు గాల్లో కలిసిపోయే ప్రమాదం ఉంది. ప్రశాంతమైన సమయానికి వాయిదా వేయండి.",
+            "ta": "அதிக காற்றின் வேகம் ({wind_kmh} km/h) தெளிப்பு திசைதிருப்பலை ஏற்படுத்தும். அமைதியான மாலை வேளைக்கு ஒத்திவைக்கவும்.",
+            "ml": "കൂടിയ കാറ്റിന്റെ വേഗത ({wind_kmh} km/h) തളിക്കുന്ന മരുന്ന് പാഴാക്കും. ശാന്തമായ സമയത്തേക്ക് മാറ്റിവയ്ക്കുക.",
+            "mr": "वाऱ्याचा वेग जास्त ({wind_kmh} किमी/तास) असल्याने फवारणी भरकटते. शांत हवामानाची वाट पहा.",
+            "gu": "પવનની વધુ ઝડપ ({wind_kmh} કિમી/કલાક) છંટકાવને ઉડાડી દે છે. શાંત સમય સુધી મુલતવી રાખો.",
+            "pa": "ਹਵਾ ਦੀ ਤੇਜ਼ ਗਤੀ ({wind_kmh} ਕਿਲੋਮੀਟਰ/ਘੰਟਾ) ਸਪ੍ਰੇਅ ਨੂੰ ਭਟਕਾਉਂਦੀ ਹੈ। ਸ਼ਾਂਤ ਮੌਸਮ ਤੱਕ ਉਡੀਕ ਕਰੋ।",
+            "bn": "বাতাসের উচ্চ গতি ({wind_kmh} কিমি/ঘণ্টা) স্প্রে উড়িয়ে নিয়ে যেতে পারে। শান্ত সময়ের জন্য স্থগিত রাখুন।",
+            "or": "ଅଧିକ ପବନର ବେଗ ({wind_kmh} କିମି/ଘଣ୍ଟା) ସ୍ପ୍ରେ କ୍ଷତି କରେ। ଶାନ୍ତ ସମୟ ପର୍ଯ୍ୟନ୍ତ ସ୍ଥଗିତ ରଖନ୍ତୁ।",
+            "as": "বতাহৰ তীব্ৰ গতিয়ে ({wind_kmh} কিমি/ঘণ্টা) স্প্ৰে উৰুৱাই নিয়ে। শান্ত সময়লৈ অপেক্ষা কৰক।",
+            "ur": "تیز ہوا ({wind_kmh} km/h) سے اسپرے ضائع ہوتا ہے۔ پرسکون وقت تک ملتوی کریں۔"
+        },
+        "clear": {
+            "en": "Clear spray window open. Apply during early morning or calm twilight hours.",
+            "hi": "छिड़काव के लिए अनुकूल समय है। सुबह या शांत शाम के समय छिड़काव करें।",
+            "kn": "ಸ್ಪಷ್ಟ ಸಿಂಪಡಣೆ ಸಮಯ ತೆರೆದಿದೆ. ಮುಂಜಾನೆ ಅಥವಾ ಶಾಂತ ಸಂಜೆಯ ವೇಳೆಯಲ್ಲಿ ಸಿಂಪಡಿಸಿ.",
+            "te": "పిచికారీకి అనుకూలమైన వాతావరణం ఉంది. తెల్లవారుజామున లేదా ప్రశాంతమైన సాయంత్రం వేళల్లో పిచికారీ చేయండి.",
+            "ta": "தெளிப்பதற்கு சாதகமான நேரம். அதிகாலை அல்லது அமைதியான மாலை வேளையில் தெளிக்கவும்.",
+            "ml": "തളിക്കാൻ അനുയോജ്യമായ സമയം. അതിരാവിലെയോ ശാന്തമായ വൈകുന്നേരമോ തളിക്കുക.",
+            "mr": "फवारणीसाठी अनुकूल वेळ. सकाळी किंवा शांत संध्याकाळी फवारणी करा.",
+            "gu": "છંટકાવ માટે અનુકૂળ સમય છે. વહેલી સવારે અથવા શાંત સાંજે છંટકાવ કરો.",
+            "pa": "ਸਪ੍ਰੇਅ ਲਈ ਢੁਕਵਾਂ ਸਮਾਂ ਹੈ। ਸਵੇਰੇ ਜਲਦੀ ਜਾਂ ਸ਼ਾਂਤ ਸ਼ਾਮ ਵੇਲੇ ਸਪ੍ਰੇਅ ਕਰੋ।",
+            "bn": "স্প্রে করার উপযুক্ত সময়। ভোরে বা শান্ত সন্ধ্যার সময়ে স্প্রে করুন।",
+            "or": "ସ୍ପ୍ରେ ପାଇଁ ଅନୁକୂଳ ସମୟ। ପ୍ରଭାତ କିମ୍ବା ଶାନ୍ତ ସନ୍ଧ୍ୟା ସମୟରେ ପ୍ରୟୋଗ କରନ୍ତୁ।",
+            "as": "স্প্ৰে কৰাৰ উপযুক্ত সময়। পুৱতি নিশা বা শান্ত গধূলি সময়ত প্ৰয়ୋগ কৰক।",
+            "ur": "اسپرے کے لیے سازگار وقت کھلا ہے۔ صبح سویرے یا شام کے وقت کریں۔"
+        }
+    },
+    "details": {
+        "foliar_spray": {
+            "en": "Current humidity is {humidity_pct}%. When humidity stays above 75%, spore germination risks increase. Spray viability status: {spray_viability}. {spray_note}",
+            "hi": "वर्तमान आर्द्रता {humidity_pct}% है। जब आर्द्रता 75% से ऊपर रहती है, तो बीजाणु अंकुरण का जोखिम बढ़ जाता है। छिड़काव अनुकूलता: {spray_viability}। {spray_note}",
+            "kn": "ಪ್ರಸ್ತುತ ತೇವಾಂಶ {humidity_pct}%. ತೇವಾಂಶ 75% ಕ್ಕಿಂತ ಹೆಚ್ಚಿರುವಾಗ ಶಿಲೀಂಧ್ರ ಬೀಜಕಗಳ ಬೆಳವಣಿಗೆಯ ಅಪಾಯ ಹೆಚ್ಚಾಗುತ್ತದೆ. ಸಿಂಪಡಣೆಯ ಸ್ಥಿತಿ: {spray_viability}. {spray_note}",
+            "te": "ప్రస్తుత తేమ {humidity_pct}%. తేమ 75% కంటే ఎక్కువగా ఉన్నప్పుడు తెగులు బీజాలు వృద్ధి చెందే ప్రమాదం ఉంది. పిచికారీ అనుకూలత: {spray_viability}. {spray_note}",
+            "ta": "தற்போதைய ஈரப்பதம் {humidity_pct}%. ஈரப்பதம் 75% மேல் இருக்கும் போது பூஞ்சை தொற்று அபாயம் அதிகரிக்கும். தெளிப்பு நிலை: {spray_viability}. {spray_note}",
+            "ml": "നിലവിലെ ഈർപ്പം {humidity_pct}%. ഈർപ്പം 75% ൽ കൂടുതൽ നിൽക്കുമ്പോൾ കുമിൾ ബാധ സാധ്യത കൂടുന്നു. തളിക്കൽ അനുയോജ്യത: {spray_viability}. {spray_note}",
+            "mr": "सध्याची आर्द्रता {humidity_pct}% आहे. आर्द्रता ७५% पेक्षा जास्त राहिल्यास बुरशीजन्य रोगांचा प्रादुर्भाव वाढतो. फवारणी स्थिती: {spray_viability}. {spray_note}",
+            "gu": "વર્તમાન ભેજ {humidity_pct}% છે. જ્યારે ભેજ ૭૫% થી વધુ રહે છે, ત્યારે ફૂગ ફેલાવાનું જોખમ વધે છે. છંટકાવ અનુકૂળતા: {spray_viability}. {spray_note}",
+            "pa": "ਮੌਜੂਦਾ ਨਮੀ {humidity_pct}% ਹੈ। ਜਦੋਂ ਨਮੀ 75% ਤੋਂ ਵੱਧ ਰਹਿੰਦੀ ਹੈ, ਤਾਂ ਉੱਲੀ ਦੇ ਬੀਜਾਣੂਆਂ ਦਾ ਖਤਰਾ ਵੱਧ ਜਾਂਦਾ ਹੈ। ਸਪ੍ਰੇਅ ਦੀ ਸਥਿਤੀ: {spray_viability}। {spray_note}",
+            "bn": "বর্তমান আর্দ্রতা {humidity_pct}%। আর্দ্রতা ৭৫% এর বেশি থাকলে ছত্রাকের সংক্রমণ ঝুঁকি বৃদ্ধি পায়। স্প্রে সম্ভাব্যতা: {spray_viability}। {spray_note}",
+            "or": "ବର୍ତ୍ତମାନର ଆର୍ଦ୍ରତା {humidity_pct}%। ଆର୍ଦ୍ରତା ୭୫% ରୁ ଅଧିକ ରହିଲେ କବକ ସଂକ୍ରମଣ ଆଶଙ୍କା ବଢିଯାଏ। ସ୍ପ୍ରେ ଅନୁକୂଳତା: {spray_viability}। {spray_note}",
+            "as": "বৰ্তমান আৰ্দ্ৰতা {humidity_pct}%। যেতিয়া আৰ্দ্ৰতা ৭৫% তকৈ বেছি হয়, ভেঁকুৰ সংক্ৰমণৰ আশংকা বৃদ্ধি পায়। স্প্ৰেৰ স্থিতি: {spray_viability}। {spray_note}",
+            "ur": "موجودہ نمی {humidity_pct}% ہے۔ جب نمی 75% سے زیادہ رہتی ہے تو پھپھوند کے جراثیم پھیلنے کا خطرہ بڑھ جاتا ہے۔ اسپرے کی حالت: {spray_viability}۔ {spray_note}"
+        },
+        "irrigation_rain": {
+            "en": "Today's rain probability is {today_rain_chance}%. If rain exceeds 5mm, suspend drip irrigation for 24 hours to prevent root waterlogging and nutrient leaching.",
+            "hi": "आज बारिश की संभावना {today_rain_chance}% है। यदि बारिश 5 मिमी से अधिक होती है, तो जड़ों में जलभराव और पोषक तत्वों के नुकसान से बचने के लिए 24 घंटे ड्रिप सिंचाई बंद रखें।",
+            "kn": "ಇಂದಿನ ಮಳೆಯ ಸಂಭವನೀಯತೆ {today_rain_chance}%. ಮಳೆ 5 ಮಿಮೀ ಮೀರಿದರೆ, ಬೇರುಗಳು ಕೊಳೆಯುವುದನ್ನು ಮತ್ತು ಪೋಷಕಾಂಶಗಳ ನಷ್ಟವನ್ನು ತಡೆಯಲು 24 ಗಂಟೆಗಳ ಕಾಲ ಹನಿ ನೀರಾವರಿಯನ್ನು ಸ್ಥಗಿತಗೊಳಿಸಿ.",
+            "te": "నేటి వర్షం సంభావ్యత {today_rain_chance}%. వర్షం 5 మి.మీ కంటే ఎక్కువైతే, వేర్లు మునిగిపోకుండా మరియు పోషకాలు కరిగిపోకుండా ఉండటానికి 24 గంటల పాటు డ్రిప్ ఇరిగేషన్‌ను నిలిపివేయండి.",
+            "ta": "இன்றைய மழை வாய்ப்பு {today_rain_chance}%. மழை 5மிமீ தாண்டினால், வேர் அழுகல் மற்றும் ஊட்டச்சத்து இழப்பைத் தடுக்க 24 மணி நேரம் சொட்டு நீர்ப்பாசனத்தை நிறுத்தி வைக்கவும்.",
+            "ml": "ഇന്നത്തെ മഴ സാധ്യത {today_rain_chance}%. മഴ 5 മി.മീറ്ററിൽ കൂടിയാൽ, വേരുകൾ ചീയുന്നതും വളം ഒലിച്ചുപോകുന്നതും തടയാൻ 24 മണിക്കൂർ തുള്ളിനന നിർത്തിവയ്ക്കുക.",
+            "mr": "आज पावसाची शक्यता {today_rain_chance}% आहे. पाऊस ५ मिमीपेक्षा जास्त झाल्यास मुळे कुजणे व खते वाहून जाणे टाळण्यासाठी २४ तास ठिबक सिंचन बंद ठेवा.",
+            "gu": "આજે વરસાદની સંભાવના {today_rain_chance}% છે. જો વરસાદ ૫ મીમીથી વધુ થાય, તો મૂળમાં પાણી ભરાવાથી અને પોષક તત્ત્વોના નુકસાનથી બચવા ૨૪ કલાક ટપક સિંચાઈ બંધ રાખો.",
+            "pa": "ਅੱਜ ਮੀਂਹ ਦੀ ਸੰਭਾਵਨਾ {today_rain_chance}% ਹੈ। ਜੇਕਰ ਮੀਂਹ 5 ਮਿਲੀਮੀਟਰ ਤੋਂ ਵੱਧ ਹੁੰਦਾ ਹੈ, ਤਾਂ ਜੜ੍ਹਾਂ ਦੇ ਗਲਣ ਅਤੇ ਖਾਦਾਂ ਦੇ ਵਹਿਣ ਤੋਂ ਬਚਣ ਲਈ 24 ਘੰਟੇ ਤੁਪਕਾ ਸਿੰਚਾਈ ਬੰਦ ਰੱਖੋ।",
+            "bn": "আজকের বৃষ্টির সম্ভাবনা {today_rain_chance}%। বৃষ্টি ৫ মিলিমিটারের বেশি হলে শিকড় পচা ও পুষ্টির ক্ষতি রোধ করতে ২৪ ঘণ্টার জন্য ড্রিপ সেচ বন্ধ রাখুন।",
+            "or": "ଆଜିର ବର୍ଷା ସମ୍ଭାବନା {today_rain_chance}%। ଯଦି ବର୍ଷା ୫ ମିମିରୁ ଅଧିକ ହୁଏ, ଚେର ପଚିବା ଓ ପୋଷକ ତତ୍ତ୍ୱ ନଷ୍ଟ ରୋକିବା ପାଇଁ ୨୪ ଘଣ୍ଟା ପାଇଁ ବୁନ୍ଦା ଜଳସେଚନ ବନ୍ଦ ରଖନ୍ତୁ।",
+            "as": "আজি বৰষুণৰ সম্ভাৱনা {today_rain_chance}%। বৰষুণ ৫ মিলিমিটাৰৰ বেছি হ'লে শিপা পচন আৰু সাৰ ধুই যোৱা ৰোধ কৰিবলৈ ২৪ ঘণ্টা টোপাল জলসিঞ্চন বন্ধ ৰাখক।",
+            "ur": "آج بارش کا امکان {today_rain_chance}% ہے۔ اگر بارش 5 ملی میٹر سے زیادہ ہو تو جڑوں کو گلنے اور کھاد کے ضیاع سے بچانے کے لیے 24 گھنٹے ڈرپ آبپاشی بند رکھیں۔"
+        },
+        "irrigation_dry": {
+            "en": "Low precipitation probability ({today_rain_chance}%). Maintain regular irrigation cycles. Early morning watering minimizes evaporation loss.",
+            "hi": "कम वर्षा की संभावना ({today_rain_chance}%) है। नियमित सिंचाई चक्र बनाए रखें। सुबह के समय पानी देने से वाष्पीकरण का नुकसान कम होता है।",
+            "kn": "ಕಡಿಮೆ ಮಳೆಯ ಸಂಭವನೀಯತೆ ({today_rain_chance}%). ನಿಯಮಿತ ನೀರಾವರಿ ಚಕ್ರಗಳನ್ನು ನಿರ್ವಹಿಸಿ. ಮುಂಜಾನೆಯ ನೀರುಹಾಕುವಿಕೆಯು ಆವಿಯಾಗುವಿಕೆಯ ನಷ್ಟವನ್ನು ಕಡಿಮೆ ಮಾಡುತ್ತದೆ.",
+            "te": "వర్షపాతం సంభావ్యత తక్కువగా ఉంది ({today_rain_chance}%). సాధారణ నీటిపారుదల చక్రాలను కొనసాగించండి. ఉదయాన్నే నీరు పెట్టడం వల్ల ఆవిరైపోయే నష్టం తగ్గుతుంది.",
+            "ta": "குறைந்த மழை வாய்ப்பு ({today_rain_chance}%). வழக்கமான பாசன சுழற்சிகளைப் பராமரிக்கவும். அதிகாலை நீர் பாய்ச்சுவது ஆவியாதல் இழப்பைக் குறைக்கும்.",
+            "ml": "മഴ സാധ്യത കുറവാണ് ({today_rain_chance}%). ക്രമമായ നന തുടരുക. അതിരാവിലെയുള്ള നന ബാഷ്പീകരണ നഷ്ടം കുറയ്ക്കുന്നു.",
+            "mr": "पावसाची शक्यता कमी ({today_rain_chance}%) आहे. नियमित सिंचन चक्र सुरू ठेवा. सकाळी पाणी दिल्याने बाष्पीभवनाचे नुकसान कमी होते.",
+            "gu": "વરસાદની ઓછી સંભાવના ({today_rain_chance}%) છે. નિયમિત સિંચાઈ ચાલુ રાખો. વહેલી સવારે પાણી આપવાથી બાષ્પીભવનનું નુકસાન ઘટે છે.",
+            "pa": "ਮੀਂਹ ਦੀ ਘੱਟ ਸੰਭਾਵਨਾ ({today_rain_chance}%) ਹੈ। ਨਿਯਮਿਤ ਸਿੰਚਾਈ ਚੱਕਰ ਬਣਾਈ ਰੱਖੋ। ਸਵੇਰੇ ਪਾਣੀ ਦੇਣ ਨਾਲ ਵਾਸ਼ਪੀਕਰਨ ਦਾ ਨੁਕਸਾਨ ਘਟਦਾ ਹੈ।",
+            "bn": "বৃষ্টির সম্ভাবনা কম ({today_rain_chance}%)। নিয়মিত সেচ চক্র বজায় রাখুন। ভোরে পানি দিলে বাষ্পীভবনের ক্ষতি কমে।",
+            "or": "କମ୍ ବର୍ଷା ସମ୍ଭାବନା ({today_rain_chance}%)। ନିୟମିତ ଜଳସେଚନ ଚକ୍ର ବଜାୟ ରଖନ୍ତୁ। ସକାଳେ ପାଣି ଦେବା ଦ୍ୱାରା ବାଷ୍ପୀଭବନ କ୍ଷତି କମିଥାଏ।",
+            "as": "বৰষুণৰ সম্ভাৱনা কম ({today_rain_chance}%)। নিয়মীয়া জলসিঞ্চন বজাই ৰাখক। পুৱা পানী দিলে বাষ্পীভৱনৰ ক্ষতি হ্ৰাস পায়।",
+            "ur": "بارش کا امکان کم ({today_rain_chance}%) ہے۔ باقاعدہ آبپاشی جاری رکھیں۔ صبح کے وقت پانی دینے سے بخارات کا نقصان کم ہوتا ہے۔"
+        },
+        "scouting": {
+            "en": "Scout lower leaf canopy and soil-adjacent leaves for initial signs of fungal leaf spots or water-soaked lesions. Pruning senescent foliage improves airflow across crop rows.",
+            "hi": "फंगल लीफ स्पॉट या पानी जैसे धब्बों के शुरुआती लक्षणों के लिए निचली और जमीन के पास की पत्तियों का निरीक्षण करें। पुरानी पत्तियों की छंटाई से हवा का संचार बेहतर होता है।",
+            "kn": "ಶಿಲೀಂಧ್ರ ಎಲೆ ಮಚ್ಚೆಗಳು ಅಥವಾ ನೀರಿನಿಂದ ನೆನೆದ ಗುರುತುಗಳ ಆರಂಭಿಕ ಚಿಹ್ನೆಗಳಿಗಾಗಿ ಕೆಳಗಿನ ಎಲೆಗಳು ಮತ್ತು ಮಣ್ಣಿಗೆ ಸಮೀಪವಿರುವ ಎಲೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ. ಹಳೆಯ ಎಲೆಗಳನ್ನು ತೆಗೆಯುವುದರಿಂದ ಗಾಳಿಯಾಡುವಿಕೆ ಉತ್ತಮಗೊಳ್ಳುತ್ತದೆ.",
+            "te": "శిలీంధ్ర ఆకు మచ్చలు లేదా నీటితో తడిసిన మచ్చల ప్రారంభ సంకేతాల కోసం కింది ఆకులు మరియు నేలకు ఆనుకుని ఉన్న ఆకులను పరిశీలించండి. ఎండిన ఆకులను తీసివేయడం వల్ల గాలి ప్రసరణ మెరుగుపడుతుంది.",
+            "ta": "பூஞ்சை இலைப்புள்ளிகள் அல்லது நீர் தேங்கிய காயங்களின் ஆரம்ப அறிகுறிகளுக்கு கீழ் இலை விதானம் மற்றும் மண்ணை ஒட்டிய இலைகளை ஆய்வு செய்யவும். முதிர்ந்த இலைகளை அகற்றுவது காற்றோட்டத்தை மேம்படுத்தும்.",
+            "ml": "കുമിൾ പുള്ളിക്കുത്തുകൾ അല്ലെങ്കിൽ ഇലപ്പുള്ളി രോഗ ലക്ഷണങ്ങൾക്കായി താഴത്തെ ഇലകളും മണ്ണിനോട് ചേർന്ന ഇലകളും പരിശോധിക്കുക. ഉണങ്ങിയ ഇലകൾ നീക്കം ചെയ്യുന്നത് വായുസഞ്ചാരം കൂട്ടും.",
+            "mr": "बुरशीजन्य ठिपके किंवा पाणी साचल्यासारख्या डागांच्या सुरुवातीच्या लक्षणांसाठी खालची व जमिनीलगतची पाने तपासा. जुनी पाने छाटल्याने हवा खेळती राहते.",
+            "gu": "ફૂગના પાન પરના ડાઘ અથવા ભીના ડાઘના પ્રારંભિક ચિહ્નો માટે નીચલા પાંદડા અને જમીન નજીકના પાંદડા તપાસો. જૂના પાંદડા કાપવાથી હવાનું પરિભ્રમણ સુધરે છે.",
+            "pa": "ਉੱਲੀ ਦੇ ਪੱਤਿਆਂ ਦੇ ਧੱਬਿਆਂ ਦੇ ਸ਼ੁਰੂਆਤੀ ਲੱਛਣਾਂ ਲਈ ਹੇਠਲੇ ਅਤੇ ਜ਼ਮੀਨ ਦੇ ਨੇੜੇ ਦੇ ਪੱਤਿਆਂ ਦੀ ਜਾਂਚ ਕਰੋ। ਪੁਰਾਣੇ ਪੱਤਿਆਂ ਦੀ ਛਾਂਟੀ ਨਾਲ ਹਵਾ ਦਾ ਸੰਚਾਰ ਸੁਧਰਦਾ ਹੈ।",
+            "bn": "ছত্রাকজনিত পাতার দাগ বা ভেজা ক্ষতের প্রাথমিক লক্ষণগুলির জন্য নীচের এবং মাটির সংলগ্ন পাতাগুলি পরীক্ষা করুন। পুরানো পাতা ছাঁটাই করলে বাতাস চলাচল বাড়ে।",
+            "or": "କବକ ଜନିତ ପତ୍ର ଦାଗ କିମ୍ବା ପାଣି ଜମା କ୍ଷତର ପ୍ରାରମ୍ଭିକ ଲକ୍ଷଣ ପାଇଁ ତଳ ପତ୍ର ଏବଂ ମାଟି ସଂଲଗ୍ନ ପତ୍ରଗୁଡ଼ିକୁ ଯାଞ୍ଚ କରନ୍ତୁ। ପୁରୁଣା ପତ୍ର ଛଟେଇ କଲେ ବାୟୁ ଚଳାଚଳ ବୃଦ୍ଧି ପାଏ।",
+            "as": "ভেঁকুৰজনিত দাগ বা পানী জমা হোৱাৰ প্ৰাৰম্ভিক লক্ষণৰ বাবে তলৰ আৰু মাটিৰ ওচৰৰ পাতবোৰ পৰীক্ষা কৰক। পুৰণি পাতবোৰ কাটি দিলে বতাহ চলাচল বাঢ়ে।",
+            "ur": "پھپھوندی کے داغوں کی ابتدائی علامات کے لیے نچلے اور زمین کے قریب پتوں کا جائزہ لیں۔ پرانے پتوں کی کٹائی سے ہوا کی آمدورفت بہتر ہوتی ہے۔"
+        }
+    }
+}
+
+def generate_multilingual_advisories(crop_raw: str, lang_code: str, humidity_pct: int, wind_kmh: float, today_rain_chance: int, precip_mm: float) -> list:
+    lang = (lang_code or "en").lower()
+    crop_en = crop_raw or "Tomato"
+    localized_crop = CROP_NAMES_TRANSLATION.get(crop_en, {}).get(lang, crop_en)
+
+    is_spray_favorable = (today_rain_chance < 40) and (wind_kmh < 16.0) and (precip_mm < 0.5)
+    viability_key = "favorable" if is_spray_favorable else "unfavorable"
+    timing_spray_key = "morning" if is_spray_favorable else "postpone"
+
+    # Spray note
+    if today_rain_chance >= 50 or precip_mm > 1.0:
+        spray_note_raw = ADVISORY_I18N["spray_notes"]["rain_risk"].get(lang, ADVISORY_I18N["spray_notes"]["rain_risk"]["en"])
+    elif wind_kmh >= 16.0:
+        tmpl = ADVISORY_I18N["spray_notes"]["wind_risk"].get(lang, ADVISORY_I18N["spray_notes"]["wind_risk"]["en"])
+        spray_note_raw = tmpl.replace("{wind_kmh}", str(round(wind_kmh, 1)))
+    else:
+        spray_note_raw = ADVISORY_I18N["spray_notes"]["clear"].get(lang, ADVISORY_I18N["spray_notes"]["clear"]["en"])
+
+    badge_spray = ADVISORY_I18N["badges"][viability_key].get(lang, ADVISORY_I18N["badges"][viability_key]["en"])
+    timing_spray = ADVISORY_I18N["timings"][timing_spray_key].get(lang, ADVISORY_I18N["timings"][timing_spray_key]["en"])
+
+    # Foliar detail
+    foliar_tmpl = ADVISORY_I18N["details"]["foliar_spray"].get(lang, ADVISORY_I18N["details"]["foliar_spray"]["en"])
+    foliar_detail = foliar_tmpl.replace("{humidity_pct}", str(int(humidity_pct))).replace("{spray_viability}", badge_spray).replace("{spray_note}", spray_note_raw)
+
+    # Foliar title & category
+    foliar_cat = ADVISORY_I18N["categories"]["foliar_spray"].get(lang, ADVISORY_I18N["categories"]["foliar_spray"]["en"])
+    foliar_title = ADVISORY_I18N["titles"]["foliar_spray"].get(lang, ADVISORY_I18N["titles"]["foliar_spray"]["en"]).replace("{crop}", localized_crop)
+
+    # Irrigation
+    irrig_cat = ADVISORY_I18N["categories"]["irrigation"].get(lang, ADVISORY_I18N["categories"]["irrigation"]["en"])
+    irrig_title = ADVISORY_I18N["titles"]["irrigation"].get(lang, ADVISORY_I18N["titles"]["irrigation"]["en"])
+    irrig_badge = ADVISORY_I18N["badges"]["water_management"].get(lang, ADVISORY_I18N["badges"]["water_management"]["en"])
+    irrig_timing = ADVISORY_I18N["timings"]["immediate"].get(lang, ADVISORY_I18N["timings"]["immediate"]["en"])
+
+    if today_rain_chance >= 45:
+        irrig_tmpl = ADVISORY_I18N["details"]["irrigation_rain"].get(lang, ADVISORY_I18N["details"]["irrigation_rain"]["en"])
+    else:
+        irrig_tmpl = ADVISORY_I18N["details"]["irrigation_dry"].get(lang, ADVISORY_I18N["details"]["irrigation_dry"]["en"])
+    irrig_detail = irrig_tmpl.replace("{today_rain_chance}", str(int(today_rain_chance)))
+
+    # Scouting
+    scout_cat = ADVISORY_I18N["categories"]["scouting"].get(lang, ADVISORY_I18N["categories"]["scouting"]["en"])
+    scout_title = ADVISORY_I18N["titles"]["scouting"].get(lang, ADVISORY_I18N["titles"]["scouting"]["en"]).replace("{crop}", localized_crop)
+    scout_badge = ADVISORY_I18N["badges"]["cultural_practice"].get(lang, ADVISORY_I18N["badges"]["cultural_practice"]["en"])
+    scout_timing = ADVISORY_I18N["timings"]["daily"].get(lang, ADVISORY_I18N["timings"]["daily"]["en"])
+    scout_detail = ADVISORY_I18N["details"]["scouting"].get(lang, ADVISORY_I18N["details"]["scouting"]["en"])
+
+    return [
+        {
+            "advisory_type": "foliar_spray",
+            "category_code": "foliar_spray",
+            "status_code": viability_key,
+            "timing_code": timing_spray_key,
+            "category": foliar_cat,
+            "icon": "shield",
+            "title": foliar_title,
+            "detail": foliar_detail,
+            "badge": badge_spray,
+            "timing": timing_spray
+        },
+        {
+            "advisory_type": "irrigation",
+            "category_code": "irrigation",
+            "status_code": "water_management",
+            "timing_code": "immediate",
+            "category": irrig_cat,
+            "icon": "droplet",
+            "title": irrig_title,
+            "detail": irrig_detail,
+            "badge": irrig_badge,
+            "timing": irrig_timing
+        },
+        {
+            "advisory_type": "scouting",
+            "category_code": "scouting",
+            "status_code": "cultural_practice",
+            "timing_code": "daily",
+            "category": scout_cat,
+            "icon": "eye",
+            "title": scout_title,
+            "detail": scout_detail,
+            "badge": scout_badge,
+            "timing": scout_timing
+        }
+    ]
+
 @router.get("")
 def get_live_weather(
     district: Optional[str] = Query(None, description="District key or city name"),
@@ -468,6 +767,10 @@ def get_live_weather(
     for i in range(start_idx, min(start_idx + 12, len(hourly_times))):
         h_code = hourly_codes[i] if i < len(hourly_codes) else 0
         h_cond = WMO_CODE_MAP.get(h_code, {"code": "partly_cloudy", "name": "Partly Cloudy"})
+        h_localized = (
+            WEATHER_TRANSLATIONS.get(h_cond["code"], {}).get(user_lang)
+            or h_cond["name"]
+        )
         hourly_list.append({
             "time": hourly_times[i][-5:] if len(hourly_times[i]) >= 5 else hourly_times[i],
             "full_time": hourly_times[i],
@@ -475,7 +778,7 @@ def get_live_weather(
             "humidity_pct": hourly_humidity[i] if i < len(hourly_humidity) else humidity_pct,
             "rain_chance_pct": hourly_rain_prob[i] if i < len(hourly_rain_prob) else 0,
             "condition_code": h_cond["code"],
-            "condition_name": h_cond["name"]
+            "condition_name": h_localized
         })
 
     # 7-day daily forecast list
@@ -483,6 +786,10 @@ def get_live_weather(
     for d in range(min(7, len(daily_times))):
         d_code = daily_codes[d] if d < len(daily_codes) else 0
         d_cond = WMO_CODE_MAP.get(d_code, {"code": "partly_cloudy", "name": "Partly Cloudy"})
+        d_localized = (
+            WEATHER_TRANSLATIONS.get(d_cond["code"], {}).get(user_lang)
+            or d_cond["name"]
+        )
         try:
             dt = datetime.strptime(daily_times[d], "%Y-%m-%d")
             day_name = dt.strftime("%a")
@@ -497,7 +804,7 @@ def get_live_weather(
             "rain_sum_mm": round(daily_rain_sum[d], 1) if d < len(daily_rain_sum) else 0.0,
             "rain_chance_pct": daily_rain_prob[d] if d < len(daily_rain_prob) else 0,
             "condition_code": d_cond["code"],
-            "condition_name": d_cond["name"]
+            "condition_name": d_localized
         })
 
     # Agricultural guidance (weather & crop informed)
@@ -512,44 +819,7 @@ def get_live_weather(
     else:
         spray_note = "Clear spray window open. Apply during early morning or calm twilight hours."
 
-    suggestions = [
-        {
-            "category": "Foliar Spray & Crop Protection",
-            "icon": "shield",
-            "title": f"Foliar Protection for {crop_name}",
-            "detail": (
-                f"Current humidity is {humidity_pct}%. When humidity stays above 75%, spore germination risks increase. "
-                f"Spray viability status: {spray_viability}. {spray_note}"
-            ),
-            "badge": spray_viability,
-            "timing": "Morning (6:30 AM – 9:00 AM)" if is_spray_favorable else "Postpone Spraying"
-        },
-        {
-            "category": "Irrigation Calibration",
-            "icon": "droplet",
-            "title": "Soil Moisture & Irrigation Scheduling",
-            "detail": (
-                f"Today's rain probability is {today_rain_chance}%. If rain exceeds 5mm, suspend drip irrigation "
-                f"for 24 hours to prevent root waterlogging and nutrient leaching."
-                if today_rain_chance >= 45 else
-                f"Low precipitation probability ({today_rain_chance}%). Maintain regular irrigation cycles. "
-                "Early morning watering minimizes evaporation loss."
-            ),
-            "badge": "Water Management",
-            "timing": "Immediate Action"
-        },
-        {
-            "category": "Field Scouting & Monitoring",
-            "icon": "eye",
-            "title": f"Canopy Inspection for {crop_name}",
-            "detail": (
-                "Scout lower leaf canopy and soil-adjacent leaves for initial signs of fungal leaf spots or water-soaked lesions. "
-                "Pruning senescent foliage improves airflow across crop rows."
-            ),
-            "badge": "Cultural Practice",
-            "timing": "Daily Walk"
-        }
-    ]
+    suggestions = generate_multilingual_advisories(crop_name, user_lang, humidity_pct, wind_kmh, today_rain_chance, precip_mm)
 
     regional_districts = [
         {"id": k, "name": v["name"], "state": v["state"], "lat": v["lat"], "lng": v["lng"]}

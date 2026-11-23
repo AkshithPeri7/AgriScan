@@ -15,8 +15,13 @@ from app.services.treatment_localizer import (
     CROP_NAMES_TRANSLATION,
     HEALTHY_DISEASE_NAMES,
     HEALTHY_LATIN_NAMES,
-    DISEASE_LOCALIZED_DATA
+    DISEASE_LOCALIZED_DATA,
+    SEVERITY_LABEL_TRANSLATIONS,
+    localize_diagnosis_result
 )
+
+# In-memory fast cache for localized scan items: (scan_id, lang) -> dict
+_HISTORY_ITEM_CACHE: Dict[tuple, Dict[str, Any]] = {}
 
 def extract_safe_diagnosis_data(notes_str: Optional[str]) -> tuple[Optional[Dict[str, Any]], Optional[str]]:
     """
@@ -129,14 +134,49 @@ def localize_scan_item(item: ScanHistoryItem, lang: str) -> ScanHistoryItem:
     code = lang.lower()
     crop = item.crop_name
     localized_crop = CROP_NAMES_TRANSLATION.get(crop, {}).get(code, crop)
-    if item.severity == "Healthy":
-        tmpl = HEALTHY_DISEASE_NAMES.get(code, HEALTHY_DISEASE_NAMES["en"])
-        item.disease_name = tmpl.replace("{crop}", localized_crop)
-        item.latin_name = HEALTHY_LATIN_NAMES.get(code, HEALTHY_LATIN_NAMES["en"])
+    item.crop_name = localized_crop
+
+    # Localize visual severity label
+    vis_grade = str(item.visual_severity_grade or "")
+    for g_key in ["0/4", "1/4", "2/4", "3/4", "4/4"]:
+        if g_key in vis_grade or g_key in str(item.visual_severity_label or ""):
+            item.visual_severity_label = SEVERITY_LABEL_TRANSLATIONS.get(g_key, {}).get(code, item.visual_severity_label)
+            break
+    if item.scan_target == "soil":
+        item.visual_severity_label = SEVERITY_LABEL_TRANSLATIONS.get("soil_check", {}).get(code, item.visual_severity_label)
+
+    # Localize full diagnosis_data if present
+    if item.diagnosis_data and isinstance(item.diagnosis_data, dict):
+        try:
+            localized_diag = localize_diagnosis_result(dict(item.diagnosis_data), lang=code)
+            item.diagnosis_data = localized_diag
+            if localized_diag.get("disease_name"):
+                item.disease_name = localized_diag["disease_name"]
+            if localized_diag.get("latin_name"):
+                item.latin_name = localized_diag["latin_name"]
+            if localized_diag.get("visual_severity_label"):
+                item.visual_severity_label = localized_diag["visual_severity_label"]
+
+            # Extract localized summary observation
+            obs = localized_diag.get("image_observations")
+            if isinstance(obs, list) and len(obs) > 0:
+                item.summary_observation = str(obs[0])
+                item.notes = str(obs[0])
+            elif localized_diag.get("provisional_notes"):
+                item.summary_observation = str(localized_diag["provisional_notes"])
+                item.notes = str(localized_diag["provisional_notes"])
+        except Exception:
+            pass
     else:
-        data_crop = DISEASE_LOCALIZED_DATA.get(crop, {})
-        if "disease_name" in data_crop and code in data_crop["disease_name"]:
-            item.disease_name = data_crop["disease_name"][code]
+        # Fallback if no diagnosis_data
+        if item.severity == "Healthy":
+            tmpl = HEALTHY_DISEASE_NAMES.get(code, HEALTHY_DISEASE_NAMES["en"])
+            item.disease_name = tmpl.replace("{crop}", localized_crop)
+            item.latin_name = HEALTHY_LATIN_NAMES.get(code, HEALTHY_LATIN_NAMES["en"])
+        else:
+            data_crop = DISEASE_LOCALIZED_DATA.get(crop, {})
+            if "disease_name" in data_crop and code in data_crop["disease_name"]:
+                item.disease_name = data_crop["disease_name"][code]
     return item
 
 @router.get("/history", response_model=List[ScanHistoryItem])

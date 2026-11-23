@@ -192,7 +192,7 @@ export default function Diagnose() {
             {t.no_diagnosis_yet || 'No Active Crop Scan'}
           </h2>
           <p style={{ color: 'var(--ink-secondary)', maxWidth: '460px', margin: '0 auto 24px auto', lineHeight: 1.5 }}>
-            {t.no_diagnosis_desc || 'Take or upload a clear photo of a crop leaf or farm soil to receive a verified visual AI pathology assessment.'}
+            {t.no_diagnosis_desc || 'Take or upload a clear photo of a crop leaf or farm soil to receive an AI-assisted visual crop assessment.'}
           </p>
           <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' }}>
             <button className="btn-primary" onClick={() => navigate('/scan')}>
@@ -226,7 +226,7 @@ export default function Diagnose() {
           </p>
           {diagnosis.care?.immediate_steps?.length > 0 && (
             <div style={{ textAlign: 'left', maxWidth: '480px', margin: '0 auto 24px auto', background: 'var(--bg-subtle)', padding: '14px 18px', borderRadius: '8px' }}>
-              <strong style={{ fontSize: '0.85rem', color: 'var(--ink-primary)' }}>Tips for accurate scan:</strong>
+              <strong style={{ fontSize: '0.85rem', color: 'var(--ink-primary)' }}>{t.tips_for_accurate_scan || 'Tips for accurate scan:'}</strong>
               <ul style={{ margin: '8px 0 0 18px', padding: 0, fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>
                 {diagnosis.care.immediate_steps.map((step, idx) => (
                   <li key={idx} style={{ marginBottom: '4px' }}>{step}</li>
@@ -778,7 +778,7 @@ export default function Diagnose() {
 
             {/* Farmer Action CTAs */}
             <div className="diagnose-actions-card card">
-              <h4 className="actions-title">Soil Health &amp; Next Steps</h4>
+              <h4 className="actions-title">{t.soil_health_next_steps || 'Soil Health & Next Steps'}</h4>
               <div className="actions-grid">
                 <button className="btn-primary dealer-action-btn" onClick={() => navigate('/locate')}>
                   <MapPin size={18} />

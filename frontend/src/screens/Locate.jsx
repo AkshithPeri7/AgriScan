@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import { fetchNearbyDealers } from '../api/client';
+import { getLocalizedDealerType } from '../utils/localizedData';
 import {
   MapPin,
   Phone,
@@ -209,7 +210,7 @@ function computeHaversineDistance(lat1, lon1, lat2, lon2) {
 }
 
 export default function Locate() {
-  const { t, userLocation, setUserLocation } = useApp();
+  const { t, selectedLang, userLocation, setUserLocation } = useApp();
 
   const [dealers, setDealers] = useState(() => {
     return ACCURATE_SEED_DEALERS.map((d) => ({
@@ -338,7 +339,7 @@ export default function Locate() {
       L.marker([userLocation.lat, userLocation.lng], { icon: userIcon })
         .bindPopup(`
           <div style="font-family: sans-serif; font-size: 12px; padding: 4px;">
-            <strong style="color: #2F421D;">📍 Your Field Location</strong><br/>
+            <strong style="color: #2F421D;">📍 ${t.your_field_location || 'Your Field Location'}</strong><br/>
             <span>Lat: ${userLocation.lat.toFixed(4)}, Lng: ${userLocation.lng.toFixed(4)}</span>
           </div>
         `)
@@ -361,15 +362,21 @@ export default function Locate() {
 
         const directionsUrl = getGoogleMapsDirectionsUrl(dealer.lat, dealer.lng);
 
+        const callText = t.locate_call || 'Call';
+        const dirText = t.locate_directions || 'Get Directions';
+        const distText = t.distance_label || 'Distance';
+        const kmText = t.unit_km || 'km';
+        const localizedType = getLocalizedDealerType(dealer.dealer_type, selectedLang);
+
         const popupContent = `
           <div style="font-family: system-ui, -apple-system, sans-serif; min-width: 220px; padding: 4px;">
             <strong style="color: #22301C; font-size: 14px; display: block; margin-bottom: 3px; font-weight: 700;">${dealer.name}</strong>
-            <span style="font-size: 11px; color: ${pinColor}; font-weight: 700; display: block; margin-bottom: 6px; text-transform: uppercase;">${dealer.dealer_type}</span>
+            <span style="font-size: 11px; color: ${pinColor}; font-weight: 700; display: block; margin-bottom: 6px; text-transform: uppercase;">${localizedType}</span>
             <p style="font-size: 12px; color: #4A5B42; margin-bottom: 6px; line-height: 1.3;">${dealer.address}, ${dealer.district}</p>
-            <div style="font-size: 11px; color: #6E7D66; margin-bottom: 10px;">Distance: <strong>${dealer.distance_km || 0} km</strong></div>
+            <div style="font-size: 11px; color: #6E7D66; margin-bottom: 10px;">${distText}: <strong>${dealer.distance_km || 0} ${kmText}</strong></div>
             <div style="display: flex; gap: 8px;">
-              <a href="tel:${dealer.phone}" style="background: #E2E8D7; color: #22301C; padding: 6px 10px; border-radius: 6px; font-size: 11px; text-decoration: none; font-weight: 700; flex: 1; text-align: center;">📞 Call</a>
-              <a href="${directionsUrl}" target="_blank" rel="noopener noreferrer" style="background: #3F5828; color: #FFF; padding: 6px 12px; border-radius: 6px; font-size: 11px; text-decoration: none; font-weight: 700; flex: 1.4; text-align: center;">🧭 Get Directions</a>
+              <a href="tel:${dealer.phone}" style="background: #E2E8D7; color: #22301C; padding: 6px 10px; border-radius: 6px; font-size: 11px; text-decoration: none; font-weight: 700; flex: 1; text-align: center;">📞 ${callText}</a>
+              <a href="${directionsUrl}" target="_blank" rel="noopener noreferrer" style="background: #3F5828; color: #FFF; padding: 6px 12px; border-radius: 6px; font-size: 11px; text-decoration: none; font-weight: 700; flex: 1.4; text-align: center;">🧭 ${dirText}</a>
             </div>
           </div>
         `;
@@ -422,7 +429,7 @@ export default function Locate() {
   });
 
   return (
-    <div className="locate-screen container">
+    <div className="locate-screen">
       {/* Screen Header */}
       <div className="locate-header">
         <h2 className="locate-title">{t.locate_title || 'Agro-Dealer & RSK Locator'}</h2>
@@ -527,18 +534,14 @@ export default function Locate() {
                             }`}
                           >
                             <Building2 size={12} />
-                            {isRSK
-                              ? (t.rsk_center || 'Raitha Seva Kendra')
-                              : isKVK
-                              ? (t.kvk_center || 'Krishi Vigyan Kendra')
-                              : (t.certified_dealer || 'Certified Agro-Dealer')}
+                            {getLocalizedDealerType(dealer.dealer_type, selectedLang)}
                           </span>
                           <h4 className="dealer-name">{dealer.name}</h4>
                         </div>
 
                         <div className="dealer-distance-badge">
                           <MapPin size={12} />
-                          <span>{dealer.distance_km} km</span>
+                          <span>{dealer.distance_km} {t.unit_km || 'km'}</span>
                         </div>
                       </div>
 
@@ -570,7 +573,7 @@ export default function Locate() {
               </div>
             ) : (
               <div className="no-dealers-card card">
-                <p>No agricultural input dealers found in this range. Try expanding search radius to 200 km.</p>
+                <p>{t.no_dealers_found || 'No agricultural input dealers found in this range. Try expanding search radius to 200 km.'}</p>
               </div>
             )}
           </div>

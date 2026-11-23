@@ -1,6 +1,13 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import { fetchWeatherUpdates } from '../api/client';
+import {
+  getLocalizedSprayStatus,
+  getLocalizedSprayWindowNote,
+  getLocalizedAdvisory,
+  getLocalizedWeatherMetric,
+  getCropLocalizedName
+} from '../utils/localizedData';
 import SpeechButton from '../components/SpeechButton';
 import {
   CloudSun,
@@ -424,10 +431,10 @@ export default function Updates() {
                 </span>
                 <div className="weather-temp-meta">
                   <span className="weather-temp-sub">
-                    Feels like {weatherData.current?.feels_like_c != null ? `${Math.round(weatherData.current.feels_like_c)}°C` : '--'}
+                    {t.feels_like || 'Feels like'} {weatherData.current?.feels_like_c != null ? `${Math.round(weatherData.current.feels_like_c)}°C` : '--'}
                   </span>
                   <span className="weather-temp-range">
-                    High: {weatherData.current?.temp_high_c != null ? `${weatherData.current.temp_high_c}°C` : '--'} • Low: {weatherData.current?.temp_low_c != null ? `${weatherData.current.temp_low_c}°C` : '--'}
+                    {t.weather_high || 'High'}: {weatherData.current?.temp_high_c != null ? `${weatherData.current.temp_high_c}°C` : '--'} • {t.weather_low || 'Low'}: {weatherData.current?.temp_low_c != null ? `${weatherData.current.temp_low_c}°C` : '--'}
                   </span>
                 </div>
               </div>
@@ -468,7 +475,7 @@ export default function Updates() {
 
               <div className={`status-pill ${weatherData.rain_forecast?.spray_viability === 'Favorable' ? 'success' : 'warning'}`}>
                 <ShieldAlert size={14} />
-                <span>Spray Window: {weatherData.rain_forecast?.spray_viability || 'Favorable'}</span>
+                <span>{t.spray_window_title || 'Spray Window'}: {getLocalizedSprayStatus(weatherData.rain_forecast?.spray_viability, selectedLang)}</span>
               </div>
             </div>
           </section>
@@ -498,11 +505,11 @@ export default function Updates() {
                 </div>
 
                 <p className="metric-subtext">
-                  <strong>Expected Rain:</strong> {weatherData.rain_forecast?.expected_amount_mm ?? 0} mm
+                  <strong>{t.expected_rain || 'Expected Rain'}:</strong> {weatherData.rain_forecast?.expected_amount_mm ?? 0} mm
                 </p>
                 <div className={`metric-tag ${(weatherData.rain_forecast?.chance_pct ?? 0) >= 40 ? 'warning' : 'success'}`}>
                   <Clock size={12} />
-                  <span>{weatherData.rain_forecast?.spray_window_note || 'Inspect canopy moisture.'}</span>
+                  <span>{getLocalizedSprayWindowNote(weatherData.rain_forecast?.chance_pct, weatherData.current?.wind_kmh, selectedLang) || weatherData.rain_forecast?.spray_window_note || 'Inspect canopy moisture.'}</span>
                 </div>
               </div>
             </div>
@@ -530,14 +537,14 @@ export default function Updates() {
                 </div>
 
                 <p className="metric-subtext">
-                  <strong>Dew Point:</strong> {weatherData.current?.dew_point_c ?? '--'}°C
+                  <strong>{getLocalizedWeatherMetric('dew_point', selectedLang) || 'Dew Point'}:</strong> {weatherData.current?.dew_point_c ?? '--'}°C
                 </p>
                 <div className={`metric-tag ${(weatherData.current?.humidity_pct ?? 0) >= 75 ? 'danger' : 'info'}`}>
                   <ShieldAlert size={12} />
                   <span>
                     {(weatherData.current?.humidity_pct ?? 0) >= 75
-                      ? 'High Fungal Spore Pressure (>75% RH)'
-                      : 'Moderate / Dry Foliar Microclimate'}
+                      ? (getLocalizedWeatherMetric('high_fungal_risk', selectedLang) || 'High Fungal Spore Pressure (>75% RH)')
+                      : (getLocalizedWeatherMetric('moderate_dry_foliar', selectedLang) || 'Moderate / Dry Foliar Microclimate')}
                   </span>
                 </div>
               </div>
@@ -549,7 +556,7 @@ export default function Updates() {
                 <div className="metric-icon-box wind">
                   <Wind size={20} />
                 </div>
-                <span className="metric-title">Wind & Spray Drift</span>
+                <span className="metric-title">{getLocalizedWeatherMetric('wind_drift_title', selectedLang) || 'Wind & Spray Drift'}</span>
               </div>
 
               <div className="metric-body">
@@ -566,11 +573,11 @@ export default function Updates() {
                 </div>
 
                 <p className="metric-subtext">
-                  <strong>Direction:</strong> {weatherData.current?.wind_direction || 'Calm'} • Pressure: {weatherData.current?.pressure_hpa ?? 1013} hPa
+                  <strong>{getLocalizedWeatherMetric('direction_label', selectedLang) || 'Direction'}:</strong> {weatherData.current?.wind_direction || 'Calm'} • Pressure: {weatherData.current?.pressure_hpa ?? 1013} hPa
                 </p>
                 <div className={`metric-tag ${(weatherData.current?.wind_kmh ?? 0) > 15 ? 'warning' : 'success'}`}>
                   <Compass size={12} />
-                  <span>{(weatherData.current?.wind_kmh ?? 0) > 15 ? 'Drift Caution (>15 km/h)' : 'Calm / Safe for Application'}</span>
+                  <span>{(weatherData.current?.wind_kmh ?? 0) > 15 ? (getLocalizedWeatherMetric('drift_caution', selectedLang) || 'Drift Caution (>15 km/h)') : (getLocalizedWeatherMetric('safe_application', selectedLang) || 'Calm / Safe for Application')}</span>
                 </div>
               </div>
             </div>
@@ -581,7 +588,7 @@ export default function Updates() {
                 <div className="metric-icon-box soil">
                   <Gauge size={20} />
                 </div>
-                <span className="metric-title">Solar & UV Intensity</span>
+                <span className="metric-title">{getLocalizedWeatherMetric('solar_uv_title', selectedLang) || 'Solar & UV Intensity'}</span>
               </div>
 
               <div className="metric-body">
@@ -598,11 +605,11 @@ export default function Updates() {
                 </div>
 
                 <p className="metric-subtext">
-                  <strong>Solar Intensity:</strong> {(weatherData.current?.uv_index ?? 0) >= 8 ? 'Very High' : ((weatherData.current?.uv_index ?? 0) >= 6 ? 'High' : 'Moderate')}
+                  <strong>{getLocalizedWeatherMetric('solar_intensity_label', selectedLang) || 'Solar Intensity'}:</strong> {(weatherData.current?.uv_index ?? 0) >= 8 ? 'Very High' : ((weatherData.current?.uv_index ?? 0) >= 6 ? 'High' : 'Moderate')}
                 </p>
                 <div className="metric-tag success">
                   <CheckCircle2 size={12} />
-                  <span>Adequate Photosynthetic Radiation</span>
+                  <span>{getLocalizedWeatherMetric('adequate_radiation', selectedLang) || 'Adequate Photosynthetic Radiation'}</span>
                 </div>
               </div>
             </div>
@@ -671,29 +678,39 @@ export default function Updates() {
               <div className="section-title-left">
                 <Sparkles size={20} className="text-leaf" />
                 <h2 className="section-heading">
-                  {t.general_advisory_heading || 'General Agricultural Weather Advisory for'} {activeCrop}
+                  {t.general_advisory_heading || 'General Agricultural Weather Advisory for'} {getCropLocalizedName(activeCrop, selectedLang)}
                 </h2>
               </div>
               <span className="section-badge-tip">{t.field_guidance || 'Field Guidance'}</span>
             </div>
 
             <div className="suggestions-grid">
-              {(weatherData.suggestions || []).map((sug, idx) => (
-                <div key={idx} className="suggestion-card card">
-                  <div className="suggestion-card-top">
-                    <span className="suggestion-category">{sug.category}</span>
-                    <span className="suggestion-pill">{sug.badge}</span>
-                  </div>
+              {(weatherData.suggestions || []).map((sug, idx) => {
+                const localizedSug = getLocalizedAdvisory(
+                  sug,
+                  selectedLang,
+                  activeCrop,
+                  weatherData.current?.humidity_pct,
+                  weatherData.rain_forecast?.chance_pct
+                );
 
-                  <h3 className="suggestion-title">{sug.title}</h3>
-                  <p className="suggestion-detail">{sug.detail}</p>
+                return (
+                  <div key={idx} className="suggestion-card card">
+                    <div className="suggestion-card-top">
+                      <span className="suggestion-category">{localizedSug.category}</span>
+                      <span className="suggestion-pill">{localizedSug.badge}</span>
+                    </div>
 
-                  <div className="suggestion-footer">
-                    <Clock size={14} className="text-leaf" />
-                    <span className="suggestion-timing">Timing: <strong>{sug.timing}</strong></span>
+                    <h3 className="suggestion-title">{localizedSug.title}</h3>
+                    <p className="suggestion-detail">{localizedSug.detail}</p>
+
+                    <div className="suggestion-footer">
+                      <Clock size={14} className="text-leaf" />
+                      <span className="suggestion-timing">{t.timing_label || 'Timing'}: <strong>{localizedSug.timing}</strong></span>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
 

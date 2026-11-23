@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { diagnoseCrop } from '../api/client';
 import { getCropDisplayName } from '../utils/cropNames';
+import { getLocalizedSampleLeaf } from '../utils/localizedData';
 import {
   Camera,
   Upload,
@@ -17,11 +18,11 @@ import './Scan.css';
 
 // Pre-packaged realistic sample leaves (as data URLs/SVG leaves) for quick instant testing
 const SAMPLE_LEAVES = [
-  { name: 'Tomato Leaf (Healthy)', crop: 'Tomato', color: '#2E8B57', spots: 'none', isHealthy: true },
-  { name: 'Tomato Leaf (Blight)', crop: 'Tomato', color: '#889966', spots: 'dark necrotic circles' },
-  { name: 'Potato Leaf (Late Blight)', crop: 'Potato', color: '#6B8E23', spots: 'water-soaked lesions' },
-  { name: 'Maize Leaf (Turcicum)', crop: 'Maize', color: '#9ACD32', spots: 'cigar-shaped brown streaks' },
-  { name: 'Chilli Leaf (Anthracnose)', crop: 'Chilli', color: '#556B2F', spots: 'circular sunken acervuli' }
+  { id: 'tomato_healthy', name: 'Tomato Leaf (Healthy)', crop: 'Tomato', color: '#2E8B57', spots: 'none', isHealthy: true },
+  { id: 'tomato_blight', name: 'Tomato Leaf (Blight)', crop: 'Tomato', color: '#889966', spots: 'dark necrotic circles' },
+  { id: 'potato_late_blight', name: 'Potato Leaf (Late Blight)', crop: 'Potato', color: '#6B8E23', spots: 'water-soaked lesions' },
+  { id: 'maize_turcicum', name: 'Maize Leaf (Turcicum)', crop: 'Maize', color: '#9ACD32', spots: 'cigar-shaped brown streaks' },
+  { id: 'chilli_anthracnose', name: 'Chilli Leaf (Anthracnose)', crop: 'Chilli', color: '#556B2F', spots: 'circular sunken acervuli' }
 ];
 
 export default function Scan() {
@@ -618,7 +619,7 @@ export default function Scan() {
               onClick={() => handlePickSampleLeaf(sample)}
             >
               <span className="sample-chip-dot" style={{ backgroundColor: sample.color }} />
-              <span>{sample.name}</span>
+              <span>{getLocalizedSampleLeaf(sample.id || sample.name, selectedLang)}</span>
             </button>
           ))}
         </div>

@@ -4,6 +4,15 @@ import { useApp } from '../context/AppContext';
 import { fetchCropRecommendations } from '../api/client';
 import { speakTextUniversal, stopAllSpeech } from '../utils/speech';
 import {
+  getLocalizedState,
+  getLocalizedDistrict,
+  getLocalizedSoilTexture,
+  getLocalizedMonth,
+  getLocalizedSeason,
+  getLocalizedWaterAvailability,
+  getLocalizedCropField
+} from '../utils/localizedData';
+import {
   Compass,
   Droplets,
   Calendar,
@@ -262,7 +271,7 @@ export default function CropPlanner() {
               >
                 {INDIAN_STATES.map((s) => (
                   <option key={s} value={s}>
-                    {s}
+                    {getLocalizedState(s, selectedLang)}
                   </option>
                 ))}
               </select>
@@ -278,7 +287,7 @@ export default function CropPlanner() {
               >
                 {(DISTRICTS_MAP[selectedState] || [selectedDistrict]).map((d) => (
                   <option key={d} value={d}>
-                    {d}
+                    {getLocalizedDistrict(d, selectedLang)}
                   </option>
                 ))}
               </select>
@@ -299,20 +308,20 @@ export default function CropPlanner() {
               >
                 {TEXTURE_OPTIONS.map((tex) => (
                   <option key={tex} value={tex}>
-                    {tex} Soil
+                    {getLocalizedSoilTexture(tex, selectedLang)}
                   </option>
                 ))}
               </select>
               <span className="form-hint">
-                Need to confirm texture? Use the{' '}
+                {t.need_to_confirm_texture || 'Need to confirm texture? Use the'}{' '}
                 <button
                   type="button"
                   className="inline-link-btn"
                   onClick={() => navigate('/scan')}
                 >
-                  Soil Scan Camera
+                  {t.soil_scan_camera || 'Soil Scan Camera'}
                 </button>{' '}
-                to inspect ground.
+                {t.to_inspect_ground || 'to inspect ground.'}
               </span>
             </div>
 
@@ -331,7 +340,7 @@ export default function CropPlanner() {
               >
                 {MONTHS_LIST.map((m) => (
                   <option key={m.val} value={m.val}>
-                    {m.name}
+                    {getLocalizedMonth(m.val, selectedLang)}
                   </option>
                 ))}
               </select>
@@ -340,7 +349,7 @@ export default function CropPlanner() {
             {/* Season Badge */}
             <div className="season-badge-box">
               <span className="season-badge-label">{t.planner_active_season || 'Active Agricultural Season:'}</span>
-              <strong className="season-badge-value">{currentSeasonLabel}</strong>
+              <strong className="season-badge-value">{getLocalizedSeason(currentMonthObj.season, selectedLang)}</strong>
             </div>
 
             <div className="form-group" style={{ marginTop: '12px' }}>
@@ -353,7 +362,7 @@ export default function CropPlanner() {
               >
                 {WATER_LEVELS.map((w) => (
                   <option key={w.val} value={w.val}>
-                    {w.label}
+                    {getLocalizedWaterAvailability(w.val, selectedLang)}
                   </option>
                 ))}
               </select>
@@ -442,29 +451,37 @@ export default function CropPlanner() {
             {isLoading && (
               <div className="planner-loading-box">
                 <RefreshCw size={32} className="spin-slow text-leaf" />
-                <p>Analyzing soil drainage, thermal units, and ICAR crop calendars...</p>
+                <p>{t.analyzing_soil_drainage || 'Analyzing soil drainage, thermal units, and ICAR crop calendars...'}</p>
               </div>
             )}
 
             {/* Empty State */}
             {!isLoading && displayedCrops.length === 0 && !errorMsg && (
               <div className="planner-empty-box">
-                <p>No crops match the exact criteria. Try adjusting irrigation or sowing window.</p>
+                <p>{t.no_crops_match || 'No crops match the exact criteria. Try adjusting irrigation or sowing window.'}</p>
               </div>
             )}
 
             {/* Crop Cards List */}
             {!isLoading && displayedCrops.length > 0 && (
               <div className="crops-list">
-                {displayedCrops.map((crop) => {
+                {displayedCrops.map((crop, idx) => {
                   const localizedName =
-                    crop.crop_name_multilingual?.[selectedLang] || crop.crop_name;
+                    crop.localized_name ||
+                    crop.crop_name_multilingual?.[selectedLang] ||
+                    crop.crop_name;
                   const showEnglish = localizedName !== crop.crop_name;
                   const isHighMatch = crop.suitability_score >= 85;
                   const isModMatch = crop.suitability_score >= 70 && crop.suitability_score < 85;
+                  const durationVal = crop.growing_duration_days || crop.duration_days;
+                  const cropIdentifier = crop.crop_id || crop.crop_name;
+                  const reasonVal = getLocalizedCropField(cropIdentifier, 'why_suits_soil', selectedLang, crop.why_suits_soil || crop.reason);
+                  const adviceVal = getLocalizedCropField(cropIdentifier, 'soil_prep_advice', selectedLang, crop.soil_prep_advice || crop.agronomic_advice);
+                  const sowingVal = getLocalizedCropField(cropIdentifier, 'sowing_window', selectedLang, crop.sowing_window);
+                  const citationVal = crop.source || crop.citation || 'ICAR / KVK Advisory';
 
                   return (
-                    <div key={crop.crop_id} className="crop-rec-card">
+                    <div key={crop.crop_id || crop.crop_name || idx} className="crop-rec-card">
                       <div className="crop-rec-header">
                         <div className="crop-rec-titles">
                           <strong className="crop-rec-name">{localizedName}</strong>
@@ -479,7 +496,7 @@ export default function CropPlanner() {
                               isHighMatch ? 'badge-high' : isModMatch ? 'badge-moderate' : 'badge-marginal'
                             }`}
                           >
-                            {crop.suitability_score}% Match
+                            {crop.suitability_score}% {t.match_score || 'Match'}
                           </span>
                         </div>
                       </div>
@@ -487,32 +504,40 @@ export default function CropPlanner() {
                       {/* Agronomic Tag Strip */}
                       <div className="crop-tag-strip">
                         <span className="crop-tag">
-                          🗓️ Sowing: <strong>{crop.sowing_window}</strong>
+                          🗓️ {t.tag_sowing || 'Sowing'}: <strong>{sowingVal || crop.sowing_window}</strong>
                         </span>
+                        {durationVal && (
+                          <span className="crop-tag">
+                            ⏱️ {t.tag_duration || 'Duration'}: <strong>{durationVal}</strong>
+                          </span>
+                        )}
                         <span className="crop-tag">
-                          ⏱️ Duration: <strong>{crop.duration_days}</strong>
+                          💧 {t.tag_water || 'Water'}: <strong>{crop.water_requirement}</strong>
                         </span>
-                        <span className="crop-tag">
-                          💧 Water: <strong>{crop.water_requirement}</strong>
-                        </span>
-                        <span className="crop-tag">
-                          🌾 Yield: <strong>{crop.yield_potential}</strong>
-                        </span>
+                        {crop.yield_potential && (
+                          <span className="crop-tag">
+                            🌾 {t.tag_yield || 'Yield'}: <strong>{crop.yield_potential}</strong>
+                          </span>
+                        )}
                       </div>
 
                       {/* Rationale & Advice */}
                       <div className="crop-rationale-block">
-                        <p className="crop-rationale-text">
-                          <strong>Agronomic Fit:</strong> {crop.reason}
-                        </p>
-                        <p className="crop-advice-text">
-                          <strong>Crop Management:</strong> {crop.agronomic_advice}
-                        </p>
+                        {reasonVal && (
+                          <p className="crop-rationale-text">
+                            <strong>{t.agronomic_fit || 'Agronomic Fit'}:</strong> {reasonVal}
+                          </p>
+                        )}
+                        {adviceVal && (
+                          <p className="crop-advice-text">
+                            <strong>{t.crop_management || 'Crop Management'}:</strong> {adviceVal}
+                          </p>
+                        )}
                       </div>
 
                       {/* Citation */}
                       <div className="crop-citation-footer">
-                        <span>🏛️ {crop.citation}</span>
+                        <span>🏛️ {citationVal}</span>
                         <button
                           type="button"
                           className="consult-doctor-btn"
@@ -520,7 +545,7 @@ export default function CropPlanner() {
                           title="Ask AI Agro-Doctor about this crop"
                         >
                           <MessageSquare size={13} />
-                          <span>Ask AI Doctor</span>
+                          <span>{t.ask_ai_doctor || 'Ask AI Doctor'}</span>
                         </button>
                       </div>
                     </div>

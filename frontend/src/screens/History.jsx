@@ -282,8 +282,8 @@ export default function History() {
           <div className="guest-alert-left">
             <User size={20} className="text-leaf" />
             <div>
-              <strong>Using AgriScan as Guest</strong>
-              <p>You are viewing AgriScan in guest mode. Log in or create a farmer account to save and access your field diagnosis history across devices.</p>
+              <strong>{t.guest_mode_alert_title || 'Using AgriScan as Guest'}</strong>
+              <p>{t.guest_mode_alert_text || 'You are viewing AgriScan in guest mode. Log in or create a farmer account to save and access your field diagnosis history across devices.'}</p>
             </div>
           </div>
           <button
@@ -291,7 +291,7 @@ export default function History() {
             className="btn-primary"
             onClick={() => openAuthModal('login')}
           >
-            Log In / Sign Up
+            {t.login_signup_btn || 'Log In / Sign Up'}
           </button>
         </div>
       )}
@@ -320,9 +320,9 @@ export default function History() {
               onChange={(e) => setSortBy(e.target.value)}
               aria-label="Sort reports"
             >
-              <option value="newest">Newest First</option>
-              <option value="oldest">Oldest First</option>
-              <option value="severity">Highest Severity</option>
+              <option value="newest">{t.sort_newest || 'Newest First'}</option>
+              <option value="oldest">{t.sort_oldest || 'Oldest First'}</option>
+              <option value="severity">{t.sort_severity || 'Highest Severity'}</option>
             </select>
           </div>
         </div>
@@ -334,21 +334,21 @@ export default function History() {
             className={`target-pill ${selectedTargetFilter === 'all' ? 'active' : ''}`}
             onClick={() => setSelectedTargetFilter('all')}
           >
-            All Scans ({scans.length})
+            {t.filter_all_scans || 'All Scans'} ({scans.length})
           </button>
           <button
             type="button"
             className={`target-pill ${selectedTargetFilter === 'leaf' ? 'active' : ''}`}
             onClick={() => setSelectedTargetFilter('leaf')}
           >
-            🌿 Crop Foliage ({scans.filter((s) => s.scan_target !== 'soil').length})
+            🌿 {t.filter_crop_foliage || 'Crop Foliage'} ({scans.filter((s) => s.scan_target !== 'soil').length})
           </button>
           <button
             type="button"
             className={`target-pill ${selectedTargetFilter === 'soil' ? 'active' : ''}`}
             onClick={() => setSelectedTargetFilter('soil')}
           >
-            🌱 Farm Soil ({scans.filter((s) => s.scan_target === 'soil').length})
+            🌱 {t.filter_soil_assessments || 'Farm Soil'} ({scans.filter((s) => s.scan_target === 'soil').length})
           </button>
         </div>
 
@@ -472,30 +472,30 @@ export default function History() {
                       type="button"
                       className="btn-card-action view-report-btn"
                       onClick={() => handleOpenReportModal(scan)}
-                      title="View Full Diagnosis Report"
+                      title={t.view_full_report || "View Full Diagnosis Report"}
                     >
                       <FileText size={14} />
-                      <span>View Full Report</span>
+                      <span>{t.view_full_report || 'View Full Report'}</span>
                     </button>
 
                     <button
                       type="button"
                       className="btn-card-action guidance-btn"
                       onClick={() => handleCareGuidance(scan)}
-                      title="Open in Care Guidance screen"
+                      title={t.care_guidance || "Open in Care Guidance screen"}
                     >
                       <Stethoscope size={14} />
-                      <span>Care Guidance</span>
+                      <span>{t.care_guidance || 'Care Guidance'}</span>
                     </button>
 
                     <button
                       type="button"
                       className="btn-card-action print-btn"
                       onClick={() => handlePrintSlip(scan)}
-                      title="Print Official Prescription Slip"
+                      title={t.print_slip || "Print Official Prescription Slip"}
                     >
                       <Printer size={14} />
-                      <span>Print Slip</span>
+                      <span>{t.print_slip || 'Print Slip'}</span>
                     </button>
 
                     <button
@@ -503,7 +503,7 @@ export default function History() {
                       className="btn-card-action delete-btn"
                       onClick={() => handleDeleteScan(scan.id)}
                       disabled={deletingId === scan.id}
-                      title="Delete Report"
+                      title={t.delete_report || "Delete Report"}
                     >
                       <Trash2 size={14} />
                     </button>
@@ -517,13 +517,13 @@ export default function History() {
             <FolderOpen size={48} className="empty-icon text-muted" />
             <h3 className="empty-title">
               {isGuest
-                ? 'No scans yet. Scan your first crop to get started.'
-                : 'No diagnosis records found for your account.'}
+                ? (t.no_scans_guest || 'No scans yet. Scan your first crop to get started.')
+                : (t.no_scans_farmer || 'No diagnosis records found for your account.')}
             </h3>
             <p className="empty-desc">
               {isGuest
-                ? 'Capture clear crop leaf or farm soil photos to receive instant AI pathology and organic care recommendations.'
-                : 'When you diagnose a plant leaf or soil patch, your authenticated report will appear here privately.'}
+                ? (t.no_scans_guest_desc || 'Capture clear crop leaf or farm soil photos to receive instant AI pathology and organic care recommendations.')
+                : (t.no_scans_farmer_desc || 'When you diagnose a plant leaf or soil patch, your authenticated report will appear here privately.')}
             </p>
             <button
               type="button"
@@ -531,7 +531,7 @@ export default function History() {
               onClick={() => navigate('/scan')}
             >
               <Sprout size={16} />
-              <span>Start Crop Scan</span>
+              <span>{t.start_crop_scan || 'Start Crop Scan'}</span>
             </button>
           </div>
         )}
@@ -565,19 +565,19 @@ export default function History() {
               {/* Summary Strip */}
               <div className="modal-summary-strip">
                 <div className="summary-item">
-                  <span className="summary-label">Visual Severity</span>
+                  <span className="summary-label">{t.visual_severity_label || 'Visual Severity'}</span>
                   <strong className="summary-value text-leaf">
                     {selectedReport.visual_severity_grade || '0/4'}
                   </strong>
-                  <span className="summary-sub">{selectedReport.visual_severity_label || 'Provisional Assessment'}</span>
+                  <span className="summary-sub">{selectedReport.visual_severity_label || (t.provisional_assessment || 'Provisional Assessment')}</span>
                 </div>
                 <div className="summary-item">
-                  <span className="summary-label">Diagnosis Status</span>
-                  <strong className="summary-value text-green">Truthful Visual AI</strong>
-                  <span className="summary-sub">No unverified confidences</span>
+                  <span className="summary-label">{t.diagnosis_status || 'Diagnosis Status'}</span>
+                  <strong className="summary-value text-green">{t.truthful_visual_ai || 'Truthful Visual AI'}</strong>
+                  <span className="summary-sub">{t.no_unverified_confidences || 'No unverified confidences'}</span>
                 </div>
                 <div className="summary-item">
-                  <span className="summary-label">Date Created</span>
+                  <span className="summary-label">{t.date_created || 'Date Created'}</span>
                   <strong className="summary-value">
                     {new Date(selectedReport.timestamp || Date.now()).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
                   </strong>
@@ -591,7 +591,7 @@ export default function History() {
               {selectedReport.image_observations && selectedReport.image_observations.length > 0 && (
                 <div className="report-section">
                   <h4 className="report-section-title">
-                    <Sparkles size={16} className="text-leaf" /> Observed Visual Symptoms
+                    <Sparkles size={16} className="text-leaf" /> {t.observed_symptoms || 'Observed Visual Symptoms'}
                   </h4>
                   <ul className="observations-list">
                     {selectedReport.image_observations.map((obs, idx) => (
@@ -605,19 +605,19 @@ export default function History() {
               {selectedReport.organic_cures && selectedReport.organic_cures.length > 0 && (
                 <div className="report-section">
                   <h4 className="report-section-title">
-                    <Sprout size={16} className="text-leaf" /> Structured Organic & Cultural Care Plan
+                    <Sprout size={16} className="text-leaf" /> {t.structured_organic_plan || 'Structured Organic & Cultural Care Plan'}
                   </h4>
                   <div className="treatment-steps-stack">
                     {selectedReport.organic_cures.map((cure, idx) => (
                       <div key={idx} className="report-cure-card">
-                        <div className="cure-step-badge">Step {cure.step || idx + 1}</div>
+                        <div className="cure-step-badge">{t.step_label || 'Step'} {cure.step || idx + 1}</div>
                         <div className="cure-content">
                           <h5 className="cure-title">{cure.title || cure.action}</h5>
-                          <p className="cure-action"><strong>Action:</strong> {cure.action}</p>
-                          {cure.dosage && <p className="cure-dosage"><strong>Dosage:</strong> {cure.dosage}</p>}
+                          <p className="cure-action"><strong>{t.action_label || 'Action'}:</strong> {cure.action}</p>
+                          {cure.dosage && <p className="cure-dosage"><strong>{t.dosage_label || 'Dosage'}:</strong> {cure.dosage}</p>}
                           {cure.description && <p className="cure-desc">{cure.description}</p>}
                           {cure.precaution && (
-                            <p className="cure-precaution"><strong>Precaution:</strong> {cure.precaution}</p>
+                            <p className="cure-precaution"><strong>{t.precaution_label || 'Precaution'}:</strong> {cure.precaution}</p>
                           )}
                         </div>
                       </div>
@@ -630,7 +630,7 @@ export default function History() {
               {selectedReport.prevention_tip && (
                 <div className="report-section">
                   <h4 className="report-section-title">
-                    <ShieldCheck size={16} className="text-leaf" /> Prevention & Cultural Management
+                    <ShieldCheck size={16} className="text-leaf" /> {t.prevention_mgmt || 'Prevention & Cultural Management'}
                   </h4>
                   <p className="prevention-text">{selectedReport.prevention_tip}</p>
                 </div>
@@ -640,8 +640,7 @@ export default function History() {
               <div className="report-disclaimer-card">
                 <Info size={18} className="text-gold" />
                 <p>
-                  <strong>Provisional Advisory Notice:</strong> This visual report is provisional based on computer vision morphology. 
-                  Regulated chemical applications should always be verified in person by an agronomist at your nearest Raitha Samparka Kendra (RSK) or KVK.
+                  <strong>{t.provisional_advisory_notice || 'Provisional Advisory Notice:'}</strong> {t.provisional_notice || 'This visual report is provisional based on computer vision morphology. Regulated chemical applications should always be verified in person by an agronomist at your nearest Raitha Samparka Kendra (RSK) or KVK.'}
                 </p>
               </div>
             </div>
@@ -656,7 +655,7 @@ export default function History() {
                 }}
               >
                 <Printer size={15} />
-                <span>Print / Save Assessment Report (PDF)</span>
+                <span>{t.print_save_pdf || 'Print / Save Assessment Report (PDF)'}</span>
               </button>
 
               <button
@@ -668,7 +667,7 @@ export default function History() {
                 }}
               >
                 <Stethoscope size={15} />
-                <span>Open in Diagnosis Screen</span>
+                <span>{t.open_in_diagnosis || 'Open in Diagnosis Screen'}</span>
               </button>
 
               <button
@@ -676,7 +675,7 @@ export default function History() {
                 className="btn-card-action"
                 onClick={() => setSelectedReport(null)}
               >
-                Close
+                {t.close_btn || 'Close'}
               </button>
             </div>
           </div>

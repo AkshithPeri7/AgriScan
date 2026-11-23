@@ -65,7 +65,7 @@ export default function Schemes() {
     let isSubscribed = true;
     setLoading(true);
 
-    fetchGovernmentSchemes(activeCategory, searchQuery)
+    fetchGovernmentSchemes(activeCategory, searchQuery, 'all', selectedLang)
       .then(data => {
         if (isSubscribed) {
           const list = Array.isArray(data) ? data : (data?.schemes || []);
@@ -83,7 +83,7 @@ export default function Schemes() {
     return () => {
       isSubscribed = false;
     };
-  }, [activeCategory, searchQuery]);
+  }, [activeCategory, searchQuery, selectedLang]);
 
   const handleToggleExpand = (id) => {
     setExpandedSchemeId(prev => (prev === id ? null : id));
@@ -213,14 +213,14 @@ export default function Schemes() {
                     className={`estimator-pill ${landCategory === 'small' ? 'selected' : ''}`}
                     onClick={() => setLandCategory('small')}
                   >
-                    Small / Marginal (&lt; 2 Hectares / 5 Acres)
+                    {t.est_small_marginal || 'Small / Marginal (< 2 Hectares / 5 Acres)'}
                   </button>
                   <button
                     type="button"
                     className={`estimator-pill ${landCategory === 'large' ? 'selected' : ''}`}
                     onClick={() => setLandCategory('large')}
                   >
-                    Medium / Large (&gt; 2 Hectares)
+                    {t.est_medium_large || 'Medium / Large (> 2 Hectares)'}
                   </button>
                 </div>
               </div>
@@ -233,14 +233,14 @@ export default function Schemes() {
                     className={`estimator-pill ${farmerSocialCategory === 'general' ? 'selected' : ''}`}
                     onClick={() => setFarmerSocialCategory('general')}
                   >
-                    General Farmer
+                    {t.est_general || 'General Farmer'}
                   </button>
                   <button
                     type="button"
                     className={`estimator-pill ${farmerSocialCategory === 'sc_st_women' ? 'selected' : ''}`}
                     onClick={() => setFarmerSocialCategory('sc_st_women')}
                   >
-                    SC / ST / Women Farmer
+                    {t.est_sc_st_women || 'SC / ST / Women Farmer'}
                   </button>
                 </div>
               </div>
@@ -298,7 +298,7 @@ export default function Schemes() {
               onClick={() => setActiveCategory(cat.id)}
             >
               <span className="cat-icon">{cat.icon}</span>
-              <span className="cat-label">{cat.label}</span>
+              <span className="cat-label">{t['cat_' + cat.id] || cat.label}</span>
             </button>
           ))}
         </div>
@@ -309,13 +309,13 @@ export default function Schemes() {
         {loading ? (
           <div className="schemes-loading-state">
             <div className="loading-spinner" />
-            <p>Loading verified government schemes database...</p>
+            <p>{t.loading_schemes || 'Loading verified government schemes database...'}</p>
           </div>
         ) : schemes.length === 0 ? (
           <div className="schemes-empty-state card">
             <HelpCircle size={40} className="empty-icon" />
-            <h3>No matching government schemes found</h3>
-            <p>Try searching for broader keywords like "subsidy", "sprayer", "water", or "loan".</p>
+            <h3>{t.no_schemes_found || 'No matching government schemes found'}</h3>
+            <p>{t.try_broader_schemes || 'Try searching for broader keywords like "subsidy", "sprayer", "water", or "loan".'}</p>
             <button
               className="btn-secondary"
               onClick={() => {
@@ -323,7 +323,7 @@ export default function Schemes() {
                 setSearchQuery('');
               }}
             >
-              Reset Filters
+              {t.reset_filters || 'Reset Filters'}
             </button>
           </div>
         ) : (

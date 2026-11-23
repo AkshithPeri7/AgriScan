@@ -101,9 +101,9 @@ export default function Settings() {
               <User size={20} />
             </div>
             <div>
-              <h2 className="settings-section-title">Farmer Account & Data Sync</h2>
+              <h2 className="settings-section-title">{t.farmer_account_sync || 'Farmer Account & Data Sync'}</h2>
               <p className="settings-section-desc">
-                Manage your credentials, farm soil specifications, and encrypted diagnosis history.
+                {t.farmer_account_sync_desc || 'Manage your credentials, farm soil specifications, and encrypted diagnosis history.'}
               </p>
             </div>
           </div>
@@ -111,9 +111,9 @@ export default function Settings() {
           {!farmerUser || farmerUser.isGuest ? (
             <div className="settings-account-guest-box">
               <div className="account-guest-details">
-                <span className="guest-badge-pill">Guest Mode</span>
+                <span className="guest-badge-pill">{t.guest_mode_badge || t.guest_badge || 'Guest Mode'}</span>
                 <p className="account-guest-desc">
-                  You are currently using AgriScan as an anonymous guest. Log in or create a farmer account to sync your field history and soil profile to the cloud.
+                  {t.account_guest_desc || 'You are currently using AgriScan as an anonymous guest. Log in or create a farmer account to sync your field history and soil profile to the cloud.'}
                 </p>
               </div>
               <button
@@ -122,7 +122,7 @@ export default function Settings() {
                 onClick={() => openAuthModal('login')}
               >
                 <User size={15} />
-                <span>Log In / Sign Up</span>
+                <span>{t.login_or_signup || 'Log In / Sign Up'}</span>
               </button>
             </div>
           ) : (
@@ -131,7 +131,7 @@ export default function Settings() {
                 <span className="account-logged-avatar">👨‍🌾</span>
                 <div>
                   <h4 className="account-logged-name">{farmerUser.name}</h4>
-                  <span className="account-logged-phone">{farmerUser.phone ? `+91 ${farmerUser.phone}` : 'Verified Account'}</span>
+                  <span className="account-logged-phone">{farmerUser.phone ? `+91 ${farmerUser.phone}` : (t.registered_farmer || 'Registered Farmer')}</span>
                 </div>
               </div>
               <div className="account-logged-actions">
@@ -141,19 +141,19 @@ export default function Settings() {
                   onClick={() => navigate('/profile')}
                 >
                   <User size={14} />
-                  <span>Profile & Farm Details</span>
+                  <span>{t.profile_farm_details || 'Profile & Farm Details'}</span>
                 </button>
                 <button
                   type="button"
                   className="btn-logout-settings"
                   onClick={() => {
-                    if (window.confirm('Are you sure you want to log out?')) {
+                    if (window.confirm(t.logout_confirm || 'Are you sure you want to log out?')) {
                       logoutFarmer();
                     }
                   }}
                 >
                   <LogOut size={14} />
-                  <span>Logout</span>
+                  <span>{t.logout_btn || 'Logout'}</span>
                 </button>
               </div>
             </div>
@@ -179,6 +179,8 @@ export default function Settings() {
           <div className="theme-grid-options">
             {appThemes.map((th) => {
               const isSelected = themeMode === th.id;
+              const localizedThemeName = t[`theme_${th.id}_name`] || th.name;
+              const localizedThemeDesc = t[`theme_${th.id}_desc`] || th.desc;
               return (
                 <div
                   key={th.id}
@@ -190,8 +192,8 @@ export default function Settings() {
                   <div className="theme-card-left">
                     <span className="theme-card-icon">{th.icon}</span>
                     <div>
-                      <strong className="theme-card-name">{th.name}</strong>
-                      <p className="theme-card-desc">{th.desc}</p>
+                      <strong className="theme-card-name">{localizedThemeName}</strong>
+                      <p className="theme-card-desc">{localizedThemeDesc}</p>
                     </div>
                   </div>
                   {isSelected && (
@@ -271,29 +273,29 @@ export default function Settings() {
               <Smartphone size={20} />
             </div>
             <div>
-              <h2 className="settings-section-title">About AgriScan</h2>
+              <h2 className="settings-section-title">{t.about_agriscan || 'About AgriScan'}</h2>
               <p className="settings-section-desc">
-                VTU 5th-Semester Computer Science & Engineering Mini Project.
+                {t.about_agriscan_desc || 'VTU 5th-Semester Computer Science & Engineering Mini Project.'}
               </p>
             </div>
           </div>
 
           <div className="app-info-grid">
             <div className="app-info-item">
-              <span className="app-info-label">Version</span>
-              <span className="app-info-value">1.0.0 (Production Build)</span>
+              <span className="app-info-label">{t.version_label || 'Version'}</span>
+              <span className="app-info-value">{t.version_value || '1.0.0 (Production Build)'}</span>
             </div>
             <div className="app-info-item">
-              <span className="app-info-label">AI Engine</span>
-              <span className="app-info-value">PyTorch CNN Pathology Model</span>
+              <span className="app-info-label">{t.ai_engine_label || 'AI Engine'}</span>
+              <span className="app-info-value">{t.ai_engine_value || 'PyTorch CNN Pathology Model'}</span>
             </div>
             <div className="app-info-item">
-              <span className="app-info-label">Spatial Database</span>
-              <span className="app-info-value">SQLite Spatial / PostGIS RSK Locator</span>
+              <span className="app-info-label">{t.spatial_db_label || 'Spatial Database'}</span>
+              <span className="app-info-value">{t.spatial_db_value || 'SQLite Spatial / PostGIS RSK Locator'}</span>
             </div>
             <div className="app-info-item">
-              <span className="app-info-label">Voice Engine</span>
-              <span className="app-info-value">13-Language Responsive Native TTS</span>
+              <span className="app-info-label">{t.voice_engine_label || 'Voice Engine'}</span>
+              <span className="app-info-value">{t.voice_engine_value || '13-Language Responsive Native TTS'}</span>
             </div>
           </div>
         </section>

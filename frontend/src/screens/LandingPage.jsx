@@ -140,10 +140,10 @@ export default function LandingPage({ onStart }) {
 
       if (processEl && scrollPos >= processEl.offsetTop) {
         setActiveTab('process');
-      } else if (cropsEl && scrollPos >= cropsEl.offsetTop) {
-        setActiveTab('crops');
       } else if (monitoringEl && scrollPos >= monitoringEl.offsetTop) {
         setActiveTab('monitoring');
+      } else if (cropsEl && scrollPos >= cropsEl.offsetTop) {
+        setActiveTab('crops');
       } else {
         setActiveTab('crops');
       }
@@ -426,7 +426,28 @@ export default function LandingPage({ onStart }) {
         </div>
       </section>
 
-      {/* 3. Field Monitoring Section with Halvo Radiant CTA & Frosted Cards */}
+      {/* 3. Crops Catalog Grid (SUPPORTED SPECIES — placed above Health) */}
+      <section className={`agri-crops-section ${cropsInView ? 'in-view' : ''}`} id="crops" ref={cropsRef}>
+        <div className="agri-crops-header">
+          <span className="agri-section-tag">{t.supported_species || 'SUPPORTED SPECIES'}</span>
+          <h2>{t.diagnose_across_crops || 'Diagnose Across Major Commercial Crops'}</h2>
+        </div>
+        <div className="agri-crop-grid">
+          {crops.map(([name, sub, img], idx) => (
+            <article className="agri-crop-card" key={name} style={{ '--i': idx }}>
+              <div className="agri-crop-image-wrap">
+                <img src={media + img} alt={name} />
+              </div>
+              <div className="agri-crop-card-info">
+                <h3>{name}</h3>
+                <span className="agri-crop-pill">{sub}</span>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* 4. Field Monitoring Section (Health & Expert Telemedicine) */}
       <section className={`agri-monitoring ${monitoringInView ? 'in-view' : ''}`} id="monitoring" ref={monitoringRef}>
         <div className="agri-monitoring-copy">
           <div>
@@ -449,27 +470,6 @@ export default function LandingPage({ onStart }) {
           <img src={media + '86c67f080_generated_dad0efdb.png'} alt="Leaf disease" />
           <img src={media + '98d46c30b_generated_24aed2f9.png'} alt="Plant diagnosis" />
           <img src={media + '357ae8494_generated_f8074cea.png'} alt="Field monitoring" />
-        </div>
-      </section>
-
-      {/* 4. Crops Catalog Grid — Halvo Frosted Cards with Radiant Lime Hover */}
-      <section className={`agri-crops-section ${cropsInView ? 'in-view' : ''}`} id="crops" ref={cropsRef}>
-        <div className="agri-crops-header">
-          <span className="agri-section-tag">{t.supported_species || 'SUPPORTED SPECIES'}</span>
-          <h2>{t.diagnose_across_crops || 'Diagnose Across Major Commercial Crops'}</h2>
-        </div>
-        <div className="agri-crop-grid">
-          {crops.map(([name, sub, img], idx) => (
-            <article className="agri-crop-card" key={name} style={{ '--i': idx }}>
-              <div className="agri-crop-image-wrap">
-                <img src={media + img} alt={name} />
-              </div>
-              <div className="agri-crop-card-info">
-                <h3>{name}</h3>
-                <span className="agri-crop-pill">{sub}</span>
-              </div>
-            </article>
-          ))}
         </div>
       </section>
 
@@ -520,6 +520,45 @@ export default function LandingPage({ onStart }) {
                   <i />
                 </button>
               ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Platform Architecture & Infrastructure Stats Strip (Gemma 3 AI Model, 13 Languages, 1,200+ RSKs & KVKs) */}
+      <section className="agri-landing-stats-section">
+        <div className="agri-landing-stats-container">
+          <div className="agri-landing-stat-card">
+            <div className="agri-stat-icon-bubble leaf-glow">
+              <Activity size={22} />
+            </div>
+            <div className="agri-stat-content">
+              <span className="agri-stat-value">Gemma 3</span>
+              <span className="agri-stat-label">{t.stat_model_engine || 'Vision AI Model'}</span>
+            </div>
+          </div>
+
+          <div className="agri-landing-stat-divider" />
+
+          <div className="agri-landing-stat-card">
+            <div className="agri-stat-icon-bubble gold-glow">
+              <Globe size={22} />
+            </div>
+            <div className="agri-stat-content">
+              <span className="agri-stat-value">13</span>
+              <span className="agri-stat-label">{t.stat_languages_label || 'Indian Languages'}</span>
+            </div>
+          </div>
+
+          <div className="agri-landing-stat-divider" />
+
+          <div className="agri-landing-stat-card">
+            <div className="agri-stat-icon-bubble rust-glow">
+              <ShieldCheck size={22} />
+            </div>
+            <div className="agri-stat-content">
+              <span className="agri-stat-value">1,200+</span>
+              <span className="agri-stat-label">{t.stat_centers_label || 'RSKs & KVKs'}</span>
             </div>
           </div>
         </div>

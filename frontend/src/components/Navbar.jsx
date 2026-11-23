@@ -1,10 +1,7 @@
 import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import ThemeModal from './ThemeModal';
 import {
-  Globe,
-  Palette,
   Home,
   ScanLine,
   MessageSquare,
@@ -22,41 +19,34 @@ import {
   History,
   Settings
 } from 'lucide-react';
-import { getCropDisplayName } from '../utils/cropNames';
 import './Navbar.css';
 
 export default function Navbar() {
   const {
     t,
     selectedLang,
-    openLanguageGate,
-    selectedCrop,
-    theme,
-    themeMode,
     farmerUser,
     logoutFarmer
   } = useApp();
 
   const navigate = useNavigate();
-  const [isThemeModalOpen, setIsThemeModalOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const isGuest = !farmerUser || farmerUser.isGuest;
 
-  // Complete list of all 13 features for mobile drawer access
+  // Complete list of all features for mobile drawer access
   const allFeatures = [
     { to: '/dashboard', label: t.nav_home || 'Home Dashboard', icon: <Home size={20} /> },
     { to: '/scan', label: t.nav_scan || 'Scan Crop', icon: <ScanLine size={20} /> },
     { to: '/diagnose', label: t.nav_diagnose || 'Disease Diagnosis', icon: <Stethoscope size={20} /> },
-    { to: '/crop-planner', label: t.nav_crop_planner || 'Crop Planner & Soil AI', icon: <Sprout size={20} /> },
-    { to: '/calendar', label: t.nav_calendar || 'Growth Calendar & Fertilizer', icon: <CalendarDays size={20} /> },
-    { to: '/updates', label: t.nav_updates || 'Weather & Climate Updates', icon: <CloudSun size={20} /> },
-    { to: '/schemes', label: t.nav_schemes || 'Government Schemes & Subsidies', icon: <Landmark size={20} /> },
-    { to: '/locate', label: t.nav_locate || 'Remedy Dealers & RSKs', icon: <MapPin size={20} /> },
     { to: '/chat', label: t.nav_chat || 'AI Agro-Doctor Consultation', icon: <MessageSquare size={20} /> },
     { to: '/video-call', label: t.live_video_call || 'Live AI Video Call', icon: <Video size={20} /> },
+    { to: '/locate', label: t.nav_locate || 'Remedy Dealers & RSKs', icon: <MapPin size={20} /> },
+    { to: '/updates', label: t.nav_updates || 'Weather & Climate Updates', icon: <CloudSun size={20} /> },
+    { to: '/calendar', label: t.nav_calendar || 'Growth Calendar & Fertilizer', icon: <CalendarDays size={20} /> },
+    { to: '/crop-planner', label: t.nav_crop_planner || 'Crop Planner & Soil AI', icon: <Sprout size={20} /> },
+    { to: '/schemes', label: t.nav_schemes || 'Government Schemes & Subsidies', icon: <Landmark size={20} /> },
     { to: '/history', label: t.nav_history || 'Diagnosis History Records', icon: <History size={20} /> },
-    { to: '/profile', label: t.profile_tab || 'Farmer Profile', icon: <User size={20} /> },
     { to: '/settings', label: t.nav_settings || 'Settings', icon: <Settings size={20} /> }
   ];
 
@@ -69,7 +59,6 @@ export default function Navbar() {
             <span className="brand-logo">🌿</span>
             <div className="brand-text">
               <span className="brand-title">AgriScan</span>
-              <span className="brand-crop-tag">{getCropDisplayName(selectedCrop, selectedLang)}</span>
             </div>
           </div>
 
@@ -84,7 +73,10 @@ export default function Navbar() {
                 <button
                   type="button"
                   className="logout-mini-btn"
-                  onClick={logoutFarmer}
+                  onClick={() => {
+                    logoutFarmer();
+                    navigate('/', { replace: true });
+                  }}
                   title="Logout / Switch Farmer"
                   aria-label="Logout"
                 >
@@ -103,29 +95,6 @@ export default function Navbar() {
                 <span>{t.login_btn || 'Login / Sign Up'}</span>
               </button>
             )}
-
-            {/* Language Switcher Badge */}
-            <button
-              type="button"
-              className="lang-badge-btn"
-              onClick={openLanguageGate}
-              title={t.change_language || 'Change Language'}
-              aria-label={t.change_language || 'Change Language'}
-            >
-              <Globe size={15} />
-              <span className="lang-code">{selectedLang.toUpperCase()}</span>
-            </button>
-
-            {/* Themes Selector Button */}
-            <button
-              type="button"
-              className="theme-toggle-btn"
-              onClick={() => setIsThemeModalOpen(true)}
-              title={`Theme: ${themeMode} (${theme})`}
-              aria-label="Select Theme"
-            >
-              <Palette size={15} />
-            </button>
 
             {/* Mobile All-Features Drawer Toggle (visible only on mobile) */}
             <button
@@ -215,12 +184,6 @@ export default function Navbar() {
           </div>
         </div>
       )}
-
-      {/* Theme Selection Modal */}
-      <ThemeModal
-        isOpen={isThemeModalOpen}
-        onClose={() => setIsThemeModalOpen(false)}
-      />
     </>
   );
 }

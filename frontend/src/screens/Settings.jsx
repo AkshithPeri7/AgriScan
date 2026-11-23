@@ -149,6 +149,7 @@ export default function Settings() {
                   onClick={() => {
                     if (window.confirm(t.logout_confirm || 'Are you sure you want to log out?')) {
                       logoutFarmer();
+                      navigate('/', { replace: true });
                     }
                   }}
                 >

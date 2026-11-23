@@ -84,6 +84,8 @@ export default function LanguageGate({ onComplete, onBack }) {
       const target = languageReturnUrl;
       clearLanguageReturnUrl();
       navigate(target);
+    } else {
+      navigate('/');
     }
   };
 

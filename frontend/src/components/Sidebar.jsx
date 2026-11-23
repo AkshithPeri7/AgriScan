@@ -63,7 +63,7 @@ export default function Sidebar() {
     setIsExpanded((prev) => !prev);
   };
 
-  // 11 Core Agricultural Feature Routes (Overview & Tour removed)
+  // 11 Core Agricultural Feature Routes in custom prioritized order
   const navItems = [
     {
       to: '/dashboard',
@@ -82,31 +82,6 @@ export default function Sidebar() {
       icon: <Stethoscope size={20} strokeWidth={2} />
     },
     {
-      to: '/crop-planner',
-      label: t.nav_crop_planner || 'Crop Planner & Soil AI',
-      icon: <Sprout size={20} strokeWidth={2} />
-    },
-    {
-      to: '/calendar',
-      label: t.nav_calendar || 'Growth Calendar & Fertilizer',
-      icon: <CalendarDays size={20} strokeWidth={2} />
-    },
-    {
-      to: '/updates',
-      label: t.nav_updates || 'Weather & Climate Updates',
-      icon: <CloudSun size={20} strokeWidth={2} />
-    },
-    {
-      to: '/schemes',
-      label: t.nav_schemes || 'Government Schemes & Subsidies',
-      icon: <Landmark size={20} strokeWidth={2} />
-    },
-    {
-      to: '/locate',
-      label: t.nav_locate || 'Remedy Dealers & RSK Locations',
-      icon: <MapPin size={20} strokeWidth={2} />
-    },
-    {
       to: '/chat',
       label: t.nav_chat || 'AI Agro-Doctor Consultation',
       icon: <MessageSquare size={20} strokeWidth={2} />
@@ -117,22 +92,39 @@ export default function Sidebar() {
       icon: <Video size={20} strokeWidth={2} />
     },
     {
+      to: '/locate',
+      label: t.nav_locate || 'Remedy Dealers & RSK Locations',
+      icon: <MapPin size={20} strokeWidth={2} />
+    },
+    {
+      to: '/updates',
+      label: t.nav_updates || 'Weather & Climate Updates',
+      icon: <CloudSun size={20} strokeWidth={2} />
+    },
+    {
+      to: '/calendar',
+      label: t.nav_calendar || 'Growth Calendar & Fertilizer',
+      icon: <CalendarDays size={20} strokeWidth={2} />
+    },
+    {
+      to: '/crop-planner',
+      label: t.nav_crop_planner || 'Crop Planner & Soil AI',
+      icon: <Sprout size={20} strokeWidth={2} />
+    },
+    {
+      to: '/schemes',
+      label: t.nav_schemes || 'Government Schemes & Subsidies',
+      icon: <Landmark size={20} strokeWidth={2} />
+    },
+    {
       to: '/history',
       label: t.nav_history || 'Diagnosis History Records',
       icon: <History size={20} strokeWidth={2} />
     }
   ];
 
-  // Bottom Pinned Group: Profile & Settings
+  // Bottom Pinned Group: Settings (Profile removed from sidebar per request)
   const bottomItems = [
-    {
-      to: '/profile',
-      label: farmerUser?.name
-        ? `${farmerUser.name} (${t.profile_tab || 'Profile'})`
-        : (t.profile_tab || 'Farmer Profile'),
-      icon: <User size={20} strokeWidth={2} />,
-      className: 'sidebar-profile-link'
-    },
     {
       to: '/settings',
       label: t.nav_settings || 'Application Settings',

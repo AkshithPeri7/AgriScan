@@ -391,16 +391,18 @@ export function AppProvider({ children }) {
     }
   };
 
-  // Farmer logout handler (clears session, resets history state, and returns to language gate)
+  // Farmer logout handler (clears session, resets history state, and redirects to home)
   const logoutFarmer = () => {
     sessionStorage.removeItem('agriscan_session_active');
     sessionStorage.removeItem('agriscan_session_lang_confirmed');
     sessionStorage.removeItem('agriscan_farmer_session');
     sessionStorage.removeItem('agriscan_latest_diagnosis');
+    sessionStorage.removeItem('agriscan_lang_return_url');
     localStorage.removeItem('agriscan_farmer');
+    setLanguageReturnUrl(null);
     setLatestDiagnosisState(null);
     setFarmerUser(null);
-    setHasChosenLang(false);
+    setHasChosenLang(true);
   };
 
   // Change crop handler

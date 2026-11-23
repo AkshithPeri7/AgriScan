@@ -1229,3 +1229,121 @@
     align-items: flex-start;
   }
 }
+
+/* --------------------------------------------------------------------------
+   Platform Infrastructure & AI Model Stats Strip (Landing Page)
+   -------------------------------------------------------------------------- */
+.agri-landing-stats-section {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  max-width: 1140px;
+  margin: 40px auto 48px auto;
+  padding: 0 clamp(16px, 4vw, 32px);
+}
+
+.agri-landing-stats-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 32px;
+  background: rgba(14, 28, 18, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: var(--halvo-radius-lg, 24px);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  flex-wrap: wrap;
+}
+
+.agri-landing-stat-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 1;
+  min-width: 220px;
+}
+
+.agri-stat-icon-bubble {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  transition: transform 0.25s ease;
+}
+
+.agri-landing-stat-card:hover .agri-stat-icon-bubble {
+  transform: translateY(-2px) scale(1.05);
+}
+
+.agri-stat-icon-bubble.leaf-glow {
+  background: rgba(166, 234, 56, 0.15);
+  color: #c5f36b;
+  border-color: rgba(197, 243, 107, 0.35);
+  box-shadow: 0 4px 16px rgba(166, 234, 56, 0.2);
+}
+
+.agri-stat-icon-bubble.gold-glow {
+  background: rgba(245, 158, 11, 0.15);
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.35);
+  box-shadow: 0 4px 16px rgba(245, 158, 11, 0.2);
+}
+
+.agri-stat-icon-bubble.rust-glow {
+  background: rgba(239, 68, 68, 0.15);
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.35);
+  box-shadow: 0 4px 16px rgba(239, 68, 68, 0.2);
+}
+
+.agri-stat-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.agri-stat-value {
+  font-family: var(--font-serif, serif);
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+
+.agri-stat-label {
+  font-size: 0.8rem;
+  color: rgba(235, 246, 230, 0.72);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.agri-landing-stat-divider {
+  width: 1px;
+  height: 44px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+@media (max-width: 768px) {
+  .agri-landing-stats-section {
+    margin-top: 10px;
+    margin-bottom: 24px;
+  }
+  .agri-landing-stats-container {
+    padding: 16px 20px;
+    gap: 16px;
+  }
+  .agri-landing-stat-divider {
+    display: none;
+  }
+  .agri-landing-stat-card {
+    min-width: 100%;
+  }
+}

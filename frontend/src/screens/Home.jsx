@@ -10,9 +10,6 @@ import {
   Camera,
   Video,
   ArrowRight,
-  ShieldCheck,
-  Activity,
-  Award,
   Sparkles
 } from 'lucide-react';
 import './Home.css';
@@ -177,43 +174,6 @@ export default function Home() {
               ))}
             </div>
           </section>
-
-          {/* Agricultural Stats Strip */}
-          <div className="stats-strip card">
-            <div className="stat-item">
-              <div className="stat-icon-wrapper leaf-bg">
-                <Activity size={18} />
-              </div>
-              <div className="stat-details">
-                <span className="stat-value">Gemma 3</span>
-                <span className="stat-label">{t.stat_model_engine || 'Vision AI Model'}</span>
-              </div>
-            </div>
-
-            <div className="stat-divider" />
-
-            <div className="stat-item">
-              <div className="stat-icon-wrapper gold-bg">
-                <Award size={18} />
-              </div>
-              <div className="stat-details">
-                <span className="stat-value">13</span>
-                <span className="stat-label">{t.stat_languages_label || 'Indian Languages'}</span>
-              </div>
-            </div>
-
-            <div className="stat-divider" />
-
-            <div className="stat-item">
-              <div className="stat-icon-wrapper rust-bg">
-                <ShieldCheck size={18} />
-              </div>
-              <div className="stat-details">
-                <span className="stat-value">1,200+</span>
-                <span className="stat-label">{t.stat_centers_label || 'RSKs & KVKs'}</span>
-              </div>
-            </div>
-          </div>
         </div>
 
         {/* Side Column (Recent Scans & AI Consultation) */}

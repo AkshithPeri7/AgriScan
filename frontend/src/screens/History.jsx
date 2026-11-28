@@ -97,6 +97,8 @@ export default function History() {
         visual_severity_score: scan.visual_severity_score,
         visual_severity_grade: scan.visual_severity_grade,
         visual_severity_label: scan.visual_severity_label,
+        source_type: scan.source_type || scan.diagnosis_data.source_type,
+        image_preview: scan.diagnosis_data.image_preview || scan.image_url || null,
         timestamp: scan.created_at
       };
     }
@@ -417,8 +419,13 @@ export default function History() {
                       <span className="crop-emoji">{cropMeta?.icon || (isSoil ? '🌱' : '🍃')}</span>
                       <strong>{getCropDisplayName(scan.crop_name, selectedLang)}</strong>
                       <span className={`target-badge ${isSoil ? 'soil-tag' : 'leaf-tag'}`}>
-                        {isSoil ? 'Soil Scan' : 'Leaf Scan'}
+                        {isSoil ? (t.soil_scan_badge || 'Soil Scan') : (t.leaf_scan_badge || 'Leaf Scan')}
                       </span>
+                      {(scan.source_type === 'video_call' || String(scan.id || '').startsWith('vc_')) && (
+                        <span className="target-badge video-call-source-tag">
+                          {t.ai_video_call_assessment || 'AI Video Call Assessment'}
+                        </span>
+                      )}
                     </div>
 
                     <div className="history-date">

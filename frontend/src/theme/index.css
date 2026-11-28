@@ -1,5 +1,5 @@
 /* AgriScan Design System
-   VTU 5th-Semester CSE Mini Project
+   AI-Powered Agricultural Decision Support Platform
    Aesthetic: Earthy Agricultural Editorial meets Modern Diagnostic Utility
 */
 
@@ -52,6 +52,12 @@
   --radius-md: 14px;
   --radius-lg: 20px;
   --radius-full: 9999px;
+
+  /* Unified Touch & Responsive Design Tokens */
+  --agri-touch-min: 44px;
+  --agri-control-height: 44px;
+  --agri-card-radius: 16px;
+  --agri-page-pad-x: clamp(12px, 3vw, 24px);
   
   /* Halvo Glassmorphism & Accent Design Tokens */
   --halvo-bg-img: url('https://images.unsplash.com/photo-1625246333195-78d9c38ad449?auto=format&fit=crop&w=2560&q=85');
@@ -423,8 +429,15 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   min-height: 100vh;
+  min-height: 100dvh;
   width: 100%;
   overflow-x: hidden;
+}
+
+input,
+textarea,
+select {
+  scroll-margin-bottom: 72px;
 }
 
 h1, h2, h3, h4, h5, h6 {
@@ -462,15 +475,38 @@ button {
 /* App Shell: True Full Screen responsive layout */
 .app-shell {
   min-height: 100vh;
+  min-height: 100dvh;
   width: 100%;
   display: flex;
   flex-direction: column;
   background-color: var(--bg-primary);
+  overflow-x: clip;
 }
 
 .app-content {
   flex: 1;
   width: 100%;
+  min-width: 0;
+  overflow-x: clip;
+}
+
+@media (max-width: 899px) {
+  .app-content {
+    padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .video-call-active-shell .app-content {
+    padding-bottom: 0;
+  }
+
+  /* Hide fixed bottom navigation cleanly when software keyboard is open and restore on close */
+  body.keyboard-open .bottom-nav {
+    display: none !important;
+  }
+
+  body.keyboard-open .app-content {
+    padding-bottom: 14px !important;
+  }
 }
 
 /* Container: The golden width for clean, balanced, proportional web layout */
@@ -478,8 +514,15 @@ button {
   width: 100%;
   max-width: 920px;
   margin: 0 auto;
-  padding-left: 20px;
-  padding-right: 20px;
+  padding-left: 14px;
+  padding-right: 14px;
+}
+
+@media (min-width: 480px) {
+  .container {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
 }
 
 @media (min-width: 768px) {

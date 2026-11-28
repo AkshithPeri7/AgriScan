@@ -1,11 +1,13 @@
 import json
+import re
+import uuid
 from typing import List, Optional, Dict, Any
 from fastapi import APIRouter, Depends, Query, HTTPException, status, Request
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models.models import Scan
-from app.schemas.schemas import ScanHistoryItem
+from app.schemas.schemas import ScanHistoryItem, SaveHistoryReportRequest
 from app.security import security_bearer, get_optional_user_id, require_current_user_id
 from app.services.guest_quota_service import get_or_create_guest_session_id
 
@@ -106,6 +108,12 @@ def normalize_scan_record(s: Scan, lang: str = "en") -> ScanHistoryItem:
 
     created_iso = s.created_at.isoformat() if hasattr(s.created_at, "isoformat") else str(s.created_at)
 
+    source_type = "scan"
+    if diag_data and isinstance(diag_data, dict) and diag_data.get("source_type"):
+        source_type = str(diag_data.get("source_type"))
+    elif str(s.id).startswith("vc_"):
+        source_type = "video_call"
+
     item = ScanHistoryItem(
         id=s.id,
         user_id=s.user_id,
@@ -122,6 +130,7 @@ def normalize_scan_record(s: Scan, lang: str = "en") -> ScanHistoryItem:
         summary_observation=clean_summary,
         created_at=created_iso,
         scan_target=scan_target,
+        source_type=source_type,
         status="success",
         diagnosis_data=diag_data
     )
@@ -250,6 +259,64 @@ def get_single_scan_report(
             )
 
     return normalize_scan_record(scan, lang or "en")
+
+
+@router.post("/history/save", response_model=ScanHistoryItem)
+def save_assessment_to_history(
+    req: SaveHistoryReportRequest,
+    auth_user_id: int = Depends(require_current_user_id),
+    db: Session = Depends(get_db)
+):
+    """
+    Saves a completed assessment report (e.g., AI Video Call Leaf/Soil Consultation)
+    into the authenticated farmer's private scan history.
+    Idempotent on assessment_id to prevent duplicate history entries on repeat clicks.
+    Never consumes additional guest quota.
+    """
+    raw_aid = re.sub(r"[^a-zA-Z0-9_-]", "", (req.assessment_id or "").strip())[:40]
+    if raw_aid:
+        scan_id = raw_aid if raw_aid.startswith("vc_") else f"vc_{raw_aid}"
+    else:
+        scan_id = f"vc_{uuid.uuid4().hex[:10]}"
+
+    existing = db.query(Scan).filter(Scan.id == scan_id).first()
+    if existing is not None:
+        if existing.user_id != auth_user_id:
+            # Generate caller-owned ID so collisions across accounts cannot happen or leak
+            scan_id = f"vc_{uuid.uuid4().hex[:10]}"
+        else:
+            return normalize_scan_record(existing, req.lang or "en")
+
+    diag_payload = dict(req.diagnosis_data or {})
+    diag_payload["scan_id"] = scan_id
+    diag_payload["source_type"] = req.source_type or "video_call"
+    diag_payload["scan_target"] = req.scan_target or diag_payload.get("scan_target") or "leaf"
+    diag_payload["is_provisional"] = True
+
+    if req.image_data_url and isinstance(req.image_data_url, str):
+        trimmed_img = req.image_data_url.strip()
+        # Keep stored thumbnail comfortably bounded inside Scan.notes
+        if trimmed_img.startswith("data:image/") and len(trimmed_img) <= 350000:
+            diag_payload["image_preview"] = trimmed_img
+
+    scan_record = Scan(
+        id=scan_id,
+        user_id=auth_user_id,
+        guest_session_id=None,
+        crop_name=(req.crop_name or "Unknown")[:50],
+        disease_name=(req.disease_name or "Visual AI Assessment")[:150],
+        latin_name=(req.latin_name or "Provisional Visual Screening")[:150],
+        confidence=0.0,
+        severity=(req.severity or "Provisional")[:50],
+        image_url=f"/video-call/{scan_id}.jpg",
+        notes=json.dumps(diag_payload, ensure_ascii=False)
+    )
+    db.add(scan_record)
+    db.commit()
+    db.refresh(scan_record)
+
+    return normalize_scan_record(scan_record, req.lang or "en")
+
 
 @router.delete("/history/{scan_id}")
 def delete_scan_report(

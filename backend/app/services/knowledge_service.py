@@ -1,7 +1,7 @@
 import logging
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, Optional
 from sqlalchemy.orm import Session
-from app.models.models import Crop, Disease, Treatment
+from app.models.models import Crop
 
 logger = logging.getLogger("agriscan.knowledge")
 

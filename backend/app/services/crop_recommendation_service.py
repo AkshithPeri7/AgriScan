@@ -15,7 +15,7 @@ Authoritative Data Sources:
 - National Rainfed Area Authority (NRAA) Contingency Crop Plans
 """
 
-from typing import List, Dict, Any, Optional
+from typing import Dict, Any, Optional
 from datetime import datetime
 
 # ── 13-LANGUAGE CROP LOCALIZATION DICTIONARY ──────────────────────────────────

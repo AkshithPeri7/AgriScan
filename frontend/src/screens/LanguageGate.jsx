@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { speakTextUniversal, stopAllSpeech } from '../utils/speech';
 import { detectRegionalLanguage } from '../utils/locationLanguage';
+import { getLocalizedDistrict, getLocalizedState } from '../utils/localizedData';
 import { Check, Sparkles, Volume2, ArrowRight, ArrowLeft, Globe } from 'lucide-react';
 import './LanguageGate.css';
 
@@ -41,6 +42,7 @@ const CONTINUE_LABELS = {
 export default function LanguageGate({ onComplete, onBack }) {
   const navigate = useNavigate();
   const {
+    t = {},
     selectedLang,
     chooseLanguage,
     setLanguagePreview,
@@ -84,8 +86,6 @@ export default function LanguageGate({ onComplete, onBack }) {
       const target = languageReturnUrl;
       clearLanguageReturnUrl();
       navigate(target);
-    } else {
-      navigate('/');
     }
   };
 
@@ -139,22 +139,22 @@ export default function LanguageGate({ onComplete, onBack }) {
             type="button"
             className="language-gate-back-btn"
             onClick={handleBack}
-            aria-label="Back"
-            title="Back"
+            aria-label={t.back_btn || 'Back'}
+            title={t.back_btn || 'Back'}
           >
             <ArrowLeft size={18} />
-            <span>Back</span>
+            <span>{t.back_btn || 'Back'}</span>
           </button>
         )}
 
         {/* Header */}
         <div className="language-gate-header">
           <div className="hero-emblem">🌿</div>
-          <h1 className="gate-title">AgriScan</h1>
-          <p className="gate-tagline">AI Crop Disease Detection & Local Treatment Locator</p>
+          <h1 className="gate-title">{t.brand_name || t.app_title || 'AgriScan'}</h1>
+          <p className="gate-tagline">{t.app_tagline || 'AI Crop Disease Detection & Local Treatment Locator'}</p>
           <div className="gate-instructions">
             <Globe size={15} className="sparkle-icon" />
-            <span>Select Your Language • ನಿಮ್ಮ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ • अपनी भाषा चुनें</span>
+            <span>Select Your Language • ನಿಮ್ಮ ಭಾಷೆಯನ್ನು ಆಯ್ಕೆಮಾಡಿ • अपनी भाषा चुनें • మీ భాషను ఎంచుకోండి</span>
           </div>
         </div>
 
@@ -165,11 +165,16 @@ export default function LanguageGate({ onComplete, onBack }) {
               <span className="banner-pin-pulse">📍</span>
               <div className="banner-info">
                 <span className="banner-location-title">
-                  {detectedRegion.isDetected ? 'Detected Location' : 'Regional Recommendation'}:{' '}
-                  <strong>{detectedRegion.city ? `${detectedRegion.city}, ` : ''}{detectedRegion.state}</strong>
+                  {detectedRegion.isDetected
+                    ? (t.gate_detected_location_label || 'Detected Location')
+                    : (t.gate_recommended_location_label || 'Regional Recommendation')}:{' '}
+                  <strong>
+                    {detectedRegion.city ? `${getLocalizedDistrict(detectedRegion.city, activeLang)}, ` : ''}
+                    {getLocalizedState(detectedRegion.state, activeLang)}
+                  </strong>
                 </span>
                 <span className="banner-lang-hint">
-                  Local Language: <strong>{detectedRegion.nativeName} ({detectedRegion.name})</strong>
+                  {t.gate_local_lang_label || 'Local Language:'} <strong>{detectedRegion.nativeName} ({detectedRegion.name})</strong>
                 </span>
               </div>
             </div>
@@ -178,7 +183,9 @@ export default function LanguageGate({ onComplete, onBack }) {
               className={`btn-apply-detected ${activeLang === detectedRegion.code ? 'active' : ''}`}
               onClick={() => handleSelectLanguage(detectedRegion.code)}
             >
-              {activeLang === detectedRegion.code ? '✓ Selected' : `Select ${detectedRegion.nativeName}`}
+              {activeLang === detectedRegion.code
+                ? (t.gate_selected_badge || '✓ Selected')
+                : `${t.gate_select_prefix || 'Select'} ${detectedRegion.nativeName}`}
             </button>
           </div>
         )}
@@ -202,8 +209,8 @@ export default function LanguageGate({ onComplete, onBack }) {
                   <div className="lang-name-row">
                     <span className="native-name">{lang.nativeName}</span>
                     {isDetected && (
-                      <span className="local-language-badge" title="Local regional language for your location">
-                        📍 Local
+                      <span className="local-language-badge" title={t.gate_local_lang_label || 'Local regional language for your location'}>
+                        {t.gate_local_badge || '📍 Local'}
                       </span>
                     )}
                   </div>
@@ -238,7 +245,7 @@ export default function LanguageGate({ onComplete, onBack }) {
           <div className="selected-language-display">
             <span className="lang-status-dot" />
             <div className="selected-lang-meta">
-              <span className="selected-lang-label">Selected Language:</span>
+              <span className="selected-lang-label">{t.gate_selected_lang_label || 'Selected Language:'}</span>
               <span className="selected-lang-names">
                 <strong>{currentLangObj.nativeName}</strong> ({currentLangObj.name})
               </span>
@@ -257,7 +264,7 @@ export default function LanguageGate({ onComplete, onBack }) {
         </div>
 
         <p className="gate-footnote">
-          VTU 5th-Semester CSE Mini Project • Supports 13 Indian Languages with Native Voice Audio
+          {t.gate_footnote || 'Supports 13 Indian Languages with Native Voice Guidance'}
         </p>
       </div>
     </div>

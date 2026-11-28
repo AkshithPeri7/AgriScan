@@ -28,26 +28,32 @@ import {
   Mail,
   MapPin
 } from 'lucide-react';
+import { getCropDisplayName } from '../utils/cropNames';
+import { getLocalizedFarmerName } from '../utils/farmerName';
+import { getLocalizedState, getLocalizedDistrict } from '../utils/localizedData';
 import './Profile.css';
 
 const FARM_TAGS = [
-  { category: 'Soil', label: 'Red Loamy Soil' },
-  { category: 'Soil', label: 'Black Cotton Soil' },
-  { category: 'Soil', label: 'Alluvial Soil' },
-  { category: 'Soil', label: 'Sandy Loam' },
-  { category: 'Water', label: 'Borewell Irrigation' },
-  { category: 'Water', label: 'Drip System' },
-  { category: 'Water', label: 'Canal Water' },
-  { category: 'Water', label: 'Rainfed' },
-  { category: 'Crops', label: 'Kharif: Rice & Maize' },
-  { category: 'Crops', label: 'Rabi: Wheat & Potato' },
-  { category: 'Crops', label: 'Zaid: Tomato & Chilli' }
+  { category: 'Soil', key: 'farm_tag_0', label: 'Red Loamy Soil' },
+  { category: 'Soil', key: 'farm_tag_1', label: 'Black Cotton Soil' },
+  { category: 'Soil', key: 'farm_tag_2', label: 'Alluvial Soil' },
+  { category: 'Soil', key: 'farm_tag_3', label: 'Sandy Loam' },
+  { category: 'Water', key: 'farm_tag_4', label: 'Borewell Irrigation' },
+  { category: 'Water', key: 'farm_tag_5', label: 'Drip System' },
+  { category: 'Water', key: 'farm_tag_6', label: 'Canal Water' },
+  { category: 'Water', key: 'farm_tag_7', label: 'Rainfed' },
+  { category: 'Crops', key: 'farm_tag_8', label: 'Kharif: Rice & Maize' },
+  { category: 'Crops', key: 'farm_tag_9', label: 'Rabi: Wheat & Potato' },
+  { category: 'Crops', key: 'farm_tag_10', label: 'Zaid: Tomato & Chilli' }
 ];
 
 export default function Profile() {
   const {
     t = {},
     farmerUser,
+    displayFarmerName,
+    farmerNameOverrides = {},
+    setLocalizedNameOverride,
     updateFarmerProfileData,
     logoutFarmer,
     selectedCrop,
@@ -269,7 +275,14 @@ export default function Profile() {
             <span className="hero-avatar-emoji">👨‍🌾</span>
           </div>
           <div className="hero-details">
-            <h3 className="hero-name">{name || farmerUser?.name || t.farmer_default_title || 'Farmer'}</h3>
+            <h3 className="hero-name">
+              {getLocalizedFarmerName(name || farmerUser?.name || t.farmer_default_title || 'Farmer', selectedLang, farmerNameOverrides)}
+            </h3>
+            {farmerUser?.name && !isGuest && getLocalizedFarmerName(farmerUser.name, selectedLang, farmerNameOverrides) !== farmerUser.name && (
+              <p className="hero-original-name" style={{ fontSize: '0.78rem', color: 'var(--ink-muted)', margin: '2px 0 4px 0' }}>
+                {t.registered_account_name || 'Account Name'}: {farmerUser.name}
+              </p>
+            )}
             <p className="hero-phone">
               <Phone size={14} />
               <span>{phone || farmerUser?.phone || t.no_phone_registered || 'No phone registered'}</span>
@@ -300,7 +313,7 @@ export default function Profile() {
           <div className="hero-stat-box">
             <Sprout size={18} className="text-gold" />
             <div className="stat-meta">
-              <span className="stat-number">{selectedCrop}</span>
+              <span className="stat-number">{getCropDisplayName(selectedCrop, selectedLang)}</span>
               <span className="stat-label">{t.active_field_crop || 'Active Field Crop'}</span>
             </div>
           </div>
@@ -395,6 +408,33 @@ export default function Profile() {
               />
             </div>
 
+            {!isGuest && selectedLang !== 'en' && (
+              <div className="input-field-group">
+                <label className="field-label">
+                  <Sparkles size={14} /> {t.localized_display_name_label || 'Preferred Display Spelling'} ({selectedLang.toUpperCase()})
+                </label>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  <input
+                    type="text"
+                    className="profile-input"
+                    placeholder={getLocalizedFarmerName(name || farmerUser?.name || '', selectedLang)}
+                    value={farmerNameOverrides?.[selectedLang] || ''}
+                    onChange={(e) => setLocalizedNameOverride && setLocalizedNameOverride(selectedLang, e.target.value)}
+                  />
+                  {farmerNameOverrides?.[selectedLang] && (
+                    <button
+                      type="button"
+                      className="profile-back-btn"
+                      onClick={() => setLocalizedNameOverride && setLocalizedNameOverride(selectedLang, '')}
+                      title="Reset automatic transliteration"
+                    >
+                      ↺
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+
             <div className="input-field-group">
               <label className="field-label">
                 <Phone size={14} /> {t.mobile_number_label || '10-Digit Mobile Number'}
@@ -457,7 +497,7 @@ export default function Profile() {
               >
                 {cropsCatalog.map((c) => (
                   <option key={c.id || c.name} value={c.name}>
-                    {c.icon} {c.name} ({c.scientific})
+                    {c.icon} {getCropDisplayName(c.name, selectedLang)} ({c.scientific})
                   </option>
                 ))}
               </select>
@@ -492,10 +532,13 @@ export default function Profile() {
               <input
                 type="text"
                 className="profile-input"
-                placeholder="e.g. Karnataka"
+                placeholder={getLocalizedState('Karnataka', selectedLang)}
                 value={stateLocation}
                 onChange={(e) => setStateLocation(e.target.value)}
               />
+              {selectedLang !== 'en' && stateLocation && getLocalizedState(stateLocation, selectedLang) !== stateLocation && (
+                <span className="field-hint">{getLocalizedState(stateLocation, selectedLang)}</span>
+              )}
             </div>
 
             <div className="input-field-group">
@@ -505,10 +548,13 @@ export default function Profile() {
               <input
                 type="text"
                 className="profile-input"
-                placeholder="e.g. Mandya / Bengaluru Rural"
+                placeholder={`${getLocalizedDistrict('Mandya', selectedLang)} / ${getLocalizedDistrict('Bengaluru Rural', selectedLang)}`}
                 value={districtLocation}
                 onChange={(e) => setDistrictLocation(e.target.value)}
               />
+              {selectedLang !== 'en' && districtLocation && getLocalizedDistrict(districtLocation, selectedLang) !== districtLocation && (
+                <span className="field-hint">{getLocalizedDistrict(districtLocation, selectedLang)}</span>
+              )}
             </div>
           </div>
 
@@ -532,16 +578,19 @@ export default function Profile() {
             <div className="quick-tags-container">
               <span className="quick-tags-title">{t.click_to_add_tags || 'Click to add quick tags:'}</span>
               <div className="quick-tags-wrap">
-                {FARM_TAGS.map((tag, idx) => (
-                  <button
-                    key={idx}
-                    type="button"
-                    className="tag-pill-btn"
-                    onClick={() => handleAddTagToDescription(tag.label)}
-                  >
-                    + {tag.label}
-                  </button>
-                ))}
+                {FARM_TAGS.map((tag, idx) => {
+                  const localizedTag = t[tag.key] || tag.label;
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      className="tag-pill-btn"
+                      onClick={() => handleAddTagToDescription(localizedTag)}
+                    >
+                      + {localizedTag}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>

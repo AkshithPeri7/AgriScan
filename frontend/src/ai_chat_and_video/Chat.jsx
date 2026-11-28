@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { sendChatMessage } from '../api/client';
-import { speakTextUniversal, stopAllSpeech, createSpeechRecognizer, LANG_SPEECH_MAP } from '../utils/speech';
+import { speakTextUniversal, stopAllSpeech, createUnifiedSpeechRecognizer, LANG_SPEECH_MAP } from '../utils/speech';
 import {
   Send,
   Video,
@@ -501,8 +501,13 @@ export default function Chat() {
     setSpeakingMsgId(null);
     if (recognitionRef.current) {
       try {
-        recognitionRef.current.abort();
+        if (typeof recognitionRef.current.abort === 'function') {
+          recognitionRef.current.abort();
+        } else {
+          recognitionRef.current.stop?.();
+        }
       } catch (_) {}
+      recognitionRef.current = null;
     }
     setIsVoiceChatActive(false);
 
@@ -528,50 +533,47 @@ export default function Chat() {
   };
 
   // 1. Dedicated Live Voice Chat Mode in Selected Language (Speech-to-Text + AI Auto Speech Readout)
-  const handleToggleVoiceChat = () => {
+  const handleToggleVoiceChat = async () => {
     if (isVoiceChatActive) {
       if (recognitionRef.current) {
-        recognitionRef.current.stop();
+        try { await recognitionRef.current.stop(); } catch (_) {}
+        recognitionRef.current = null;
       }
       setIsVoiceChatActive(false);
       return;
     }
 
-    const recognition = createSpeechRecognizer(selectedLang, { continuous: true, interimResults: true });
-    if (!recognition) {
-      alert('Speech-to-text is not supported on this browser. You can type in the chat box or record a voice note.');
-      return;
-    }
-
-    try {
-      recognition.onstart = () => {
-        setIsVoiceChatActive(true);
-        setVoiceTranscript('');
-      };
-
-      recognition.onresult = (event) => {
-        let transcript = '';
-        for (let i = 0; i < event.results.length; ++i) {
-          transcript += event.results[i][0].transcript;
-        }
+    let started = false;
+    const recognition = createUnifiedSpeechRecognizer(selectedLang, {
+      continuous: true,
+      onPartial: (transcript) => {
         setVoiceTranscript(transcript);
         setInputText(transcript);
-      };
-
-      recognition.onerror = (err) => {
-        console.warn('Speech recognition error:', err);
+      },
+      onFinal: (transcript) => {
+        setVoiceTranscript(transcript);
+        setInputText(transcript);
+      },
+      onError: (errCode) => {
         setIsVoiceChatActive(false);
-      };
-
-      recognition.onend = () => {
+        if (errCode === 'unavailable') {
+          alert(t.mic_unavailable_hint || 'Speech-to-text is unavailable on this device. You can type in the chat box or record a voice note.');
+        } else if (errCode === 'permission_denied') {
+          alert(t.mic_permission_denied || 'Microphone permission was denied. Enable microphone access in Android Settings to use voice input.');
+        }
+      },
+      onEnd: () => {
         setIsVoiceChatActive(false);
-      };
+      }
+    });
 
-      recognitionRef.current = recognition;
-      recognition.start();
-    } catch (err) {
-      console.warn('Recognition start failed:', err);
+    recognitionRef.current = recognition;
+    setVoiceTranscript('');
+    setIsVoiceChatActive(true);
+    started = await recognition.start();
+    if (!started) {
       setIsVoiceChatActive(false);
+      recognitionRef.current = null;
     }
   };
 

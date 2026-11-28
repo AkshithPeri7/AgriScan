@@ -10,8 +10,12 @@ import {
   getLocalizedMonth,
   getLocalizedSeason,
   getLocalizedWaterAvailability,
-  getLocalizedCropField
+  getLocalizedCropField,
+  getLocalizedWaterNeedLevel,
+  localizeDuration,
+  localizeSowingWindow
 } from '../utils/localizedData';
+import { getCropDisplayName } from '../utils/cropNames';
 import {
   Compass,
   Droplets,
@@ -144,7 +148,9 @@ export default function CropPlanner() {
       setRecsData(data);
     } catch (err) {
       console.warn('Crop recommendation error:', err);
-      setErrorMsg(err.message || 'Could not load crop recommendations. Please check server connection.');
+      const rawMsg = err?.message || '';
+      const localizedFallback = t.planner_server_error_msg || t.weather_server_error_msg || 'Unable to load crop recommendations. Please try again.';
+      setErrorMsg(!rawMsg || /cannot connect|agriscan server|failed to fetch|network|unreachable|load failed|timed out|unavailable/i.test(rawMsg) ? localizedFallback : rawMsg);
     } finally {
       setIsLoading(false);
     }
@@ -180,7 +186,7 @@ export default function CropPlanner() {
 
     const topThree = currentList.slice(0, 3);
     const cropNames = topThree
-      .map((c) => c.crop_name_multilingual?.[selectedLang] || c.crop_name)
+      .map((c) => c.crop_name_multilingual?.[selectedLang] || getCropDisplayName(c.crop_id || c.crop_name, selectedLang))
       .join(', ');
 
     const readout = {
@@ -188,8 +194,16 @@ export default function CropPlanner() {
       kn: `ನಿಮ್ಮ ಹೊಲದ ಮಣ್ಣು ಮತ್ತು ಪ್ರಸ್ತುತ ಋತುವಿಗೆ ಸೂಕ್ತವಾದ ಪ್ರಮುಖ ಬೆಳೆಗಳು: ${cropNames}. ಬೀಜೋಪಚಾರ ಮತ್ತು ಕೃಷಿ ಮಾಹಿತಿಗಾಗಿ ರೈತ ಸಂಪರ್ಕ ಕೇಂದ್ರವನ್ನು ಸಂಪರ್ಕಿಸಿ.`,
       hi: `आपकी मिट्टी और इस मौसम के लिए अनुशंसित प्रमुख फसलें हैं: ${cropNames}। विस्तृत बुवाई और पैकेज ऑफ प्रैक्टिसेज के लिए नजदीकी कृषि केंद्र से संपर्क करें।`,
       ta: `உங்கள் மண் மற்றும் பருவத்திற்கு ஏற்ற முக்கிய பயிர்கள்: ${cropNames}.`,
+      ml: `നിങ്ങളുടെ മണ്ണിനും സീസണിനും അനുയോജ്യമായ പ്രധാന വിളകൾ: ${cropNames}.`,
+      mr: `तुमच्या जमिनीसाठी आणि हंगामासाठी उपयुक्त प्रमुख पिके: ${cropNames}.`,
+      gu: `તમારી જમીન અને મોસમ માટે યોગ્ય મુખ્ય પાકો: ${cropNames}.`,
+      pa: `ਤੁਹਾਡੀ ਮਿੱਟੀ ਅਤੇ ਮੌਸਮ ਲਈ ਪ੍ਰਮੁੱਖ ਸਿਫ਼ਾਰਸ਼ ਕੀਤੀਆਂ ਫ਼ਸਲਾਂ: ${cropNames}।`,
+      bn: `আপনার মাটি ও মৌসুমের জন্য উপযুক্ত প্রধান ফসল: ${cropNames}।`,
+      or: `ଆପଣଙ୍କ ମାଟି ଏବଂ ଋତୁ ପାଇଁ ଉପଯୁକ୍ତ ପ୍ରମୁଖ ଫସଲ: ${cropNames}।`,
+      as: `আপোনাৰ মাটি আৰু ঋতুৰ বাবে উপযুক্ত প্ৰধান শস্য: ${cropNames}।`,
+      ur: `آپ کی مٹی اور موسم کے لیے موزوں اہم فصلیں: ${cropNames}۔`,
       en: `For your ${soilTexture} soil in ${currentSeasonLabel}, top recommended crops are: ${cropNames}. Consult your local agricultural extension center for verified seed varieties.`
-    }[selectedLang] || `Top recommended crops for ${soilTexture} soil: ${cropNames}.`;
+    }[selectedLang] || `${getLocalizedSoilTexture(soilTexture, selectedLang)}: ${cropNames}.`;
 
     setIsSpeaking(true);
     speakTextUniversal(readout, selectedLang, {
@@ -237,7 +251,7 @@ export default function CropPlanner() {
           <div className="prefill-banner-content">
             <CheckCircle2 size={18} className="text-leaf" />
             <span>
-              <strong>{t.prefilled_from_soil_scan || 'Prefilled from recent Soil Scan:'}</strong> {soilTexture} Soil Texture • {selectedDistrict}, {selectedState}
+              <strong>{t.prefilled_from_soil_scan || 'Prefilled from recent Soil Scan:'}</strong> {getLocalizedSoilTexture(soilTexture, selectedLang)} • {getLocalizedDistrict(selectedDistrict, selectedLang)}, {getLocalizedState(selectedState, selectedLang)}
             </span>
           </div>
           <button
@@ -376,7 +390,7 @@ export default function CropPlanner() {
                 className="planner-input"
                 value={intendedCrop}
                 onChange={(e) => setIntendedCrop(e.target.value)}
-                placeholder="e.g. Potato, Chickpea, Cotton"
+                placeholder={t.planner_intended_crop_placeholder || 'e.g. Potato, Chickpea, Cotton'}
               />
             </div>
 
@@ -466,18 +480,23 @@ export default function CropPlanner() {
             {!isLoading && displayedCrops.length > 0 && (
               <div className="crops-list">
                 {displayedCrops.map((crop, idx) => {
+                  const cropIdentifier = crop.crop_id || crop.crop_name;
                   const localizedName =
-                    crop.localized_name ||
+                    (selectedLang !== 'en' && crop.localized_name) ||
                     crop.crop_name_multilingual?.[selectedLang] ||
+                    getCropDisplayName(cropIdentifier, selectedLang) ||
+                    crop.localized_name ||
                     crop.crop_name;
-                  const showEnglish = localizedName !== crop.crop_name;
+                  const showEnglish = false;
                   const isHighMatch = crop.suitability_score >= 85;
                   const isModMatch = crop.suitability_score >= 70 && crop.suitability_score < 85;
-                  const durationVal = crop.growing_duration_days || crop.duration_days;
-                  const cropIdentifier = crop.crop_id || crop.crop_name;
+                  const durationVal = localizeDuration(crop.growing_duration_days || crop.duration_days, selectedLang);
                   const reasonVal = getLocalizedCropField(cropIdentifier, 'why_suits_soil', selectedLang, crop.why_suits_soil || crop.reason);
                   const adviceVal = getLocalizedCropField(cropIdentifier, 'soil_prep_advice', selectedLang, crop.soil_prep_advice || crop.agronomic_advice);
-                  const sowingVal = getLocalizedCropField(cropIdentifier, 'sowing_window', selectedLang, crop.sowing_window);
+                  const seasonVal = getLocalizedCropField(cropIdentifier, 'why_suits_season', selectedLang, crop.why_suits_season);
+                  const limitsVal = getLocalizedCropField(cropIdentifier, 'limitations', selectedLang, crop.limitations);
+                  const sowingVal = localizeSowingWindow(crop.sowing_window, selectedLang);
+                  const waterVal = getLocalizedWaterNeedLevel(crop.water_requirement, selectedLang);
                   const citationVal = crop.source || crop.citation || 'ICAR / KVK Advisory';
 
                   return (
@@ -504,7 +523,7 @@ export default function CropPlanner() {
                       {/* Agronomic Tag Strip */}
                       <div className="crop-tag-strip">
                         <span className="crop-tag">
-                          🗓️ {t.tag_sowing || 'Sowing'}: <strong>{sowingVal || crop.sowing_window}</strong>
+                          🗓️ {t.tag_sowing || 'Sowing'}: <strong>{sowingVal || localizeSowingWindow(crop.sowing_window, selectedLang)}</strong>
                         </span>
                         {durationVal && (
                           <span className="crop-tag">
@@ -512,7 +531,7 @@ export default function CropPlanner() {
                           </span>
                         )}
                         <span className="crop-tag">
-                          💧 {t.tag_water || 'Water'}: <strong>{crop.water_requirement}</strong>
+                          💧 {t.tag_water || 'Water'}: <strong>{waterVal}</strong>
                         </span>
                         {crop.yield_potential && (
                           <span className="crop-tag">
@@ -528,9 +547,19 @@ export default function CropPlanner() {
                             <strong>{t.agronomic_fit || 'Agronomic Fit'}:</strong> {reasonVal}
                           </p>
                         )}
+                        {seasonVal && (
+                          <p className="crop-rationale-text">
+                            <strong>{t.season_label || 'Season'}:</strong> {seasonVal}
+                          </p>
+                        )}
                         {adviceVal && (
                           <p className="crop-advice-text">
                             <strong>{t.crop_management || 'Crop Management'}:</strong> {adviceVal}
+                          </p>
+                        )}
+                        {limitsVal && (
+                          <p className="crop-advice-text" style={{ color: 'var(--ink-secondary)' }}>
+                            <strong>⚠️ {t.precautions_heading || t.precautions || 'Precautions'}:</strong> {limitsVal}
                           </p>
                         )}
                       </div>
@@ -557,8 +586,9 @@ export default function CropPlanner() {
             {/* Disclaimer Footer */}
             <div className="planner-disclaimer">
               <p>
-                {recsData?.disclaimer ||
-                  'Suitability calculations are based on ICAR, SAU, and KVK package of practices. Before sowing, confirm seed availability and local pest advisories at your nearby Raitha Samparka Kendra.'}
+                {selectedLang === 'en'
+                  ? (recsData?.disclaimer || t.planner_disclaimer_fallback)
+                  : (t.planner_disclaimer_fallback || recsData?.disclaimer)}
               </p>
             </div>
           </div>

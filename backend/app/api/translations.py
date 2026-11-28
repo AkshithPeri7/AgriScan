@@ -1,4 +1,4 @@
-from typing import Optional, Dict, Any
+from typing import Optional, Dict
 from pydantic import BaseModel
 from fastapi import APIRouter
 from app.services.i18n_service import load_translation, get_supported_languages

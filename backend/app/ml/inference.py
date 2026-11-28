@@ -1,5 +1,3 @@
-import os
-import random
 import logging
 from typing import Dict, Any
 
@@ -13,11 +11,8 @@ logger = logging.getLogger("agriscan.ml")
 # TFLite or ONNX model trained on the PlantVillage + ICAR Indian crop dataset.
 # =====================================================================
 
-import io
-from PIL import Image
 from app.config import settings
 from app.services.vision_diagnosis import analyze_vision, result_to_diagnose_response
-from app.services.leaf_detector import detect_leaf_foliage
 
 class CropDiseaseModel:
     def __init__(self, model_path: str = None):

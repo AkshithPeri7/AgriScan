@@ -76,6 +76,8 @@ def detect_leaf_foliage(image: Image.Image, scan_target: str = "leaf") -> Dict[s
         green_count = 0
         chlorosis_count = 0
         necrotic_count = 0
+        stalk_tissue_count = 0
+        red_rot_count = 0
         skin_count = 0
         soil_count = 0
         object_count = 0
@@ -83,13 +85,22 @@ def detect_leaf_foliage(image: Image.Image, scan_target: str = "leaf") -> Dict[s
         center_total = 0
         center_skin_count = 0
         center_green_count = 0
+        center_plant_or_tissue_count = 0
+        edge_count = 0
 
         for idx, ((h, s, v), (r, g, b)) in enumerate(zip(hsv_data, rgb_data)):
             x = idx % width
             y = idx // width
-            in_center = (32 <= x < 96) and (32 <= y < 96)
+            in_center = (28 <= x < 100) and (28 <= y < 100)
             if in_center:
                 center_total += 1
+
+            # Edge / texture contrast against immediate neighbor (separates flat walls/faces from textured stalks/leaves)
+            if x > 0 and y > 0:
+                pr, pg, pb = rgb_data[idx - 1]
+                tr, tg, tb = rgb_data[idx - width]
+                if (abs(r - pr) + abs(g - pg) + abs(b - pb) > 40) or (abs(r - tr) + abs(g - tg) + abs(b - tb) > 40):
+                    edge_count += 1
 
             # Excess Green Index (chlorophyll indicator)
             exg = (2 * g) - r - b
@@ -105,7 +116,27 @@ def detect_leaf_foliage(image: Image.Image, scan_target: str = "leaf") -> Dict[s
                 and exg >= 20
             )
 
-            # 2. Agricultural Soil Spectrum (Covering brown loam, red laterite, black vertisol, sandy loam & gravel)
+            # 2. Fibrous / Pale Plant Stalk, Pith, or Stem Tissue (e.g. sugarcane pith, maize stem, straw)
+            is_pale_pith = (
+                not is_green_leaf
+                and r >= 145
+                and g >= 135
+                and b >= 85
+                and abs(r - g) <= 22
+                and (r - b) >= 18
+                and v >= 135
+            )
+
+            # 3. Deep Crimson / Red-Rot / Rust Lesions (e.g. sugarcane red rot, severe rust pustules)
+            is_red_rot_or_rust = (
+                not is_green_leaf
+                and r >= 65
+                and (r - g) >= 28
+                and (r - b) >= 35
+                and b < 95
+            )
+
+            # 4. Agricultural Soil Spectrum (Covering brown loam, red laterite, black vertisol, sandy loam & gravel)
             is_brown_loam = (
                 r >= 30 and g >= 20 and b >= 10
                 and r >= g >= b - 12
@@ -143,11 +174,13 @@ def detect_leaf_foliage(image: Image.Image, scan_target: str = "leaf") -> Dict[s
                 and not is_green_leaf
             )
 
-            # 3. YCbCr + RGB Human Skin Detection
+            # 5. YCbCr + RGB Human Skin Detection (excluding authentic pale pith and red-rot lesions)
             cb = 128.0 - 0.168736 * r - 0.331264 * g + 0.5 * b
             cr = 128.0 + 0.5 * r - 0.418688 * g - 0.081312 * b
             is_skin_candidate = (
                 not is_green_leaf
+                and not is_pale_pith
+                and not is_red_rot_or_rust
                 and (74 <= cb <= 130)
                 and (132 <= cr <= 178)
                 and r >= 95
@@ -165,7 +198,7 @@ def detect_leaf_foliage(image: Image.Image, scan_target: str = "leaf") -> Dict[s
             # In soil mode, genuine agricultural earth pigments are not misclassified as skin
             is_skin = is_skin_candidate and not (is_soil_mode and is_soil)
 
-            # 4. Yellow / Chlorotic Leaf Area (distinct from human skin & warm walls)
+            # 6. Yellow / Chlorotic Leaf Area (distinct from human skin & warm walls)
             is_yellow_leaf = (
                 not is_green_leaf
                 and not is_skin
@@ -179,23 +212,36 @@ def detect_leaf_foliage(image: Image.Image, scan_target: str = "leaf") -> Dict[s
                 and r >= 60
             )
 
-            # 5. Dark Necrotic Leaf Lesions
+            # 7. Dark Necrotic Leaf / Stem Lesions
             is_necrotic = (
                 not is_green_leaf
                 and not is_skin
-                and not is_soil
                 and not is_yellow_leaf
-                and b < 55
-                and g < 80
-                and r < 120
-                and r > b * 1.10
-                and (r + g + b) < 220
+                and b < 65
+                and g < 90
+                and r < 145
+                and r > b * 1.15
+                and (r + g + b) < 250
             )
 
             if is_green_leaf:
                 green_count += 1
                 if in_center:
                     center_green_count += 1
+                    center_plant_or_tissue_count += 1
+            elif is_pale_pith:
+                stalk_tissue_count += 1
+                if in_center:
+                    center_plant_or_tissue_count += 1
+                if is_soil:
+                    soil_count += 1
+            elif is_red_rot_or_rust:
+                red_rot_count += 1
+                necrotic_count += 1
+                if in_center:
+                    center_plant_or_tissue_count += 1
+                if is_soil:
+                    soil_count += 1
             elif is_soil:
                 soil_count += 1
             elif is_skin:
@@ -204,19 +250,28 @@ def detect_leaf_foliage(image: Image.Image, scan_target: str = "leaf") -> Dict[s
                     center_skin_count += 1
             elif is_yellow_leaf:
                 chlorosis_count += 1
+                if in_center:
+                    center_plant_or_tissue_count += 1
             elif is_necrotic:
                 necrotic_count += 1
+                if in_center:
+                    center_plant_or_tissue_count += 1
             else:
                 object_count += 1
 
         green_ratio = green_count / total
         chlorosis_ratio = chlorosis_count / total
+        necrotic_ratio = necrotic_count / total
+        stalk_ratio = stalk_tissue_count / total
+        red_rot_ratio = red_rot_count / total
         skin_ratio = skin_count / total
         soil_ratio = soil_count / total
+        edge_ratio = edge_count / total
 
         center_denom = max(center_total, 1)
         center_skin_ratio = center_skin_count / center_denom
         center_green_ratio = center_green_count / center_denom
+        center_plant_ratio = center_plant_or_tissue_count / center_denom
 
         # ── DECISION RULES ────────────────────────────────────────────────
         # Rule 1: Soil Scan Mode (PRIORITIZED when scan_target == 'soil')
@@ -261,13 +316,19 @@ def detect_leaf_foliage(image: Image.Image, scan_target: str = "leaf") -> Dict[s
                 "health_summary": "No agricultural soil detected in camera view"
             }
 
-        # Rule 2: Plant Leaf Foliage Mode (scan_target == 'leaf')
-        # If green foliage or diseased leaf is detected
-        if green_ratio >= 0.08:
+        # Rule 2: Plant Leaf / Stem / Stalk / Hand-held Plant Part Detection (scan_target == 'leaf')
+        # 2a. Authentic green or chlorotic foliage (including leaves held by hands or with person in background)
+        has_foliage = (
+            green_ratio >= 0.045
+            or (green_ratio + chlorosis_ratio >= 0.065 and (green_ratio >= 0.015 or necrotic_ratio >= 0.025))
+            or (center_green_ratio >= 0.05 and skin_ratio < 0.70)
+        )
+        if has_foliage:
             total_leaf_pixels = green_count + chlorosis_count
             plant_area = max(total_leaf_pixels + necrotic_count, 1)
             lesion_ratio = round(((necrotic_count + (chlorosis_count * 0.45)) / plant_area) * 100, 1)
             is_healthy = lesion_ratio < 4.0
+            reason_code = "plant_detected_with_hand" if skin_ratio >= 0.05 else "plant_detected"
             health_summary = (
                 "Healthy leaf (no visible lesions)"
                 if is_healthy
@@ -276,7 +337,7 @@ def detect_leaf_foliage(image: Image.Image, scan_target: str = "leaf") -> Dict[s
             return {
                 "is_plant": True,
                 "is_soil": False,
-                "reason": "plant_detected",
+                "reason": reason_code,
                 "is_healthy": is_healthy,
                 "foliage_ratio": round(green_ratio + chlorosis_ratio, 3),
                 "soil_ratio": round(soil_ratio, 3),
@@ -285,8 +346,33 @@ def detect_leaf_foliage(image: Image.Image, scan_target: str = "leaf") -> Dict[s
                 "health_summary": health_summary
             }
 
-        # Rule 3: Human Face or Person Rejection in Leaf Mode
-        if (skin_ratio >= 0.08 or center_skin_ratio >= 0.10) and green_ratio < 0.08:
+        # 2b. Hand-held non-green plant part (e.g. split sugarcane stalk, stem, cob, dried leaf blade)
+        # Allows textured botanical tissue in the center frame even when fingers hold the edges
+        has_handheld_or_nongreen_plant_part = (
+            edge_ratio >= 0.05
+            and center_skin_ratio < 0.45
+            and skin_ratio < 0.58
+            and (
+                (center_plant_ratio >= 0.18 and (red_rot_ratio >= 0.03 or necrotic_ratio >= 0.03 or stalk_ratio >= 0.10 or chlorosis_ratio >= 0.02))
+                or (stalk_ratio >= 0.12 and (necrotic_ratio >= 0.04 or red_rot_ratio >= 0.03))
+            )
+        )
+        if has_handheld_or_nongreen_plant_part:
+            lesion_ratio = round((necrotic_ratio / max(stalk_ratio + necrotic_ratio + green_ratio, 0.01)) * 100, 1)
+            return {
+                "is_plant": True,
+                "is_soil": False,
+                "reason": "plant_part_with_hand" if skin_ratio >= 0.05 else "plant_part_detected",
+                "is_healthy": lesion_ratio < 4.0,
+                "foliage_ratio": round(green_ratio + chlorosis_ratio, 3),
+                "soil_ratio": round(soil_ratio, 3),
+                "skin_ratio": round(skin_ratio, 3),
+                "lesion_ratio": min(lesion_ratio, 100.0),
+                "health_summary": "Non-green plant stem/stalk specimen detected for vision assessment"
+            }
+
+        # Rule 3: Pure Human Face / Person Rejection in Leaf Mode (only when no plant foliage/part is visible)
+        if (skin_ratio >= 0.12 or center_skin_ratio >= 0.15) and green_ratio < 0.03:
             return {
                 "is_plant": False,
                 "is_soil": False,

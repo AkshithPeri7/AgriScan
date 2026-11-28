@@ -19,6 +19,13 @@
   min-width: 280px;
 }
 
+@media (max-width: 480px) {
+  .planner-header-text {
+    min-width: 0;
+    width: 100%;
+  }
+}
+
 .planner-title {
   font-size: 1.6rem;
   font-family: var(--font-serif);

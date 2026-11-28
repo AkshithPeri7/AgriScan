@@ -523,7 +523,9 @@
   gap: 8px !important;
   backdrop-filter: blur(14px) !important;
   flex-shrink: 0 !important;
-  max-width: 220px !important;
+  width: fit-content !important;
+  max-width: min(360px, 44vw) !important;
+  overflow: hidden !important;
 }
 
 .farmer-status-dot {
@@ -712,9 +714,10 @@ textarea::placeholder {
 .home-screen,
 .diagnose-screen,
 .history-screen {
-  max-width: 1280px;
+  max-width: 1180px;
   margin: 0 auto;
-  padding: 0 20px;
+  padding: 0 24px;
+  box-sizing: border-box;
 }
 
 .locate-screen {
@@ -1061,7 +1064,9 @@ textarea::placeholder {
 .scan-screen .scan-viewport-card {
   width: 100% !important;
   max-width: 620px !important;
-  height: 420px !important;
+  height: auto !important;
+  min-height: 235px !important;
+  max-height: 420px !important;
   aspect-ratio: 4 / 3 !important;
   margin: 0 auto 18px auto !important;
   border-radius: 24px !important;
@@ -1070,6 +1075,14 @@ textarea::placeholder {
   border: 1.5px solid rgba(197, 243, 107, 0.25) !important;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55) !important;
   background: #000000 !important;
+}
+
+@media (max-width: 600px) {
+  .scan-screen .scan-viewport-card {
+    min-height: 210px !important;
+    max-height: 320px !important;
+    border-radius: 18px !important;
+  }
 }
 
 .scan-screen .camera-viewfinder-container {
@@ -1819,12 +1832,18 @@ textarea::placeholder {
    14. Mobile Bottom Navigation Bar (Halvo Glass Dock)
    -------------------------------------------------------------------------- */
 @media (max-width: 899px) {
+  .app-header {
+    padding-top: calc(10px + env(safe-area-inset-top, 0px)) !important;
+    padding-bottom: 10px !important;
+  }
+
   .bottom-nav {
-    background: rgba(7, 22, 13, 0.88) !important;
+    background: rgba(7, 22, 13, 0.92) !important;
     border-top: 1px solid var(--halvo-glass-border) !important;
     backdrop-filter: var(--halvo-blur) !important;
     -webkit-backdrop-filter: var(--halvo-blur) !important;
     box-shadow: 0 -10px 35px rgba(0, 0, 0, 0.35) !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px) !important;
   }
 
   .nav-item {
@@ -1840,5 +1859,20 @@ textarea::placeholder {
     background: var(--halvo-lime) !important;
     color: var(--halvo-lime-dark) !important;
     box-shadow: 0 0 16px var(--halvo-lime-glow) !important;
+  }
+}
+
+@media (max-width: 540px) {
+  .farmer-badge {
+    padding: 3px 6px !important;
+    gap: 4px !important;
+    max-width: 108px !important;
+  }
+  .logout-mini-btn {
+    padding: 3px 5px !important;
+    gap: 0 !important;
+  }
+  .logout-mini-btn span {
+    display: none !important;
   }
 }

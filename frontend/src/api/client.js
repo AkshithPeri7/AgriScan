@@ -61,6 +61,7 @@ export async function diagnoseCrop(imageFile, cropName, langCode = 'en', scanTar
       headers,
       credentials: 'include',
       body: formData,
+      signal: options.signal,
     });
   } catch (err) {
     throw handleNetworkError(err);
@@ -251,7 +252,15 @@ export async function sendChatMessage(
 /**
  * Gemini Live Multimodal AI Video Call: Sends live camera frame snapshot + voice query
  */
-export async function sendVideoFrameChat(frameBase64, query, crop = 'Tomato', langCode = 'en', history = [], scanTarget = 'leaf') {
+export async function sendVideoFrameChat(
+  frameBase64,
+  query,
+  crop = 'Tomato',
+  langCode = 'en',
+  history = [],
+  scanTarget = 'leaf',
+  options = {}
+) {
   let response;
   try {
     const headers = { 'Content-Type': 'application/json' };
@@ -263,6 +272,7 @@ export async function sendVideoFrameChat(frameBase64, query, crop = 'Tomato', la
       method: 'POST',
       headers,
       credentials: 'include',
+      signal: options?.signal,
       body: JSON.stringify({
         frame_base64: frameBase64,
         query: query || 'What do you observe on this foliage?',
@@ -273,6 +283,9 @@ export async function sendVideoFrameChat(frameBase64, query, crop = 'Tomato', la
       }),
     });
   } catch (err) {
+    if (err?.name === 'AbortError') {
+      throw err;
+    }
     throw handleNetworkError(err);
   }
 
@@ -339,6 +352,29 @@ export async function deleteScan(scanId) {
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
     throw new Error(errorData.detail || `Failed to delete scan report: ${response.statusText}`);
+  }
+  return response.json();
+}
+
+/**
+ * Saves a completed Video Call or offline assessment report to the authenticated farmer's private history.
+ * Idempotent via assessment_id so repeated Save clicks never duplicate records.
+ */
+export async function saveReportToHistory(reportPayload, lang = 'en') {
+  const response = await fetch(`${API_BASE_URL}/history/save`, {
+    method: 'POST',
+    headers: getAuthHeaders(),
+    credentials: 'include',
+    body: JSON.stringify({
+      ...reportPayload,
+      lang: lang || 'en'
+    })
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    const err = new Error(errorData.detail || `Failed to save report: ${response.statusText}`);
+    err.status = response.status;
+    throw err;
   }
   return response.json();
 }
@@ -554,8 +590,9 @@ export async function fetchGovernmentSchemes(category = 'all', query = '', state
 /**
  * Fetches category filters for government schemes
  */
-export async function fetchSchemeCategories() {
-  const response = await fetch(`${API_BASE_URL}/schemes/categories`);
+export async function fetchSchemeCategories(lang = 'en') {
+  const qs = lang ? `?lang=${encodeURIComponent(lang)}` : '';
+  const response = await fetch(`${API_BASE_URL}/schemes/categories${qs}`);
   if (!response.ok) {
     throw new Error(`Failed to fetch scheme categories: ${response.statusText}`);
   }
@@ -565,8 +602,9 @@ export async function fetchSchemeCategories() {
 /**
  * Fetches full details for a specific scheme
  */
-export async function fetchSchemeDetails(schemeId) {
-  const response = await fetch(`${API_BASE_URL}/schemes/${encodeURIComponent(schemeId)}`);
+export async function fetchSchemeDetails(schemeId, lang = 'en') {
+  const qs = lang ? `?lang=${encodeURIComponent(lang)}` : '';
+  const response = await fetch(`${API_BASE_URL}/schemes/${encodeURIComponent(schemeId)}${qs}`);
   if (!response.ok) {
     throw new Error(`Failed to fetch scheme details: ${response.statusText}`);
   }
@@ -587,7 +625,7 @@ export async function fetchCropGrowthStages(crop = 'Tomato', lang = 'en') {
 /**
  * Calculates exact dynamic fertilizer quantities tailored to farm size and growth stage
  */
-export async function calculateFertilizerDosage(crop, acres, stageId, method = 'drip') {
+export async function calculateFertilizerDosage(crop, acres, stageId, method = 'drip', lang = 'en') {
   const response = await fetch(`${API_BASE_URL}/calendar/calculate-dosage`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -595,7 +633,8 @@ export async function calculateFertilizerDosage(crop, acres, stageId, method = '
       crop,
       acres: parseFloat(acres) || 1.0,
       stage_id: stageId,
-      method
+      method,
+      lang
     })
   });
   if (!response.ok) {

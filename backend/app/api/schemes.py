@@ -2,6 +2,7 @@ import logging
 from typing import Optional, List
 from fastapi import APIRouter, Query, HTTPException
 from pydantic import BaseModel
+from app.i18n.schemes_i18n import localize_scheme, localize_categories
 
 router = APIRouter(prefix="/schemes", tags=["schemes"])
 logger = logging.getLogger("agriscan.schemes")
@@ -543,12 +544,12 @@ def list_schemes(
             or any(query_str in ben.lower() for ben in s["beneficiaries"])
         ]
 
-    # Localize regional titles and category labels if language is provided
-    if lang and lang.lower() != "en":
-        code = lang.lower()
+    # Localize regional titles, category labels, and full details if language is provided
+    code = (lang or "en").lower().strip()
+    if code != "en":
         localized_results = []
         for s in results:
-            item = dict(s)
+            item = localize_scheme(s, code)
             sid = item.get("id")
             if sid in SCHEME_REGIONAL_TITLES and code in SCHEME_REGIONAL_TITLES[sid]:
                 item["hindi_name"] = SCHEME_REGIONAL_TITLES[sid][code]
@@ -564,11 +565,11 @@ def list_schemes(
     }
 
 @router.get("/categories")
-def get_categories():
+def get_categories(lang: Optional[str] = Query("en", description="Language code")):
     """
-    Returns standard scheme category groupings.
+    Returns standard scheme category groupings localized into selected language.
     """
-    return [
+    base_cats = [
         {"id": "all", "label": "All Schemes & Subsidies", "icon": "🏛️"},
         {"id": "sprayer", "label": "Crop Protection & Sprayers", "icon": "🧪"},
         {"id": "irrigation", "label": "Drip Irrigation & Water", "icon": "💧"},
@@ -577,13 +578,22 @@ def get_categories():
         {"id": "organic", "label": "Organic & Soil Health", "icon": "🌱"},
         {"id": "credit", "label": "Low-Interest Agri Loans (KCC)", "icon": "💳"}
     ]
+    return localize_categories(base_cats, lang or "en")
 
 @router.get("/{scheme_id}")
-def get_scheme_by_id(scheme_id: str):
+def get_scheme_by_id(scheme_id: str, lang: Optional[str] = Query("en", description="Language code")):
     """
     Returns complete details of a specific government scheme by ID.
     """
+    code = (lang or "en").lower().strip()
     for s in SCHEMES_DATABASE:
         if s["id"] == scheme_id:
-            return s
+            item = localize_scheme(s, code) if code != "en" else dict(s)
+            if code != "en":
+                if scheme_id in SCHEME_REGIONAL_TITLES and code in SCHEME_REGIONAL_TITLES[scheme_id]:
+                    item["hindi_name"] = SCHEME_REGIONAL_TITLES[scheme_id][code]
+                scat = item.get("category")
+                if scat in SCHEME_CATEGORY_LABELS and code in SCHEME_CATEGORY_LABELS[scat]:
+                    item["category_label"] = SCHEME_CATEGORY_LABELS[scat][code]
+            return item
     raise HTTPException(status_code=404, detail="Government scheme not found")

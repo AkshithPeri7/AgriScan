@@ -1,6 +1,7 @@
 import React from 'react';
 import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { useApp } from './context/AppContext';
+import { initViewportKeyboardHandler } from './utils/keyboard';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
 import ScrollToTop from './components/ScrollToTop';
@@ -41,8 +42,12 @@ function ProtectedRoute({ children }) {
 }
 
 export default function App() {
-  const { hasChosenLang, farmerUser } = useApp();
+  const { hasChosenLang, farmerUser, isVideoCallActive } = useApp();
   const location = useLocation();
+
+  React.useEffect(() => {
+    return initViewportKeyboardHandler();
+  }, []);
 
   // Standalone routes without App Shell (no Navbar or Sidebar)
   const isStandaloneRoute =
@@ -69,7 +74,7 @@ export default function App() {
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       ) : (
-        <div className="app-shell">
+        <div className={`app-shell ${isVideoCallActive ? 'video-call-active-shell' : ''}`}>
           <Navbar />
           <div className="app-layout">
             <Sidebar />

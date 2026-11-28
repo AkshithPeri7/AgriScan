@@ -45,6 +45,7 @@ export default function Settings() {
     appThemes,
     t,
     farmerUser,
+    displayFarmerName,
     logoutFarmer,
     openAuthModal
   } = useApp();
@@ -130,7 +131,7 @@ export default function Settings() {
               <div className="account-logged-meta">
                 <span className="account-logged-avatar">👨‍🌾</span>
                 <div>
-                  <h4 className="account-logged-name">{farmerUser.name}</h4>
+                  <h4 className="account-logged-name">{displayFarmerName || farmerUser.name}</h4>
                   <span className="account-logged-phone">{farmerUser.phone ? `+91 ${farmerUser.phone}` : (t.registered_farmer || 'Registered Farmer')}</span>
                 </div>
               </div>
@@ -149,7 +150,6 @@ export default function Settings() {
                   onClick={() => {
                     if (window.confirm(t.logout_confirm || 'Are you sure you want to log out?')) {
                       logoutFarmer();
-                      navigate('/', { replace: true });
                     }
                   }}
                 >
@@ -276,7 +276,7 @@ export default function Settings() {
             <div>
               <h2 className="settings-section-title">{t.about_agriscan || 'About AgriScan'}</h2>
               <p className="settings-section-desc">
-                {t.about_agriscan_desc || 'VTU 5th-Semester Computer Science & Engineering Mini Project.'}
+                {t.about_agriscan_desc || 'AI-powered crop pathology detection, soil screening, and agrarian advisory across 13 languages.'}
               </p>
             </div>
           </div>

@@ -1,7 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import { fetchNearbyDealers } from '../api/client';
-import { getLocalizedDealerType } from '../utils/localizedData';
+import {
+  getLocalizedDealerType,
+  getLocalizedDistrict,
+  getLocalizedState,
+  getDistrictSearchTokens
+} from '../utils/localizedData';
 import {
   MapPin,
   Phone,
@@ -339,8 +344,8 @@ export default function Locate() {
       L.marker([userLocation.lat, userLocation.lng], { icon: userIcon })
         .bindPopup(`
           <div style="font-family: sans-serif; font-size: 12px; padding: 4px;">
-            <strong style="color: #2F421D;">📍 ${t.your_field_location || 'Your Field Location'}</strong><br/>
-            <span>Lat: ${userLocation.lat.toFixed(4)}, Lng: ${userLocation.lng.toFixed(4)}</span>
+            <strong style="color: #2F421D;">📍 ${t.your_field_location || t.locate_your_field || 'Your Field Location'}</strong><br/>
+            <span>${userLocation.lat.toFixed(4)}° N, ${userLocation.lng.toFixed(4)}° E</span>
           </div>
         `)
         .addTo(markersLayerRef.current);
@@ -367,12 +372,14 @@ export default function Locate() {
         const distText = t.distance_label || 'Distance';
         const kmText = t.unit_km || 'km';
         const localizedType = getLocalizedDealerType(dealer.dealer_type, selectedLang);
+        const localizedDist = getLocalizedDistrict(dealer.district, selectedLang);
+        const localizedState = getLocalizedState(dealer.state, selectedLang);
 
         const popupContent = `
           <div style="font-family: system-ui, -apple-system, sans-serif; min-width: 220px; padding: 4px;">
             <strong style="color: #22301C; font-size: 14px; display: block; margin-bottom: 3px; font-weight: 700;">${dealer.name}</strong>
             <span style="font-size: 11px; color: ${pinColor}; font-weight: 700; display: block; margin-bottom: 6px; text-transform: uppercase;">${localizedType}</span>
-            <p style="font-size: 12px; color: #4A5B42; margin-bottom: 6px; line-height: 1.3;">${dealer.address}, ${dealer.district}</p>
+            <p style="font-size: 12px; color: #4A5B42; margin-bottom: 6px; line-height: 1.3;">${dealer.address}, ${localizedDist}, ${localizedState}</p>
             <div style="font-size: 11px; color: #6E7D66; margin-bottom: 10px;">${distText}: <strong>${dealer.distance_km || 0} ${kmText}</strong></div>
             <div style="display: flex; gap: 8px;">
               <a href="tel:${dealer.phone}" style="background: #E2E8D7; color: #22301C; padding: 6px 10px; border-radius: 6px; font-size: 11px; text-decoration: none; font-weight: 700; flex: 1; text-align: center;">📞 ${callText}</a>
@@ -389,7 +396,7 @@ export default function Locate() {
         marker.addTo(markersLayerRef.current);
       });
     }
-  }, [dealers, userLocation, selectedDealer]);
+  }, [dealers, userLocation, selectedDealer, selectedLang, t]);
 
   // Geolocation trigger
   const handleUseMyLocation = () => {
@@ -417,14 +424,18 @@ export default function Locate() {
     }
   };
 
-  // Filter dealers by query
+  // Filter dealers by query (supports canonical English & localized district/state/type names)
   const filteredDealers = dealers.filter((d) => {
     if (!searchQuery) return true;
     const q = searchQuery.toLowerCase();
+    const locTokens = getDistrictSearchTokens(d.district, d.state);
+    const locType = getLocalizedDealerType(d.dealer_type, selectedLang).toLowerCase();
     return (
       d.name.toLowerCase().includes(q) ||
       d.district.toLowerCase().includes(q) ||
-      d.dealer_type.toLowerCase().includes(q)
+      d.dealer_type.toLowerCase().includes(q) ||
+      locType.includes(q) ||
+      locTokens.some((tok) => tok.includes(q))
     );
   });
 
@@ -481,7 +492,7 @@ export default function Locate() {
                   className={`radius-pill ${radiusKm === r ? 'active' : ''}`}
                   onClick={() => setRadiusKm(r)}
                 >
-                  {r} km
+                  {r} {t.unit_km || 'km'}
                 </button>
               ))}
             </div>
@@ -546,7 +557,7 @@ export default function Locate() {
                       </div>
 
                       <p className="dealer-address">
-                        {dealer.address}, {dealer.district}, {dealer.state}
+                        {dealer.address}, {getLocalizedDistrict(dealer.district, selectedLang)}, {getLocalizedState(dealer.state, selectedLang)}
                       </p>
 
                       <div className="dealer-card-footer" onClick={(e) => e.stopPropagation()}>
@@ -560,7 +571,7 @@ export default function Locate() {
                           target="_blank"
                           rel="noopener noreferrer"
                           className="btn-primary dealer-dir-btn"
-                          title="Open turn-by-turn directions in Google Maps"
+                          title={t.locate_directions_hint || 'Open turn-by-turn directions in Google Maps'}
                         >
                           <Navigation size={14} />
                           <span>{t.locate_directions || 'Get Directions'}</span>
@@ -586,7 +597,7 @@ export default function Locate() {
             <div className="gps-info">
               <Compass size={18} className="text-leaf" />
               <div className="gps-text">
-                <span className="gps-label">Active GPS Field Coordinates:</span>
+                <span className="gps-label">{t.active_gps_coords || 'Active GPS Field Coordinates:'}</span>
                 <span className="gps-coords">
                   {userLocation.lat}° N, {userLocation.lng}° E
                 </span>
@@ -611,16 +622,16 @@ export default function Locate() {
             <div ref={selectedPanelRef} className="selected-outlet-panel card">
               <div className="selected-outlet-top">
                 <div className="selected-badge-group">
-                  <span className="selected-pill">📍 SELECTED OUTLET</span>
+                  <span className="selected-pill">📍 {t.locate_selected_outlet || 'SELECTED OUTLET'}</span>
                   <span className="selected-distance-tag">
-                    {selectedDealer.distance_km || computeHaversineDistance(userLocation.lat, userLocation.lng, selectedDealer.lat, selectedDealer.lng)} km away
+                    {selectedDealer.distance_km || computeHaversineDistance(userLocation.lat, userLocation.lng, selectedDealer.lat, selectedDealer.lng)} {t.locate_km_away || 'km away'}
                   </span>
                 </div>
                 <button
                   type="button"
                   className="btn-close-selected"
                   onClick={() => setSelectedDealer(null)}
-                  title="Close selection"
+                  title={t.close_btn || 'Close'}
                 >
                   <X size={16} />
                 </button>
@@ -629,19 +640,19 @@ export default function Locate() {
               <div className="selected-outlet-content">
                 <div className="selected-title-wrap">
                   <h3 className="selected-outlet-name">{selectedDealer.name}</h3>
-                  <span className="selected-outlet-type">{selectedDealer.dealer_type}</span>
+                  <span className="selected-outlet-type">{getLocalizedDealerType(selectedDealer.dealer_type, selectedLang)}</span>
                 </div>
 
                 <p className="selected-outlet-address">
                   <MapPin size={14} className="addr-pin" />
-                  <span>{selectedDealer.address}, {selectedDealer.district}, {selectedDealer.state}</span>
+                  <span>{selectedDealer.address}, {getLocalizedDistrict(selectedDealer.district, selectedLang)}, {getLocalizedState(selectedDealer.state, selectedLang)}</span>
                 </p>
 
                 <div className="selected-outlet-actions">
                   {selectedDealer.phone && (
                     <a href={`tel:${selectedDealer.phone}`} className="btn-secondary outlet-call-action">
                       <Phone size={15} />
-                      <span>Call {selectedDealer.phone}</span>
+                      <span>{t.locate_call || 'Call'} {selectedDealer.phone}</span>
                     </a>
                   )}
 
@@ -652,13 +663,13 @@ export default function Locate() {
                     className="btn-primary outlet-directions-action"
                   >
                     <Navigation size={16} />
-                    <span>Get Directions in Google Maps</span>
+                    <span>{t.locate_directions_gmaps || 'Get Directions in Google Maps'}</span>
                     <ExternalLink size={14} />
                   </a>
                 </div>
 
                 <p className="directions-hint-text">
-                  Opens Google Maps in a new tab with turn-by-turn driving directions from your field location.
+                  {t.locate_directions_hint || 'Opens Google Maps in a new tab with turn-by-turn driving directions from your field location.'}
                 </p>
               </div>
             </div>

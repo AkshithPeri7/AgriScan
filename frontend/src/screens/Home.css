@@ -231,44 +231,78 @@
 }
 
 .crops-scroll-container {
-  display: flex;
-  gap: 12px;
-  overflow-x: auto;
-  padding-bottom: 12px;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(166, 234, 56, 0.5) rgba(10, 25, 14, 0.4);
-  scroll-behavior: smooth;
-  -webkit-overflow-scrolling: touch;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding-bottom: 4px;
 }
 
-/* Custom Sleek Scrollbar matching AgriScan Dark Green Glass UI */
-.crops-scroll-container::-webkit-scrollbar {
-  height: 6px;
+@media (min-width: 640px) {
+  .crops-scroll-container {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+  }
 }
 
-.crops-scroll-container::-webkit-scrollbar-track {
-  background: rgba(10, 25, 14, 0.45);
-  border-radius: 9999px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  margin: 0 4px;
+@media (max-width: 600px) {
+  .home-screen {
+    padding-top: 12px;
+    padding-bottom: 98px;
+  }
+  .hero-scan-card {
+    padding: 18px 14px;
+  }
+  .hero-scan-title {
+    font-size: 1.28rem;
+    line-height: 1.25;
+  }
+  .hero-actions-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .hero-main-btn,
+  .hero-video-btn {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 11px 16px;
+  }
+  .section-header {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .stats-strip {
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px;
+  }
+  .stat-divider {
+    display: none;
+  }
+  .stat-item {
+    flex: 1 1 120px;
+    min-width: 110px;
+  }
+  .home-guest-quota-banner {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .recent-scan-item {
+    padding: 12px;
+    gap: 10px;
+  }
+  .scan-item-header {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
 }
 
-.crops-scroll-container::-webkit-scrollbar-thumb {
-  background: linear-gradient(90deg, rgba(166, 234, 56, 0.5), rgba(212, 255, 112, 0.75));
-  border-radius: 9999px;
-  border: 1px solid rgba(225, 255, 184, 0.35);
-  transition: all 0.2s ease;
-}
-
-.crops-scroll-container::-webkit-scrollbar-thumb:hover {
-  background: linear-gradient(90deg, rgba(166, 234, 56, 0.8), rgba(212, 255, 112, 0.95));
-  box-shadow: 0 0 10px rgba(166, 234, 56, 0.5);
-}
-
-.crops-scroll-container::-webkit-scrollbar-button {
-  display: none !important;
-  width: 0 !important;
-  height: 0 !important;
+@media (max-width: 350px) {
+  .crops-scroll-container {
+    gap: 8px;
+  }
 }
 
 /* Stats Strip */

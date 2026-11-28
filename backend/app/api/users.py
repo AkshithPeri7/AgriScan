@@ -2,7 +2,6 @@ import re
 from datetime import datetime
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, status
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from sqlalchemy import func, or_
@@ -12,8 +11,6 @@ from app.security import (
     hash_password,
     verify_password,
     create_access_token,
-    verify_access_token,
-    security_bearer,
     get_optional_user_id as get_current_user_id
 )
 

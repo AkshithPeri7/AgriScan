@@ -2,7 +2,7 @@
 
 export function getApiBaseUrl() {
   if (typeof window !== 'undefined') {
-    const custom = localStorage.getItem('agriscan_api_url');
+    const custom = typeof localStorage !== 'undefined' ? localStorage.getItem('agriscan_api_url') : null;
 
     // Clean up stale legacy LAN IP if stored in browser localStorage
     if (custom && custom.includes('192.168.88.13')) {
@@ -19,11 +19,11 @@ export function getApiBaseUrl() {
       window.location.origin.includes('capacitor://')
     );
     if (isCapacitorNative) {
-      return import.meta.env.VITE_API_BASE_URL || 'http://10.0.2.2:8000/api';
+      return import.meta?.env?.VITE_API_BASE_URL || 'http://10.0.2.2:8000/api';
     }
 
     // Explicit environment variable provided at build or runtime
-    if (import.meta.env.VITE_API_BASE_URL) {
+    if (import.meta?.env?.VITE_API_BASE_URL) {
       return import.meta.env.VITE_API_BASE_URL.replace(/\/+$/, '');
     }
 
@@ -40,7 +40,7 @@ export function getApiBaseUrl() {
     return `${protocol}//${hostname}:8000/api`;
   }
 
-  return import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api';
+  return import.meta?.env?.VITE_API_BASE_URL || 'http://127.0.0.1:8000/api';
 }
 
 export const API_BASE_URL = getApiBaseUrl();

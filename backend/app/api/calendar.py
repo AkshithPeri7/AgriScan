@@ -1,7 +1,8 @@
 import logging
-from typing import Optional, List
-from fastapi import APIRouter, Query, HTTPException
+from typing import Optional
+from fastapi import APIRouter, Query
 from pydantic import BaseModel
+from app.i18n.calendar_i18n import localize_stage, localize_dosage_texts
 
 router = APIRouter(prefix="/calendar", tags=["calendar"])
 logger = logging.getLogger("agriscan.calendar")
@@ -11,6 +12,7 @@ class DosageCalculationRequest(BaseModel):
     acres: float = 1.0
     stage_id: str = "vegetative"  # 'nursery', 'vegetative', 'flowering', 'fruiting', 'maturity'
     method: str = "drip"  # 'drip', 'foliar', 'soil'
+    lang: Optional[str] = "en"
 
 CROP_GROWTH_STAGES = {
     "Tomato": [
@@ -306,13 +308,7 @@ def get_growth_stages(
             "stages": stages
         }
 
-    localized_stages = []
-    for s in stages:
-        stage_copy = dict(s)
-        stage_id = s.get("id", "")
-        if stage_id in GROWTH_STAGES_I18N and code in GROWTH_STAGES_I18N[stage_id]:
-            stage_copy["name"] = GROWTH_STAGES_I18N[stage_id][code]
-        localized_stages.append(stage_copy)
+    localized_stages = [localize_stage(s, crop_clean, code) for s in stages]
 
     return {
         "crop": crop_clean,
@@ -328,9 +324,11 @@ def calculate_fertilizer_dosage(req: DosageCalculationRequest):
     """
     crop_clean = req.crop.capitalize()
     stages = CROP_GROWTH_STAGES.get(crop_clean, GENERIC_STAGES)
+    code = (req.lang or "en").lower().strip()
     
     # Locate requested stage
     stage_match = next((s for s in stages if s["id"] == req.stage_id), stages[0])
+    localized_stage = localize_stage(stage_match, crop_clean, code)
     
     acres = max(0.1, float(req.acres))
     
@@ -340,82 +338,52 @@ def calculate_fertilizer_dosage(req: DosageCalculationRequest):
         micronutrient_g = round(250 * acres, 1)
         urea_kg = round(1.0 * acres, 2)
         water_liters = round(120 * acres)
-        primary_name = "12:61:0 or 19:19:19 Root Elongation Starter"
-        schedule_tip = "Split into 2 applications per week. Ensure soil is moist before fertigation."
     elif req.stage_id == "vegetative":
         npk_kg = round(4.5 * acres, 2)
         micronutrient_g = round(500 * acres, 1)
         urea_kg = round(3.5 * acres, 2)
         water_liters = round(150 * acres)
-        primary_name = "19:19:19 Balanced Foliar Complex + Urea"
-        schedule_tip = "Apply in 2 split doses: Monday & Thursday. Do not spray during peak midday heat."
     elif req.stage_id == "flowering":
         npk_kg = round(5.0 * acres, 2)
         micronutrient_g = round(400 * acres, 1)
         urea_kg = round(1.5 * acres, 2)
         water_liters = round(180 * acres)
-        primary_name = "0:52:34 (MKP) + Boron 20% Bloom Enhancer"
-        schedule_tip = "Spray early morning (7:00 AM - 9:30 AM) when pollinators are active. Prevents flower drop."
     elif req.stage_id == "fruiting":
         npk_kg = round(6.0 * acres, 2)
         micronutrient_g = round(600 * acres, 1)
         urea_kg = round(2.0 * acres, 2)
         water_liters = round(200 * acres)
-        primary_name = "13:0:45 (Potassium Nitrate Multi-K) + Calcium Nitrate"
-        schedule_tip = "Maintain steady moisture to avoid fruit splitting. Calcium nitrate strengthens cell walls."
     else:  # maturity
         npk_kg = round(3.0 * acres, 2)
         micronutrient_g = 0
         urea_kg = 0
         water_liters = round(150 * acres)
-        primary_name = "0:0:50 (SOP Sulfate of Potash)"
-        schedule_tip = "Withhold all nitrogen to avoid watery fruit. Stop all chemical sprays 7-10 days prior to picking."
 
-    # Method adjustments
-    if req.method == "foliar":
-        spray_tanks_16L = max(1, round(water_liters / 16))
-        dosage_per_tank_16L = f"{round((npk_kg * 1000) / spray_tanks_16L)} grams per 16L knapsack sprayer"
-        application_instructions = (
-            f"Dissolve in clean neutral water. Requires approximately {spray_tanks_16L} knapsack spray pumps (16L each) "
-            f"to cover your {acres} acre field with fine misting nozzles."
-        )
-    elif req.method == "drip":
-        dosage_per_tank_16L = "Direct Drip Fertigation via Venturi Injector (1:100 ratio)"
-        application_instructions = (
-            f"Pre-dissolve {npk_kg} kg fertilizer in 50L plastic drum. Inject slowly through the venturi system over 30 minutes "
-            f"after running clean irrigation water for the first 15 minutes."
-        )
-    else:  # soil
-        dosage_per_tank_16L = "Soil Ring Placement / Basal Broadcast"
-        application_instructions = (
-            f"Broadcast {npk_kg} kg evenly in a ring 10cm away from the crop stem. Irrigate immediately after application."
-        )
+    spray_tanks_16L = max(1, round(water_liters / 16))
+    grams_per_tank = round((npk_kg * 1000) / spray_tanks_16L)
+    loc_texts = localize_dosage_texts(req.stage_id, req.method, code, npk_kg, acres, spray_tanks_16L, grams_per_tank)
 
     return {
         "crop": crop_clean,
         "acres": acres,
         "stage_id": req.stage_id,
-        "stage_name": stage_match["name"],
+        "stage_name": localized_stage["name"],
         "stage_icon": stage_match["icon"],
         "method": req.method,
-        "primary_fertilizer_name": primary_name,
-        "recommendation": "Indicative Stage Guidance Only — Soil Health Card test required for customized field fertilizer quantities.",
-        "calculated_quantity": f"{npk_kg} kg {primary_name} (Indicative stage estimate)",
+        "primary_fertilizer_name": loc_texts["primary_fertilizer_name"],
+        "recommendation": loc_texts["recommendation"],
+        "calculated_quantity": f"{npk_kg} kg {loc_texts['primary_fertilizer_name']}",
         "calculated_quantities": {
             "primary_npk_kg": npk_kg,
             "urea_supplement_kg": urea_kg,
             "micronutrients_grams": micronutrient_g,
             "water_liters": water_liters
         },
-        "dosage_per_16L_tank": dosage_per_tank_16L,
-        "schedule_tip": schedule_tip,
-        "application_instructions": application_instructions,
-        "pests_to_scout": stage_match["major_pests"],
+        "dosage_per_16L_tank": loc_texts["dosage_per_16L_tank"],
+        "schedule_tip": loc_texts["schedule_tip"],
+        "application_instructions": loc_texts["application_instructions"],
+        "pests_to_scout": localized_stage["major_pests"],
         "is_indicative_only": True,
-        "soil_test_notice": (
-            "SAFETY NOTICE: Stage dosages are general benchmark estimates only. "
-            "A laboratory Soil Health Card test is required to evaluate actual soil baseline NPK, pH, and electrical conductivity "
-            "before purchasing or broadcasting chemical fertilizers. Consult your local RSK or KVK agronomist."
-        ),
-        "scientific_source": "ICAR-IIHR General Crop Stage Guidelines (Non-customized benchmark)"
+        "soil_test_notice": loc_texts["soil_test_notice"],
+        "scientific_source": loc_texts["scientific_source"]
     }

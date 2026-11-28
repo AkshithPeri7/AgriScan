@@ -1,8 +1,7 @@
-import io
 import uuid
-from datetime import datetime
 from typing import Optional
 from fastapi import APIRouter, UploadFile, File, Form, Depends, HTTPException, status, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 from app.database import get_db
@@ -80,7 +79,8 @@ async def diagnose_crop_disease(
         )
 
     try:
-        vision_result = analyze_vision(
+        vision_result = await run_in_threadpool(
+            analyze_vision,
             image_bytes=image_bytes,
             crop_hint=crop,
             scan_target=scan_target,
@@ -104,6 +104,12 @@ async def diagnose_crop_disease(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Vision diagnosis service error: {str(e)}"
         )
+
+    # If client cancelled/aborted while AI inference was running, release quota without charging
+    if await request.is_disconnected():
+        if is_guest:
+            release_guest_scan(db, session_id=guest_session_id, reservation_id=reservation_id)
+        raise HTTPException(status_code=499, detail="Scan cancelled by user.")
 
     scan_id = f"scn_{uuid.uuid4().hex[:8]}"
     diagnose_response = result_to_diagnose_response(vision_result, scan_id=scan_id, lang=lang)

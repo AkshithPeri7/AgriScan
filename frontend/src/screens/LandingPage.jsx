@@ -26,7 +26,7 @@ const steps = [
 
 export default function LandingPage({ onStart }) {
   const navigate = useNavigate();
-  const { t, selectedLang, openLanguageGate, farmerUser, isGuest } = useApp();
+  const { t, selectedLang, openLanguageGate, farmerUser, displayFarmerName, isGuest } = useApp();
   const processRef = useRef(null);
   const [progress, setProgress] = useState(0);
   const active = Math.min(3, Math.floor(progress * 4));
@@ -140,10 +140,10 @@ export default function LandingPage({ onStart }) {
 
       if (processEl && scrollPos >= processEl.offsetTop) {
         setActiveTab('process');
-      } else if (monitoringEl && scrollPos >= monitoringEl.offsetTop) {
-        setActiveTab('monitoring');
       } else if (cropsEl && scrollPos >= cropsEl.offsetTop) {
         setActiveTab('crops');
+      } else if (monitoringEl && scrollPos >= monitoringEl.offsetTop) {
+        setActiveTab('monitoring');
       } else {
         setActiveTab('crops');
       }
@@ -262,7 +262,7 @@ export default function LandingPage({ onStart }) {
         <nav className="agri-landing-nav">
           <a className="agri-brand" href="#landing-top">
             <span className="agri-brand-mark"><ScanLine size={17} /></span>
-            <span className="brand-title">AgriScan</span>
+            <span className="brand-title">{t.brand_name || t.app_title || 'AgriScan'}</span>
           </a>
           {/* Desktop Navigation Links (Lucid Liquid Glass Segmented Pill Dock) */}
           <nav
@@ -323,7 +323,7 @@ export default function LandingPage({ onStart }) {
                 }}
                 title="Go to Dashboard"
               >
-                <span>{farmerUser.isGuest ? '🌾 Dashboard →' : `👨‍🌾 ${farmerUser.name} →`}</span>
+                <span>{farmerUser.isGuest ? (t.guest_dashboard_pill || '🌾 Dashboard →') : `👨‍🌾 ${displayFarmerName || farmerUser.name} →`}</span>
               </button>
             ) : (
               <>
@@ -357,7 +357,7 @@ export default function LandingPage({ onStart }) {
         </nav>
 
         <div
-          className="agri-hero-title"
+          className={`agri-hero-title ${selectedLang && selectedLang !== 'en' ? 'indic-script' : ''}`}
           style={{
             transform: `translate3d(0, ${Math.min(80, scrollY * 0.18)}px, 0)`,
             opacity: Math.max(0, 1 - scrollY * 0.0022)
@@ -395,7 +395,11 @@ export default function LandingPage({ onStart }) {
             {t.view_health_history || 'View Health History'}
           </a>
           <div className="agri-scan-action">
-            <img src={media + 'e48304761_generated_e3d31e70.jpg'} alt="Greenhouse crops" />
+            <img
+              src={media + 'e48304761_generated_e3d31e70.jpg'}
+              alt="Greenhouse crops"
+              onError={(e) => { e.currentTarget.style.display = 'none'; }}
+            />
             <button onClick={() => handleFreeScanClick('/scan')}>
               <span>{t.scan_new_crop_now || 'Scan New Crop Now'}</span>
               <ArrowRight size={15} />
@@ -426,28 +430,7 @@ export default function LandingPage({ onStart }) {
         </div>
       </section>
 
-      {/* 3. Crops Catalog Grid (SUPPORTED SPECIES — placed above Health) */}
-      <section className={`agri-crops-section ${cropsInView ? 'in-view' : ''}`} id="crops" ref={cropsRef}>
-        <div className="agri-crops-header">
-          <span className="agri-section-tag">{t.supported_species || 'SUPPORTED SPECIES'}</span>
-          <h2>{t.diagnose_across_crops || 'Diagnose Across Major Commercial Crops'}</h2>
-        </div>
-        <div className="agri-crop-grid">
-          {crops.map(([name, sub, img], idx) => (
-            <article className="agri-crop-card" key={name} style={{ '--i': idx }}>
-              <div className="agri-crop-image-wrap">
-                <img src={media + img} alt={name} />
-              </div>
-              <div className="agri-crop-card-info">
-                <h3>{name}</h3>
-                <span className="agri-crop-pill">{sub}</span>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-
-      {/* 4. Field Monitoring Section (Health & Expert Telemedicine) */}
+      {/* 3. Field Monitoring Section with Halvo Radiant CTA & Frosted Cards */}
       <section className={`agri-monitoring ${monitoringInView ? 'in-view' : ''}`} id="monitoring" ref={monitoringRef}>
         <div className="agri-monitoring-copy">
           <div>
@@ -470,6 +453,31 @@ export default function LandingPage({ onStart }) {
           <img src={media + '86c67f080_generated_dad0efdb.png'} alt="Leaf disease" />
           <img src={media + '98d46c30b_generated_24aed2f9.png'} alt="Plant diagnosis" />
           <img src={media + '357ae8494_generated_f8074cea.png'} alt="Field monitoring" />
+        </div>
+      </section>
+
+      {/* 4. Crops Catalog Grid — Halvo Frosted Cards with Radiant Lime Hover */}
+      <section className={`agri-crops-section ${cropsInView ? 'in-view' : ''}`} id="crops" ref={cropsRef}>
+        <div className="agri-crops-header">
+          <span className="agri-section-tag">{t.supported_species || 'SUPPORTED SPECIES'}</span>
+          <h2>{t.diagnose_across_crops || 'Diagnose Across Major Commercial Crops'}</h2>
+        </div>
+        <div className="agri-crop-grid">
+          {crops.map(([name, sub, img], idx) => {
+            const locName = t[`landing_crop_${idx + 1}`] || name;
+            const locSub = t[`landing_crop_sub_${idx + 1}`] || sub;
+            return (
+              <article className="agri-crop-card" key={name} style={{ '--i': idx }}>
+                <div className="agri-crop-image-wrap">
+                  <img src={media + img} alt={locName} />
+                </div>
+                <div className="agri-crop-card-info">
+                  <h3>{locName}</h3>
+                  <span className="agri-crop-pill">{locSub}</span>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </section>
 
@@ -525,50 +533,11 @@ export default function LandingPage({ onStart }) {
         </div>
       </section>
 
-      {/* Platform Architecture & Infrastructure Stats Strip (Gemma 3 AI Model, 13 Languages, 1,200+ RSKs & KVKs) */}
-      <section className="agri-landing-stats-section">
-        <div className="agri-landing-stats-container">
-          <div className="agri-landing-stat-card">
-            <div className="agri-stat-icon-bubble leaf-glow">
-              <Activity size={22} />
-            </div>
-            <div className="agri-stat-content">
-              <span className="agri-stat-value">Gemma 3</span>
-              <span className="agri-stat-label">{t.stat_model_engine || 'Vision AI Model'}</span>
-            </div>
-          </div>
-
-          <div className="agri-landing-stat-divider" />
-
-          <div className="agri-landing-stat-card">
-            <div className="agri-stat-icon-bubble gold-glow">
-              <Globe size={22} />
-            </div>
-            <div className="agri-stat-content">
-              <span className="agri-stat-value">13</span>
-              <span className="agri-stat-label">{t.stat_languages_label || 'Indian Languages'}</span>
-            </div>
-          </div>
-
-          <div className="agri-landing-stat-divider" />
-
-          <div className="agri-landing-stat-card">
-            <div className="agri-stat-icon-bubble rust-glow">
-              <ShieldCheck size={22} />
-            </div>
-            <div className="agri-stat-content">
-              <span className="agri-stat-value">1,200+</span>
-              <span className="agri-stat-label">{t.stat_centers_label || 'RSKs & KVKs'}</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* 6. Footer — Frosted Dark Dock */}
       <footer className="agri-landing-footer">
         <div className="agri-footer-brand">
           <span className="agri-brand-mark-mini"><ScanLine size={14} /></span>
-          <span>© 2026 AgriScan</span>
+          <span>© 2026 {t.brand_name || t.app_title || 'AgriScan'}</span>
         </div>
         <span>{t.footer_tagline || 'Precision farming. Healthier harvests.'}</span>
         <a className="agri-footer-link-pill" href="#landing-top">

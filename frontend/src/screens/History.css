@@ -313,6 +313,12 @@
   color: var(--gold-accent, #ca8a04);
 }
 
+.target-badge.video-call-source-tag {
+  background-color: rgba(142, 210, 38, 0.18);
+  color: #a3e635;
+  border: 1px solid rgba(163, 230, 53, 0.35);
+}
+
 .history-date {
   display: inline-flex;
   align-items: center;

@@ -4,19 +4,14 @@ Dedicated service for live camera tele-diagnosis (leaf & soil scanning,
 face/non-plant rejection, shared truth-first vision diagnosis, and 13-language spoken output).
 """
 
-import io
 import base64
 import logging
 import threading
 from typing import Dict, Any, List, Optional
-from PIL import Image
 
-from app.config import settings
-from app.services.leaf_detector import detect_leaf_foliage, get_no_plant_spoken_message
 from app.services.vision_diagnosis import analyze_vision
+from app.services.crop_registry import resolve_crop_name
 from app.ai_chat_and_video.chat_service import (
-    LANGUAGE_NAMES,
-    CROP_AGRO_DATA,
     classify_query_intent,
     build_expert_response,
 )
@@ -27,19 +22,19 @@ logger = logging.getLogger("agriscan.video_call")
 _INFERENCE_LOCK = threading.Lock()
 
 GENERIC_VIDEO_GREETINGS = {
-    "te": "నమస్కారం! అగ్రిస్కాన్ లైవ్ సంప్రదింపులకు స్వాగతం. మీ పంట లేదా నేల గురించి ఎలాంటి సందేహమైనా అడగండి.",
-    "kn": "ನಮಸ್ಕಾರ! ಅಗ್ರಿಸ್ಕ್ಯಾನ್ ಲೈವ್ ಸಮಾಲೋಚನೆಗೆ ಸುಸ್ವಾಗತ. ನಾನು ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಬಹುದು? ನಿಮ್ಮ ಬೆಳೆಯ ಎಲೆ ಅಥವಾ ಮಣ್ಣನ್ನು ತೋರಿಸಿ ಪ್ರಶ್ನೆ ಕೇಳಿ.",
-    "hi": "नमस्ते! एग्रीस्कैन लाइव परामर्श में आपका स्वागत है। मैं आपकी क्या सहायता कर सकता हूँ? अपनी फसल की पत्ती या खेत की मिट्टी दिखाएं और कोई भी सवाल पूछें।",
-    "ta": "வணக்கம்! அக்ரிஸ்கேன் நேரலை ஆலோசனைக்கு வரவேற்கிறோம். உங்கள் பயிர் இலை அல்லது மண்ணைக் காட்டி கேள்வி கேளுங்கள்.",
-    "ml": "നമസ്കാരം! അഗ്രിസ്കാൻ ലൈവ് കൺസൾട്ടേഷനിലേക്ക് സ്വാഗതം. നിങ്ങളുടെ വിളയുടെ ഇലയോ മണ്ണോ കാണിച്ച് സംശയങ്ങൾ ചോദിക്കൂ.",
-    "mr": "नमस्कार! ॲग्रीस्कॅन थेट सल्ल्यामध्ये आपले स्वागत आहे. आपल्या पिकाचे पान किंवा शेतातील माती दाखवून प्रश्न विचारा.",
-    "gu": "નમસ્તે! એગ્રીસ્કેન લાઈવ પરામર્શમાં તમારું સ્વાગત છે. તમારા પાકનું પાન અથવા ખેતરની માટી બતાવી પ્રશ્ન પૂછો.",
-    "pa": "ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਐਗਰੀਸਕੈਨ ਲਾਈਵ ਸਲਾਹ ਵਿੱਚ ਤੁਹਾਡਾ ਸਵਾਗਤ ਹੈ। ਆਪਣੀ ਫ਼ਸਲ ਦਾ ਪੱਤਾ ਜਾਂ ਜ਼ਮੀਨ ਦਿਖਾ ਕੇ ਸਵਾਲ ਪੁੱਛੋ।",
-    "bn": "নমস্কার! এগ্রিস্ক্যান লাইভ পরামর্শে আপনাকে স্বাগতম। আপনার ফসলের পাতা বা মাটির ছবি দেখিয়ে যেকোনো প্রশ্ন করুন।",
-    "or": "ନମସ୍କାର! ଏଗ୍ରିସ୍କାନ୍ ଲାଇଭ୍ ପରାମର୍ଶକୁ ସ୍ୱାଗତ। ଆପଣଙ୍କ ଫସଲ ପତ୍ର କିମ୍ବା ମାଟି ଦେଖାଇ ପ୍ରଶ୍ନ ପଚାରନ୍ତୁ।",
-    "as": "নমস্কাৰ! এগ্ৰিস্কেন লাইভ পৰামৰ্শলৈ স্বাগতম। আপোনাৰ খেতিৰ পাত বা মাটি দেখুৱাই প্ৰশ্ন সোধক।",
-    "ur": "السلام علیکم! ایگری اسکین لائیو مشاورت میں خوش آمدید۔ اپنی فصل کا پتہ یا زمین دکھا کر کوئی بھی سوال پوچھیں۔",
-    "en": "Hello and welcome to AgriScan live consultation! How can I help your farm today? Show your crop leaf or farm soil, and ask any question."
+    "te": "అగ్రిస్కాన్‌కు స్వాగతం. ఈ రోజు మీ వ్యవసాయ ప్రశ్నలలో నేను ఎలా సహాయపడగలను?",
+    "kn": "ಅಗ್ರಿಸ್ಕ್ಯಾನ್‌ಗೆ ಸ್ವಾಗತ. ಇಂದು ನಿಮ್ಮ ಕೃಷಿ ಪ್ರಶ್ನೆಗಳಿಗೆ ನಾನು ಹೇಗೆ ಸಹಾಯ ಮಾಡಬಹುದು?",
+    "hi": "एग्रीस्कैन में आपका स्वागत है। आज मैं आपके खेती से जुड़े सवालों में कैसे मदद कर सकता हूँ?",
+    "ta": "அக்ரிஸ்கேனுக்கு வரவேற்கிறோம். இன்று உங்கள் விவசாய கேள்விகளுக்கு நான் எவ்வாறு உதவ முடியும்?",
+    "ml": "അഗ്രിസ്കാനിലേക്ക് സ്വാഗതം. ഇന്ന് നിങ്ങളുടെ കൃഷി ചോദ്യങ്ങളിൽ എനിക്ക് എങ്ങനെ സഹായിക്കാനാകും?",
+    "mr": "ॲग्रीस्कॅनमध्ये आपले स्वागत आहे. आज मी तुमच्या शेतीविषयक प्रश्नांमध्ये कशी मदत करू शकतो?",
+    "gu": "એગ્રીસ્કેનમાં તમારું સ્વાગત છે. આજે હું તમારા ખેતીના પ્રશ્નોમાં કેવી રીતે મદદ કરી શકું?",
+    "pa": "ਐਗਰੀਸਕੈਨ ਵਿੱਚ ਤੁਹਾਡਾ ਸਵਾਗਤ ਹੈ। ਅੱਜ ਮੈਂ ਤੁਹਾਡੇ ਖੇਤੀਬਾੜੀ ਸਵਾਲਾਂ ਵਿੱਚ ਕਿਵੇਂ ਮਦਦ ਕਰ ਸਕਦਾ ਹਾਂ?",
+    "bn": "এগ্রিস্ক্যানে আপনাকে স্বাগতম। আজ আমি আপনার চাষাবাদ সংক্রান্ত প্রশ্নে কীভাবে সাহায্য করতে পারি?",
+    "or": "ଏଗ୍ରିସ୍କାନକୁ ସ୍ୱାଗତ। ଆଜି ମୁଁ ଆପଣଙ୍କ ଚାଷ ସମ୍ବନ୍ଧୀୟ ପ୍ରଶ୍ନରେ କିପରି ସାହାଯ୍ୟ କରିପାରିବି?",
+    "as": "এগ্ৰিস্কেনলৈ স্বাগতম। আজি মই আপোনাৰ খেতিৰ প্ৰশ্নবোৰত কেনেকৈ সহায় কৰিব পাৰোঁ?",
+    "ur": "ایگری اسکین میں خوش آمدید۔ آج میں آپ کے کاشتکاری کے سوالات میں کس طرح مدد کر سکتا ہوں؟",
+    "en": "Welcome to AgriScan. How can I help you with your farming questions today?"
 }
 
 PROCESSING_SPOKEN = {
@@ -293,7 +288,8 @@ def analyze_video_frame_multimodal(
             }
 
         # 6. Extract detected crop species (independent of dropdown hint)
-        detected_crop = vision_result.crop_identification.name or crop
+        raw_detected = vision_result.crop_identification.name or crop
+        detected_crop = resolve_crop_name(raw_detected) or raw_detected
 
         # 6b. Handle explicit plant identification intent
         if intent == "plant_id":

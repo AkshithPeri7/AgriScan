@@ -1,6 +1,6 @@
 import logging
-from typing import Optional, List
-from fastapi import APIRouter, HTTPException
+from typing import Optional
+from fastapi import APIRouter
 from pydantic import BaseModel
 
 router = APIRouter(prefix="/tankmix", tags=["tankmix"])

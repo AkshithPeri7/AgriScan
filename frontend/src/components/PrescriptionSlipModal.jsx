@@ -17,6 +17,8 @@ import {
 import { useApp } from '../context/AppContext';
 import { getCropDisplayName } from '../utils/cropNames';
 import { getLocalizedSeverityLabel } from '../utils/localizedData';
+import { exportReportPdfUniversal, shareReportUniversal } from '../utils/reportExport';
+import { getSpeechPlatform } from '../utils/speech';
 import './PrescriptionSlipModal.css';
 
 // Full 13-Language Dictionary for Agricultural Assessment Report
@@ -496,11 +498,13 @@ const REPORT_I18N = {
 };
 
 export default function PrescriptionSlipModal({ isOpen, onClose, diagnosis }) {
-  const { farmerUser, selectedLang, selectedCrop, t = {}, userLocation } = useApp();
+  const { farmerUser, displayFarmerName, selectedLang, selectedCrop, t = {}, userLocation } = useApp();
   const printAreaRef = useRef(null);
   const [zoomLevel, setZoomLevel] = useState(100);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState(false);
+  const [exportStatus, setExportStatus] = useState('');
+  const [isExporting, setIsExporting] = useState(false);
 
   if (!isOpen || !diagnosis) return null;
 
@@ -527,7 +531,9 @@ export default function PrescriptionSlipModal({ isOpen, onClose, diagnosis }) {
   });
 
   const isSoil = diagnosis.scan_target === 'soil' || !!diagnosis.soil;
-  const farmerName = farmerUser?.name || t.registered_farmer || 'Registered Cultivator';
+  const farmerName = farmerUser?.name
+    ? (displayFarmerName || farmerUser.name)
+    : (t.registered_farmer || 'Registered Cultivator');
   const regionName = userLocation?.city 
     ? `${userLocation.city}, ${userLocation.state || 'Karnataka'}`
     : 'Karnataka Agrarian Region';
@@ -556,9 +562,58 @@ export default function PrescriptionSlipModal({ isOpen, onClose, diagnosis }) {
   // Specimen photo (blob preview from live camera, uploaded photo, or image url)
   const specimenImage = diagnosis.image_preview || diagnosis.image_url || diagnosis.image || null;
 
-  // Print Action
-  const handlePrint = () => {
-    window.print();
+  // Print / Native Android PDF Export Action
+  const handlePrint = async () => {
+    setIsExporting(true);
+    setExportStatus('');
+    try {
+      const res = await exportReportPdfUniversal(
+        diagnosis,
+        {
+          strings: {
+            ...strings,
+            brand_footer: t.auth_footer || 'AgriScan • AI-Powered Agriculture • 13 Languages'
+          },
+          selectedLang,
+          farmerName,
+          regionName
+        },
+        'save'
+      );
+      if (res?.platform === 'android_native' && res?.ok) {
+        setExportStatus(
+          `${t.report_downloaded || 'Report PDF Saved'}: ${res.fileName || 'Downloads/AgriScan'}`
+        );
+      }
+    } catch (err) {
+      setExportStatus(err?.message || 'Unable to export PDF.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  // Native Share on Android (PDF + Summary) or Share Dialog on Web
+  const handleShareAction = async () => {
+    const shareText = buildShareableText();
+    if (getSpeechPlatform() === 'android_native' || window.Capacitor?.isNativePlatform?.()) {
+      try {
+        await shareReportUniversal(
+          diagnosis,
+          {
+            strings: {
+              ...strings,
+              brand_footer: t.auth_footer || 'AgriScan • AI-Powered Agriculture • 13 Languages'
+            },
+            selectedLang,
+            farmerName,
+            regionName
+          },
+          shareText
+        );
+        return;
+      } catch (_) {}
+    }
+    setIsShareModalOpen(true);
   };
 
   // Build Privacy-Protected Shareable Text
@@ -643,21 +698,22 @@ export default function PrescriptionSlipModal({ isOpen, onClose, diagnosis }) {
               type="button" 
               className="btn-toolbar btn-print-pdf" 
               onClick={handlePrint}
-              title="Print to printer or Save as PDF via native browser dialog"
+              disabled={isExporting}
+              title="Save PDF or Print Agricultural Assessment Report"
             >
               <Printer size={16} />
-              <span>{strings.print_pdf_btn}</span>
+              <span>{isExporting ? (t.saving_label || 'Saving...') : (t.save_pdf_btn || strings.print_pdf_btn)}</span>
             </button>
 
-            {/* Share Summary Button */}
+            {/* Share Summary / PDF Button */}
             <button 
               type="button" 
               className="btn-toolbar btn-share" 
-              onClick={() => setIsShareModalOpen(true)}
-              title="Share summary with fertilizer dealer or agronomist"
+              onClick={handleShareAction}
+              title="Share report summary or PDF"
             >
               <Share2 size={16} />
-              <span>{strings.share_btn}</span>
+              <span>{t.share_report_btn || strings.share_btn}</span>
             </button>
 
             {/* Close Modal Button */}
@@ -672,6 +728,14 @@ export default function PrescriptionSlipModal({ isOpen, onClose, diagnosis }) {
             </button>
           </div>
         </div>
+
+        {/* Native Android Export Confirmation Strip */}
+        {exportStatus && (
+          <div className="rx-export-toast no-print" role="status">
+            <Check size={15} />
+            <span>{exportStatus}</span>
+          </div>
+        )}
 
         {/* Printable & Scrollable Sheet Wrapper */}
         <div className="rx-printable-sheet-wrapper">

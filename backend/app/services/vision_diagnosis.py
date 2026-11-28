@@ -8,7 +8,7 @@ import io
 import uuid
 import logging
 from datetime import datetime, timezone
-from typing import Optional, List, Dict, Any
+from typing import Optional, Dict
 from PIL import Image
 
 from app.config import settings
@@ -234,7 +234,8 @@ def analyze_vision(
     import hashlib
     target = (scan_target or "leaf").lower().strip()
     effective_target = "soil" if target == "soil" else "leaf"
-    crop_str = (crop_hint or "Tomato").strip().capitalize() if crop_hint else None
+    from app.services.crop_registry import resolve_crop_name
+    crop_str = (resolve_crop_name(crop_hint) or crop_hint.strip()) if crop_hint else None
 
     # 1. Defensively validate and decode image bytes
     try:
@@ -425,11 +426,24 @@ def result_to_diagnose_response(
         "Maintain clean irrigation, monitor plants in morning hours, and ensure good field aeration."
     )
 
+    observations_out = list(result.image_observations or [])
+    if (
+        result.status == "success"
+        and result.scan_target != "soil"
+        and detected_crop
+        and selected_crop
+        and detected_crop.lower() != selected_crop.lower()
+        and detected_crop.lower() not in ("unknown plant", "unidentified plant")
+    ):
+        mismatch_note = f"Selected crop hint was '{selected_crop}', but visual morphology indicates '{detected_crop}'."
+        if not any(detected_crop.lower() in obs.lower() and selected_crop.lower() in obs.lower() for obs in observations_out):
+            observations_out.insert(0, mismatch_note)
+
     response = DiagnoseResponse(
         scan_id=sid,
         status=result.status,
         scan_target=result.scan_target,
-        image_observations=result.image_observations,
+        image_observations=observations_out,
         crop_identification=result.crop_identification,
         diagnosis=result.diagnosis,
         care=result.care,
@@ -439,7 +453,14 @@ def result_to_diagnose_response(
         warning=result.warning,
         crop=crop_name,
         selected_crop=selected_crop,
+        selected_crop_hint=selected_crop,
         detected_crop=detected_crop,
+        crop_identification_status=result.crop_identification_status,
+        observed_crop_characteristics=result.observed_crop_characteristics,
+        crop_mismatch=result.crop_mismatch,
+        requires_crop_confirmation=result.requires_crop_confirmation,
+        crop_mismatch_explanation=result.crop_mismatch_explanation,
+        abnormality_assessment=result.abnormality_assessment,
         is_provisional=result.is_provisional,
         visual_severity_score=result.visual_severity_score,
         visual_severity_grade=result.visual_severity_grade,

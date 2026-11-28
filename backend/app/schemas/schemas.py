@@ -1,4 +1,3 @@
-from datetime import datetime
 from typing import List, Optional, Dict, Any
 from pydantic import BaseModel, Field
 
@@ -21,6 +20,8 @@ class CropIdentification(BaseModel):
     name: Optional[str] = None
     alternatives: List[str] = Field(default_factory=list)
     confidence: Optional[float] = None
+    observed_characteristics: List[str] = Field(default_factory=list)
+    plant_part: Optional[str] = None
 
 class DiagnosisDetail(BaseModel):
     label: Optional[str] = None
@@ -117,6 +118,12 @@ class VisionDiagnosisResult(BaseModel):
     visual_severity_grade: Optional[str] = None
     visual_severity_label: Optional[str] = None
     selected_crop_hint: Optional[str] = None
+    crop_identification_status: str = "unverified"  # confirmed | mismatch_visual_override | ambiguous_hint_supported | ambiguous_needs_confirmation | unidentified | non_target | unverified
+    observed_crop_characteristics: List[str] = Field(default_factory=list)
+    crop_mismatch: bool = False
+    requires_crop_confirmation: bool = False
+    crop_mismatch_explanation: Optional[str] = None
+    abnormality_assessment: Optional[Dict[str, Any]] = None
     performance_metrics: Optional[Dict[str, Any]] = None
 
 class GuestQuotaInfo(BaseModel):
@@ -159,7 +166,14 @@ class DiagnoseResponse(BaseModel):
     # Crop & Disease identification
     crop: str = "Unknown"                     # Primary AI detected crop or fallback
     selected_crop: Optional[str] = None      # UI preselected crop (e.g. Tomato)
+    selected_crop_hint: Optional[str] = None # Explicit alias for UI hint
     detected_crop: Optional[str] = None      # AI recognized crop (e.g. Potato)
+    crop_identification_status: str = "unverified"
+    observed_crop_characteristics: List[str] = Field(default_factory=list)
+    crop_mismatch: bool = False
+    requires_crop_confirmation: bool = False
+    crop_mismatch_explanation: Optional[str] = None
+    abnormality_assessment: Optional[Dict[str, Any]] = None
     is_provisional: bool = True               # Flag indicating visual assessment is provisional
     visual_severity_score: Optional[int] = None  # 0 to 4
     visual_severity_grade: Optional[str] = None  # "0/4", "1/4", "2/4", "3/4", "4/4"
@@ -290,9 +304,23 @@ class ScanHistoryItem(BaseModel):
     created_at: str
     diagnosis_data: Optional[Dict[str, Any]] = None
     scan_target: str = "leaf"
+    source_type: str = "scan"
     summary_observation: Optional[str] = None
     status: str = "success"
     user_id: Optional[int] = None
+
+
+class SaveHistoryReportRequest(BaseModel):
+    assessment_id: Optional[str] = Field(None, description="Client assessment key for idempotent save")
+    crop_name: str = Field("Unknown", max_length=80)
+    disease_name: str = Field("Visual AI Assessment", max_length=150)
+    latin_name: Optional[str] = Field("Provisional Visual Screening", max_length=150)
+    severity: Optional[str] = Field("Provisional", max_length=50)
+    scan_target: Optional[str] = Field("leaf", max_length=20)
+    source_type: Optional[str] = Field("video_call", max_length=32)
+    image_data_url: Optional[str] = None
+    diagnosis_data: Dict[str, Any] = Field(default_factory=dict)
+    lang: Optional[str] = "en"
 
 # Health check schema
 class HealthResponse(BaseModel):

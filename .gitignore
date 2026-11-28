@@ -160,3 +160,9 @@ Desktop.ini
 # ------------------------------------------------------------------------------
 *.log
 logs/
+
+# Additional Android, Upload, and Patch Hygiene
+frontend/android/.kotlin/
+backend/uploads/
+*.orig
+*.rej

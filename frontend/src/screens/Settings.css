@@ -429,3 +429,24 @@
 .btn-logout-settings:hover {
   background-color: rgba(220, 38, 38, 0.1);
 }
+
+@media (max-width: 600px) {
+  .settings-screen {
+    padding-top: 12px;
+    padding-bottom: 100px;
+  }
+  .settings-heading {
+    font-size: 1.35rem;
+  }
+  .settings-card {
+    padding: 16px 14px;
+    gap: 14px;
+  }
+  .settings-section-header {
+    gap: 10px;
+  }
+  .account-status-row {
+    padding: 12px 14px;
+    gap: 12px;
+  }
+}

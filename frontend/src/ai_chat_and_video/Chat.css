@@ -776,3 +776,17 @@
     padding: 14px 20px !important;
   }
 }
+
+/* Mobile Keyboard Resize: reclaim bottom-nav height so composer stays right above keyboard */
+@media (max-width: 899px) {
+  body.keyboard-open .chat-screen,
+  body.keyboard-open .chat-screen .chat-screen {
+    height: calc(100dvh - 64px) !important;
+    max-height: calc(100dvh - 64px) !important;
+    padding-bottom: 6px !important;
+  }
+
+  body.keyboard-open .chat-quick-bar {
+    display: none;
+  }
+}

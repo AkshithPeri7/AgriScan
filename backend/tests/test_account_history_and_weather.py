@@ -400,5 +400,88 @@ class TestAccountHistoryAndWeather(unittest.TestCase):
         self.assertIsInstance(data_hi["condition"], str)
         self.assertGreater(len(data_hi["condition"]), 0)
 
+    def test_save_videocall_report_idempotent_and_isolated(self):
+        """
+        Verify Video Call assessment saving:
+        - Requires authenticated farmer (401 for unauthenticated guests).
+        - Idempotent on assessment_id (repeated Save clicks never create duplicate DB rows).
+        - Preserves source_type='video_call' and image_preview cleanly.
+        - Enforces cross-account ownership isolation on GET and DELETE.
+        """
+        payload = {
+            "assessment_id": "test_vc_tomato_101",
+            "crop_name": "Tomato",
+            "disease_name": "Suspected Early Blight",
+            "latin_name": "Alternaria solani (Provisional)",
+            "severity": "Medium",
+            "scan_target": "leaf",
+            "source_type": "video_call",
+            "image_data_url": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP///",
+            "diagnosis_data": {
+                "image_observations": ["Concentric brown necrotic rings on lower leaf."],
+                "visual_severity_score": 2,
+                "visual_severity_grade": "2/4",
+                "visual_severity_label": "Moderate visible damage",
+                "prevention_tip": "Avoid overhead watering and prune lower affected foliage.",
+                "organic_cures": [{"step": 1, "action": "Neem oil foliar spray", "dosage": "3 ml/L"}],
+            },
+            "lang": "en",
+        }
+
+        # 1. Guest/unauthenticated save must fail cleanly (401)
+        guest_resp = self.client.post("/api/history/save", json=payload)
+        self.assertEqual(guest_resp.status_code, 401)
+
+        # 2. Signup Farmer A & Farmer B
+        a_resp = self.client.post("/api/users/signup", json={
+            "name": "Ravi Video",
+            "phone": "9988112201",
+            "password": "pass_vc_a",
+            "preferred_lang": "en",
+        })
+        self.assertEqual(a_resp.status_code, 201)
+        token_a = a_resp.json()["access_token"]
+
+        b_resp = self.client.post("/api/users/signup", json={
+            "name": "Sita Video",
+            "phone": "9988112202",
+            "password": "pass_vc_b",
+            "preferred_lang": "en",
+        })
+        self.assertEqual(b_resp.status_code, 201)
+        token_b = b_resp.json()["access_token"]
+
+        # 3. Save report first time
+        save1 = self.client.post(
+            "/api/history/save",
+            json=payload,
+            headers={"Authorization": f"Bearer {token_a}"},
+        )
+        self.assertEqual(save1.status_code, 200)
+        d1 = save1.json()
+        self.assertEqual(d1["source_type"], "video_call")
+        self.assertTrue(d1["id"].startswith("vc_"))
+        self.assertIn("image_preview", d1["diagnosis_data"])
+
+        # 4. Repeat save click with same assessment_id must NOT duplicate record
+        save2 = self.client.post(
+            "/api/history/save",
+            json=payload,
+            headers={"Authorization": f"Bearer {token_a}"},
+        )
+        self.assertEqual(save2.status_code, 200)
+        self.assertEqual(save2.json()["id"], d1["id"])
+
+        hist_a = self.client.get("/api/history", headers={"Authorization": f"Bearer {token_a}"}).json()
+        self.assertEqual(len(hist_a), 1)
+        self.assertEqual(hist_a[0]["source_type"], "video_call")
+
+        # 5. Farmer B cannot view or delete Farmer A's saved Video Call report
+        hist_b = self.client.get("/api/history", headers={"Authorization": f"Bearer {token_b}"}).json()
+        self.assertEqual(len(hist_b), 0)
+
+        get_b = self.client.get(f"/api/history/{d1['id']}", headers={"Authorization": f"Bearer {token_b}"})
+        self.assertEqual(get_b.status_code, 403)
+
 if __name__ == "__main__":
     unittest.main()

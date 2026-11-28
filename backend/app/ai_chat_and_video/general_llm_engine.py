@@ -15,11 +15,10 @@ Capabilities:
 
 import re
 import json
-import math
 import logging
 import urllib.request
 import urllib.parse
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, Optional
 
 logger = logging.getLogger("agriscan.general_llm")
 

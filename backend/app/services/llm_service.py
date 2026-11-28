@@ -15,6 +15,13 @@ from typing import Optional, Dict, Any, List
 from PIL import Image
 
 from app.config import settings
+from app.services.crop_registry import (
+    get_condition_reference_metadata,
+    get_crop_differential_reference,
+    get_crop_entry,
+    get_crop_morphology_group,
+    resolve_crop_name,
+)
 from app.schemas.schemas import (
     TreatmentStep,
     CropIdentification,
@@ -27,6 +34,239 @@ from app.schemas.schemas import (
 
 logger = logging.getLogger("agriscan.llm_service")
 
+MAX_LOCAL_VISION_DIM = 448
+
+_ABNORMALITY_KEYWORDS = (
+    "curl", "deform", "crinkl", "pucker", "blister", "distort", "hole", "chew",
+    "insect", "aphid", "larva", "caterpillar", "borer", "roller", "webbing",
+    "spot", "lesion", "blight", "rust", "pustule", "yellow", "chloros", "mosaic",
+    "dry", "wilt", "necrot", "rot", "mold", "mildew", "tear", "damage", "burn",
+    "scorch", "streaks", "frass", "tunnel", "halo", "ring", "bronzing", "cupping"
+)
+
+# Normal plant/photo traits that should not trigger Stage-2 escalation on their own
+_BENIGN_OBSERVATION_PATTERNS = (
+    r"\b(?:ripe|mature|golden|yellow)\s+(?:rice\s+|paddy\s+|wheat\s+|grain\s+|seed\s+)?(?:grains?|panicles?|ears?|husks?|silks?|flowers?|petals?|blossoms?)\b",
+    r"\bsome\s+grains\s+are\s+(?:yellow|golden|ripe)\b",
+    r"\b(?:yellow|golden)\s+(?:flowers?|petals?|anthers?|stamens?)\b",
+    r"\b(?:natural|normal|mild|slight|gentle)\s+(?:leaf\s+)?(?:curvature|curve|wave|waving|folding|droop|curl|rolling|margin|venation|veins|pigmentation|tint)\b",
+    r"\b(?:sunlight|shadow|shadows|glare|lighting|shading|highlight|backlit)\b",
+    r"\b(?:reddish|purple|anthocyanin)\s+(?:stem|petiole|midrib|vein)\s*(?:tint|color|pigmentation)?\b",
+)
+
+_GENUINE_PATHOLOGY_KEYWORDS = (
+    "spot", "lesion", "pustule", "blight", "necrot", "rot", "mold", "mildew",
+    "frogeye", "mosaic", "aphid", "insect", "larva", "worm", "borer", "tunnel",
+    "frass", "roller", "webbing", "pucker", "blister", "distort", "deform",
+    "chew", "hole", "scorch", "yellow halo", "chlorosis", "chlorotic", "wilt",
+    "severe curl", "upward curl", "downward curl", "cupping"
+)
+
+
+def _strip_benign_clauses(text: str) -> str:
+    txt = str(text or "").lower().strip()
+    if not txt or txt in ("none", "no abnormalities", "healthy"):
+        return ""
+    # Strip explicitly negated clauses ("no lesions", "without chlorosis", etc.)
+    txt = re.sub(
+        r"\b(?:no|without|free of|absence of|zero)\s+(?:visible\s+|obvious\s+|clear\s+)?[a-z0-9\s,/&-]{1,45}",
+        " ",
+        txt,
+    )
+    # Strip benign botanical/lighting/maturity phrases
+    for pat in _BENIGN_OBSERVATION_PATTERNS:
+        txt = re.sub(pat, " ", txt)
+    return txt.strip()
+
+
+def _flatten_observations(items: Any) -> List[str]:
+    """Converts string or structured dict observations into clean human-readable strings."""
+    out: List[str] = []
+    if not items:
+        return out
+    if isinstance(items, str):
+        return [items.strip()] if items.strip() else []
+    for item in items:
+        if isinstance(item, str) and item.strip():
+            out.append(item.strip())
+        elif isinstance(item, dict):
+            desc = item.get("description") or item.get("summary")
+            if isinstance(desc, str) and desc.strip():
+                out.append(desc.strip())
+            else:
+                parts = [str(v).strip() for k, v in item.items() if v not in (None, False, "", []) and k != "location"]
+                loc = item.get("location")
+                phrase = " ".join(parts).strip()
+                if loc:
+                    phrase = f"{phrase} on {loc}".strip()
+                if phrase:
+                    out.append(phrase)
+    return out
+
+
+def _has_abnormality_signal(items: List[str], abnormality_types: Optional[List[str]] = None) -> bool:
+    raw_items = list(items or []) + list(abnormality_types or [])
+    filtered = [cleaned for entry in raw_items if (cleaned := _strip_benign_clauses(str(entry)))]
+    combined = " ".join(filtered)
+    if not combined.strip():
+        return False
+    return any(kw in combined for kw in _ABNORMALITY_KEYWORDS)
+
+
+def _has_genuine_pathological_signal(items: List[str], abnormality_types: Optional[List[str]] = None) -> bool:
+    raw_items = list(items or []) + list(abnormality_types or [])
+    filtered = [cleaned for entry in raw_items if (cleaned := _strip_benign_clauses(str(entry)))]
+    combined = " ".join(filtered)
+    if not combined.strip():
+        return False
+    return any(kw in combined for kw in _GENUINE_PATHOLOGY_KEYWORDS)
+
+
+def reconcile_crop_identification(
+    raw_detected_crop: Optional[str],
+    crop_alternatives: Optional[List[str]],
+    crop_hint: Optional[str],
+    observed_characteristics: Optional[List[str]] = None,
+    plant_part: Optional[str] = None,
+    multiple_plants_detected: bool = False,
+) -> Dict[str, Any]:
+    """
+    Logically separates visual crop identification from the user's UI dropdown hint.
+    Never lets the UI hint overwrite clear visual evidence; asks for farmer confirmation
+    whenever visual identity is ambiguous or disagrees with the hint.
+    """
+    alts_clean: List[str] = []
+    for alt in (crop_alternatives or []):
+        if not isinstance(alt, str) or not alt.strip():
+            continue
+        norm_alt = resolve_crop_name(alt) or alt.strip()
+        if norm_alt not in alts_clean:
+            alts_clean.append(norm_alt)
+
+    resolved_hint = resolve_crop_name(crop_hint) if crop_hint else None
+    hint_label = resolved_hint or (crop_hint.strip() if isinstance(crop_hint, str) and crop_hint.strip() else None)
+
+    raw_clean = (raw_detected_crop or "").strip()
+    generic_tokens = {
+        "", "unknown", "other", "unidentified", "unknown plant", "unidentified plant",
+        "plant", "crop", "leaf", "none", "null", "other/unknown", "other|unknown",
+    }
+    raw_lower = raw_clean.lower()
+    is_generic = (
+        raw_lower in generic_tokens
+        or "|" in raw_clean
+        or "<" in raw_clean
+        or ">" in raw_clean
+        or "unknown" in raw_lower
+        or raw_lower.startswith("other ")
+        or raw_lower.startswith("unidentified")
+    )
+    resolved_detected = None if is_generic else resolve_crop_name(raw_clean)
+    visual_crop = resolved_detected or (None if is_generic else raw_clean)
+
+    characteristics = [c for c in (observed_characteristics or []) if isinstance(c, str) and c.strip()]
+
+    # Case 1: Vision clearly identified a specific crop or named plant species
+    if visual_crop:
+        if not hint_label:
+            return {
+                "detected_crop": visual_crop,
+                "crop_alternatives": alts_clean,
+                "selected_crop_hint": None,
+                "crop_identification_status": "ambiguous_needs_confirmation" if multiple_plants_detected else "confirmed",
+                "observed_crop_characteristics": characteristics,
+                "crop_mismatch": False,
+                "requires_crop_confirmation": bool(multiple_plants_detected),
+                "crop_mismatch_explanation": None,
+                "reference_crop": resolved_detected or visual_crop,
+                "plant_part": plant_part or "leaf",
+            }
+
+        if visual_crop.lower() == hint_label.lower():
+            return {
+                "detected_crop": visual_crop,
+                "crop_alternatives": alts_clean,
+                "selected_crop_hint": hint_label,
+                "crop_identification_status": "ambiguous_needs_confirmation" if multiple_plants_detected else "confirmed",
+                "observed_crop_characteristics": characteristics,
+                "crop_mismatch": False,
+                "requires_crop_confirmation": bool(multiple_plants_detected),
+                "crop_mismatch_explanation": None,
+                "reference_crop": resolved_detected or visual_crop,
+                "plant_part": plant_part or "leaf",
+            }
+
+        # Disagreement between visual crop and user UI hint: trust visual morphology!
+        merged_alts = list(alts_clean)
+        if hint_label not in merged_alts:
+            merged_alts.append(hint_label)
+        vis_grp = get_crop_morphology_group(visual_crop)
+        hint_grp = get_crop_morphology_group(hint_label)
+        trait_snippet = f" ({'; '.join(characteristics[:2])})" if characteristics else ""
+        if vis_grp and hint_grp and vis_grp == hint_grp:
+            explanation = (
+                f"Visual features resemble {visual_crop}{trait_snippet}, whereas the selected crop hint was '{hint_label}' "
+                f"(closely related foliage morphology). Please confirm the crop identity."
+            )
+        else:
+            explanation = (
+                f"Visual plant morphology indicates {visual_crop}{trait_snippet}, which differs from your selected crop hint '{hint_label}'. "
+                f"The assessment uses visual evidence for {visual_crop}; please confirm if the plant is {visual_crop}."
+            )
+        return {
+            "detected_crop": visual_crop,
+            "crop_alternatives": merged_alts,
+            "selected_crop_hint": hint_label,
+            "crop_identification_status": "mismatch_visual_override",
+            "observed_crop_characteristics": characteristics,
+            "crop_mismatch": True,
+            "requires_crop_confirmation": True,
+            "crop_mismatch_explanation": explanation,
+            "reference_crop": resolved_detected or visual_crop,
+            "plant_part": plant_part or "leaf",
+        }
+
+    # Case 2: Visual crop identification was Unknown / Other / Generic
+    # Keep selected crop strictly as a hint — NEVER force an unconfirmed crop name into detected_crop!
+    hint_supported_by_visual = bool(
+        hint_label and any(a.lower() == hint_label.lower() for a in alts_clean)
+    )
+    if hint_supported_by_visual:
+        return {
+            "detected_crop": "Unknown Plant",
+            "crop_alternatives": alts_clean,
+            "selected_crop_hint": hint_label,
+            "crop_identification_status": "ambiguous_hint_supported",
+            "observed_crop_characteristics": characteristics,
+            "crop_mismatch": False,
+            "requires_crop_confirmation": True,
+            "crop_mismatch_explanation": (
+                f"Close-up visual features are plausible across {', '.join(alts_clean[:3])} and compatible with your hint '{hint_label}', but visual evidence alone is not conclusive. Please confirm the crop manually."
+            ),
+            "reference_crop": None,
+            "plant_part": plant_part or "leaf",
+        }
+
+    # Visually unidentified and hint not corroborated visually — do NOT assume hint is correct!
+    explanation = (
+        f"Plant species could not be visually confirmed as '{hint_label}' from this close-up. "
+        f"Please confirm the crop or capture a wider view showing whole leaf attachment."
+        if hint_label
+        else "Plant species could not be visually identified with certainty from this photograph."
+    )
+    return {
+        "detected_crop": "Unknown Plant",
+        "crop_alternatives": alts_clean,
+        "selected_crop_hint": hint_label,
+        "crop_identification_status": "unidentified",
+        "observed_crop_characteristics": characteristics,
+        "crop_mismatch": False,
+        "requires_crop_confirmation": True,
+        "crop_mismatch_explanation": explanation,
+        "reference_crop": None,
+        "plant_part": plant_part or "leaf",
+    }
+
 # Vision system instruction for strict agronomic realism
 VISION_SYSTEM_INSTRUCTION = """You are AgriScan's expert agricultural vision pathologist.
 Your goal is to inspect photographs of farm crops and provide truthful, calibrated visual assessments for Indian farmers.
@@ -35,7 +275,9 @@ CRITICAL ASSESSMENT RULES:
 1. INDEPENDENT SPECIES RECOGNITION:
    - The user's preselected crop in the UI is only a HINT, not ground truth.
    - Identify the actual plant species from visual leaf morphology (shape, venation, leaf margin, leaflets).
+   - Prioritize accurate identification across AgriScan core crops (Tomato, Potato, Maize, Rice, Cotton, Chilli, Wheat, Sugarcane) as well as Chickpea, Finger Millet, Groundnut, Mustard, Soybean, Pearl Millet, Pigeonpea, Onion, Watermelon, or other species.
    - If the image depicts Potato when Tomato was selected (or Chilli, Rice, Cotton, Maize, Wheat, Sugarcane, or a weed), report the true plant accurately.
+   - If two or more distinct plant species overlap clearly in frame, identify the primary centered leaf in "crop_name", list the other species in "crop_alternatives", set "multiple_plants_detected": true, and ask the farmer to confirm the target.
    - If you cannot identify the plant species with visual certainty, report "Unknown Plant" with plausible alternatives. Never force the plant to match the hint.
 
 2. AUTHENTIC PLANT/LEAF VERIFICATION:
@@ -595,10 +837,24 @@ def parse_vision_json_response(
             visual_severity_label="No plant or leaf visible"
         )
 
-    # 3. Extract verified plant identity
-    identified_crop = parsed.get("crop_name") or crop_hint or "Unidentified Plant"
-    crop_alternatives = parsed.get("crop_alternatives") or []
-    diagnosis_label = parsed.get("diagnosis_label") or "Visual Anomaly"
+    # 3. Reconcile visual plant identity vs UI crop hint without overriding image evidence
+    raw_identified_crop = parsed.get("crop_name") or parsed.get("detected_crop")
+    raw_alts = parsed.get("crop_alternatives") or []
+    observed_chars = _flatten_observations(parsed.get("observed_crop_characteristics"))
+    plant_part = parsed.get("plant_part") or ("soil" if effective_target == "soil" else "leaf")
+    multiple_plants_flag = bool(parsed.get("multiple_plants_detected") or parsed.get("multiple_plants"))
+
+    crop_recon = reconcile_crop_identification(
+        raw_detected_crop=raw_identified_crop,
+        crop_alternatives=raw_alts,
+        crop_hint=crop_hint,
+        observed_characteristics=observed_chars,
+        plant_part=plant_part,
+        multiple_plants_detected=multiple_plants_flag,
+    )
+    identified_crop = crop_recon["detected_crop"]
+    crop_alternatives = crop_recon["crop_alternatives"]
+    diagnosis_label = parsed.get("diagnosis_label") or "Visible abnormality detected — cause uncertain"
 
     cat_raw = str(parsed.get("category") or "unknown").lower().strip()
     if "fung" in cat_raw:
@@ -611,9 +867,9 @@ def parse_vision_json_response(
         category = "pest"
     elif "nutr" in cat_raw:
         category = "nutrient"
-    elif "water" in cat_raw:
+    elif "water" in cat_raw or "drought" in cat_raw or "stress" in cat_raw:
         category = "water_stress"
-    elif "phys" in cat_raw:
+    elif "phys" in cat_raw or "mech" in cat_raw:
         category = "physical"
     elif "health" in cat_raw or "morphology" in cat_raw:
         category = "healthy"
@@ -621,47 +877,100 @@ def parse_vision_json_response(
         category = "fungal"
     else:
         diag_lbl = str(parsed.get("diagnosis_label") or "").lower()
-        if any(k in diag_lbl for k in ["blight", "spot", "rust", "mildew", "rot", "canker", "scab", "fung"]):
+        if any(k in diag_lbl for k in ["blight", "spot", "rust", "mildew", "rot", "canker", "scab", "fung", "blast"]):
             category = "fungal"
         elif any(k in diag_lbl for k in ["bacteri", "wilt"]):
             category = "bacterial"
         elif any(k in diag_lbl for k in ["mosaic", "curl", "virus"]):
             category = "viral"
-        elif any(k in diag_lbl for k in ["worm", "borer", "aphid", "mite", "thrip", "pest", "hopper"]):
+        elif any(k in diag_lbl for k in ["worm", "borer", "aphid", "mite", "thrip", "pest", "hopper", "roller"]):
             category = "pest"
+        elif any(k in diag_lbl for k in ["nutrient", "deficien", "chlorosis"]):
+            category = "nutrient"
+        elif any(k in diag_lbl for k in ["water", "drought", "moisture"]):
+            category = "water_stress"
+        elif any(k in diag_lbl for k in ["physical", "hail", "wind", "tear", "mechanical"]):
+            category = "physical"
         else:
             category = "unknown"
 
     severity_str = parsed.get("severity") or "unknown"
     disease_alternatives = parsed.get("disease_alternatives") or []
-    symptoms = parsed.get("visible_symptoms") or []
-    questions = parsed.get("questions") or []
+    symptoms = _flatten_observations(parsed.get("visible_symptoms") or parsed.get("visible_abnormalities"))
+    questions = _flatten_observations(parsed.get("questions"))
     expert_review = bool(parsed.get("expert_review_needed", False))
     evidence = parsed.get("severity_evidence") or parsed.get("evidence_explanation")
     if evidence and evidence not in symptoms:
         symptoms.append(evidence)
 
-    # Check for blurry, unclear, or healthy conditions
-    is_blurry = any(term in diagnosis_label.lower() for term in ("blurry", "unclear", "blur", "out of focus"))
-    is_healthy = category == "healthy" or "healthy" in diagnosis_label.lower() or severity_str.lower() in ("healthy", "none")
+    # Check for blurry, insufficient evidence, uncertain, or healthy conditions
+    diag_lower = diagnosis_label.lower()
+    is_blurry = any(term in diag_lower for term in ("blurry", "unclear", "blur", "out of focus"))
+    is_insufficient = (
+        str(parsed.get("visual_health_status") or "").lower().strip() == "insufficient_evidence"
+        or "insufficient evidence" in diag_lower
+    )
+    has_abnormality = bool(parsed.get("abnormality_present")) or _has_genuine_pathological_signal(
+        symptoms, parsed.get("abnormality_types")
+    )
+    if not has_abnormality and not is_insufficient:
+        has_abnormality = _has_abnormality_signal(symptoms, parsed.get("abnormality_types"))
+    is_healthy_claim = category == "healthy" or "healthy" in diag_lower or severity_str.lower() in ("healthy", "none")
+    # If non-healthy category explicitly declared, respect it unless insufficient evidence was explicitly flagged
+    if is_insufficient:
+        is_healthy = False
+        category = "unknown"
+        if "insufficient evidence" not in diag_lower:
+            diagnosis_label = "Insufficient evidence to determine visible health status"
+        severity_str = "Not assessable"
+        expert_review = True
+    elif category in ("fungal", "bacterial", "viral", "pest", "nutrient", "water_stress", "physical"):
+        is_healthy = False
+    elif is_healthy_claim and has_abnormality and not any(
+        ok in diag_lower for ok in ("no pathogen detected", "no obvious visible abnormalities")
+    ) and not any(
+        ok in " ".join(symptoms).lower() for ok in ("no lesions", "no disease", "uniform chlorophyll", "no visible")
+    ):
+        # False-healthy guardrail: abnormalities exist but model still wrote healthy
+        is_healthy = False
+        category = "pest" if any(k in " ".join(symptoms).lower() for k in ("curl", "deform", "hole", "insect", "aphid", "roller", "chew", "blister", "pucker")) else "unknown"
+        diagnosis_label = "Visible abnormality detected — cause uncertain"
+        severity_str = "Medium"
+        expert_review = True
+    else:
+        is_healthy = is_healthy_claim
 
-    if is_blurry:
+    if is_blurry or is_insufficient:
         diag_status = "uncertain"
-        warning_msg = "Photo appears blurry or out of focus. Please retake a sharper picture for reliable assessment."
+        warning_msg = (
+            "Photo appears blurry or out of focus. Please retake a sharper picture for reliable assessment."
+            if is_blurry
+            else "Insufficient close-up visual evidence to verify crop health or diagnose a disease. Capture a sharp close-up of an individual leaf and avoid unverified chemical sprays."
+        )
     elif is_healthy:
         diag_status = "success"
         severity_str = "Healthy"
         category = "healthy"
-        warning_msg = "Foliage appears visually healthy. No chemical treatment required."
-    elif category == "unknown":
+        if "healthy leaf" in diagnosis_label.lower() or "no obvious" in diagnosis_label.lower():
+            pass
+        else:
+            diagnosis_label = "Healthy Foliage (No Obvious Visible Abnormalities)"
+        warning_msg = "Foliage appears visually healthy — no obvious visible abnormalities in this photograph. Visual screening does not guarantee the entire plant is disease-free."
+    elif category == "unknown" or "cause uncertain" in diagnosis_label.lower() or crop_recon["crop_identification_status"] in ("unidentified", "ambiguous_hint_supported"):
         diag_status = "uncertain"
-        warning_msg = "Visual symptoms inconclusive or plant species unknown. Further observation recommended."
+        warning_msg = "Visual evidence is provisional or overlaps across differential causes. Confirm crop identity and inspect field symptoms before any treatment."
     else:
         diag_status = "success"
         warning_msg = None
 
     # Calculate explainable 0–4 visual severity grading
-    is_assessable = (diag_status != "uncertain") and parsed.get("is_plant", True) and not is_blurry and (category != "unknown")
+    is_assessable = (
+        (diag_status != "uncertain")
+        and parsed.get("is_plant", True)
+        and not is_blurry
+        and not is_insufficient
+        and (category != "unknown")
+    )
     vis_score, vis_grade, vis_label = calculate_visual_severity(
         severity_str=severity_str,
         symptoms=symptoms,
@@ -707,6 +1016,12 @@ def parse_vision_json_response(
 
     # Guarantee 3 to 5 distinct agronomic steps for diseased/abnormal leaves
     if diag_status == "success" and not is_healthy:
+        crop_entry_for_scouting = get_crop_entry(identified_crop)
+        scouting_action = (
+            crop_entry_for_scouting["field_inspection_step"]
+            if crop_entry_for_scouting and crop_entry_for_scouting.get("field_inspection_step")
+            else f"Inspect neighboring {identified_crop} plants across field rows every 24 to 48 hours."
+        )
         standard_fallback_steps = [
             TreatmentStep(
                 step=1,
@@ -733,9 +1048,9 @@ def parse_vision_json_response(
             TreatmentStep(
                 step=3,
                 title="Field Scouting & Perimeter Monitoring",
-                action="Inspect neighboring Solanaceous crops (potato, tomato, chilli) every 24 to 48 hours.",
-                description="Early detection of water-soaked lesions or concentric rings enables localized spot treatment.",
-                precaution="Check undersides of leaves during early morning hours when white sporulation rings are visible.",
+                action=scouting_action,
+                description="Early detection of spreading lesions, pustules, or pest clusters enables localized spot control.",
+                precaution="Inspect both upper and lower leaf surfaces in calm morning daylight.",
                 how_to_perform="Walk in a zigzag pattern across the field, inspecting 10 plants per quadrant.",
                 dosage=None,
                 category="monitoring",
@@ -809,20 +1124,93 @@ def parse_vision_json_response(
                     action_type="preventative"
                 )
             ]
+    elif diag_status == "uncertain" and len(parsed_steps) < 3:
+        uncertain_steps = [
+            TreatmentStep(
+                step=1,
+                title="Capture Clear Single-Leaf Close-Up" if is_insufficient else "Inspect Both Leaf Surfaces",
+                action=(
+                    "Hold the camera 15–25 cm from a single representative leaf in diffused daylight and confirm crop species."
+                    if is_insufficient
+                    else "Check leaf undersides, petiole junctions, and neighboring plants for insects, mildew, or spreading lesions."
+                ),
+                description="Close-up upper and lower blade views distinguish normal venation/shading from fungal spots or sucking pests.",
+                precaution="Do not spray chemical fungicides or pesticides based on an inconclusive image.",
+                how_to_perform="Place one leaf against a plain surface in shade without harsh sunlight glare and retake if needed.",
+                dosage=None,
+                category="monitoring",
+                action_type="supportive",
+            ),
+            TreatmentStep(
+                step=2,
+                title="Cultural Water & Canopy Hygiene",
+                action="Water at the root zone in morning hours and prune clearly decaying basal leaves without wetting foliage.",
+                description="Low-risk cultural hygiene slows secondary spread regardless of whether stress is biotic or abiotic.",
+                precaution="Disinfect pruning tools after removing dead leaves and dispose of clippings away from clean furrows.",
+                how_to_perform="Irrigate furrows lightly in early morning and verify soil moisture at 8–10 cm depth.",
+                dosage=None,
+                category="cultural",
+                action_type="preventative",
+            ),
+            TreatmentStep(
+                step=3,
+                title="Professional RSK / KVK Consultation",
+                action="Share a fresh specimen or close-up photos with your nearest Raitha Samparka Kendra (RSK) or KVK agronomist.",
+                description="Verified local inspection avoids costly mistreatment when differential possibilities overlap.",
+                precaution="Avoid unverified chemical mixtures until disease or pest identity is confirmed.",
+                how_to_perform="Carry 2–3 representative leaves in a clean paper bag to the local agricultural extension center.",
+                dosage=None,
+                category="professional",
+                action_type="supportive",
+            ),
+        ]
+        for st in uncertain_steps:
+            if len(parsed_steps) >= 4:
+                break
+            st.step = len(parsed_steps) + 1
+            parsed_steps.append(st)
 
     prevention_list = parsed.get("prevention") or [
         "Avoid overhead irrigation to keep foliage dry.",
         "Maintain adequate crop spacing for good sunlight penetration and ventilation."
     ]
 
+    symptoms_out = list(symptoms)
+    questions_out = list(questions)
+    if parsed.get("multiple_plants_detected") or parsed.get("multiple_plants"):
+        alt_hint = f" ({identified_crop} vs {crop_alternatives[0]})" if crop_alternatives else f" ({identified_crop})"
+        multi_note = f"Multiple distinct plants detected in frame{alt_hint} — isolate a single leaf and confirm target species."
+        if not any("multiple" in s.lower() for s in symptoms_out):
+            symptoms_out.insert(0, multi_note)
+        multi_q = f"Multiple plants appear in this photo — confirm whether the primary target crop is {identified_crop}?"
+        if not any("multiple" in q.lower() for q in questions_out):
+            questions_out.insert(0, multi_q)
+
+    if crop_recon["requires_crop_confirmation"] and crop_recon["crop_mismatch_explanation"]:
+        confirm_q = f"Please confirm whether this crop is {identified_crop} (selected hint was '{crop_recon['selected_crop_hint']}')." if crop_recon["selected_crop_hint"] else f"Please confirm the identity of this crop ({identified_crop})."
+        if confirm_q not in questions_out:
+            questions_out.insert(0, confirm_q)
+
+    ref_meta = get_condition_reference_metadata(crop_recon.get("reference_crop"))
+    abnormality_assessment = {
+        "differential_possibilities": disease_alternatives,
+        "differential_comparison": parsed.get("differential_comparison") or parsed.get("evidence_explanation"),
+        "single_image_sufficient": parsed.get("single_image_sufficient", False if not is_healthy else True),
+        "additional_observations_needed": _flatten_observations(parsed.get("additional_observations_needed")),
+        "plant_part_observed": crop_recon.get("plant_part") or "leaf",
+        "reference_sources": ref_meta.get("reference_sources", []),
+    }
+
     return VisionDiagnosisResult(
         status=diag_status,
         scan_target="leaf",
-        image_observations=symptoms,
+        image_observations=symptoms_out,
         crop_identification=CropIdentification(
             name=identified_crop,
             alternatives=crop_alternatives,
-            confidence=None  # Strictly uncalibrated/None for LLM output
+            confidence=None,  # Strictly uncalibrated/None for LLM output
+            observed_characteristics=crop_recon["observed_crop_characteristics"],
+            plant_part=crop_recon.get("plant_part") or "leaf",
         ),
         diagnosis=DiagnosisDetail(
             label=diagnosis_label,
@@ -841,7 +1229,7 @@ def parse_vision_json_response(
             steps=parsed_steps,
             expert_review_needed=expert_review if not is_healthy else False
         ),
-        questions=questions,
+        questions=questions_out,
         soil=None,
         provider=provider_name,
         warning=warning_msg,
@@ -849,7 +1237,13 @@ def parse_vision_json_response(
         visual_severity_score=vis_score,
         visual_severity_grade=vis_grade,
         visual_severity_label=vis_label,
-        selected_crop_hint=crop_hint
+        selected_crop_hint=crop_hint,
+        crop_identification_status=crop_recon["crop_identification_status"],
+        observed_crop_characteristics=crop_recon["observed_crop_characteristics"],
+        crop_mismatch=crop_recon["crop_mismatch"],
+        requires_crop_confirmation=crop_recon["requires_crop_confirmation"],
+        crop_mismatch_explanation=crop_recon["crop_mismatch_explanation"],
+        abnormality_assessment=abnormality_assessment,
     )
 
 
@@ -922,6 +1316,38 @@ Return strictly the required JSON object.
     )
 
 
+def _post_ollama_generate(local_url: str, payload_dict: Dict[str, Any], timeout: int = 180) -> Dict[str, Any]:
+    """Executes an HTTP POST against Ollama /api/generate and returns decoded JSON + timing metadata."""
+    import urllib.request
+
+    payload_bytes = json.dumps(payload_dict).encode("utf-8")
+    req = urllib.request.Request(
+        local_url,
+        data=payload_bytes,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        data = json.loads(resp.read().decode("utf-8"))
+
+    total_s = round(data.get("total_duration", 0) / 1e9, 3)
+    load_s = round(data.get("load_duration", 0) / 1e9, 3)
+    prompt_eval_s = round(data.get("prompt_eval_duration", 0) / 1e9, 3)
+    eval_s = round(data.get("eval_duration", 0) / 1e9, 3)
+    prompt_tok = int(data.get("prompt_eval_count", 0) or 0)
+    eval_tok = int(data.get("eval_count", 0) or 0)
+    raw_text = data.get("response") or data.get("message", {}).get("content", "")
+    return {
+        "raw_text": raw_text,
+        "total_duration_s": total_s,
+        "load_duration_s": load_s,
+        "prompt_eval_duration_s": prompt_eval_s,
+        "eval_duration_s": eval_s,
+        "prompt_eval_count": prompt_tok,
+        "eval_count": eval_tok,
+    }
+
+
 def analyze_image_with_local_provider(
     pil_img: Image.Image,
     crop_hint: Optional[str] = None,
@@ -929,23 +1355,33 @@ def analyze_image_with_local_provider(
     lang: str = "en"
 ) -> VisionDiagnosisResult:
     """
-    Multimodal vision diagnosis using local Ollama model (e.g. gemma3:4b).
+    Two-stage multimodal vision diagnosis using local Ollama model (default: gemma3:4b):
+    - Stage 0: Fast image decode/resize (448px JPEG) & timing.
+    - Stage 1 (Hint-FREE Vision): Inspects ONLY the photograph without anchoring to the UI dropdown hint.
+      Detects non-plant scenes, plant part (leaf/stalk/stem/fruit), visual morphology, and ALL abnormalities
+      (curling, deformation, puckering, holes, insects, discoloration, spots, rust pustule pattern, rot).
+    - Stage 1.5 (Deterministic Crop Comparator): Compares Stage-1 crop evidence vs UI hint and retrieves
+      authoritative ICAR/IRRI/CIMMYT differential pathology guidance for the visually supported crop.
+    - Stage 2 (Text-Only Differential Reasoner, only when abnormalities exist): Fast text-only differential
+      reasoning without re-encoding image tokens. Zero Stage-2 call on healthy or non-plant images.
     """
-    import urllib.request
     import base64
+    import time
 
-    # Optimize image resolution for local CPU vision inference (max 512x512, quality 85)
+    t_prep_start = time.perf_counter()
     img_to_send = pil_img.copy()
-    if img_to_send.width > 512 or img_to_send.height > 512:
-        img_to_send.thumbnail((512, 512), Image.Resampling.LANCZOS)
+    if img_to_send.width > MAX_LOCAL_VISION_DIM or img_to_send.height > MAX_LOCAL_VISION_DIM:
+        img_to_send.thumbnail((MAX_LOCAL_VISION_DIM, MAX_LOCAL_VISION_DIM), Image.Resampling.LANCZOS)
 
     buf = io.BytesIO()
     img_to_send.save(buf, format="JPEG", quality=85)
     img_b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
+    prep_duration_s = round(time.perf_counter() - t_prep_start, 4)
 
     model_name = getattr(settings, "LOCAL_VISION_MODEL", "gemma3:4b")
     local_url = getattr(settings, "LOCAL_VISION_URL", "http://127.0.0.1:11434/api/generate")
     effective_target = "soil" if (scan_target or "").lower().strip() == "soil" else "leaf"
+    provider_label = f"Local Ollama Vision ({model_name})"
 
     if effective_target == "soil":
         crop_context = f"The intended/cultivated crop is '{crop_hint}'." if crop_hint else "General agricultural farm field."
@@ -958,16 +1394,7 @@ CRITICAL RULES:
 1. Verify if the image depicts farm soil, earth, or cultivated land. If it shows a face, room, wall, or non-soil object, set "is_plant": false, "is_soil": false.
 2. If agricultural soil is shown, set "is_plant": false, "is_soil": true.
 3. Observe visible surface characteristics:
-   - surface_color: (e.g. Brown, Dark brown, Reddish-brown, Greyish-black, or Light yellowish-tan)
-   - visible_particles: (e.g. Coarse sand grains, fine aggregates, or powdery tilth)
-   - visible_clumps: (e.g. Loose crumbs, distinct aggregate clods, or compact surface)
-   - surface_cracking: (e.g. Deep shrinkage cracks, fine superficial fissures, or None visible)
-   - crusting_status: (e.g. Surface crusting after drying, or Loose friable tilth)
-   - stones_and_gravel: (e.g. Scattered surface stones and pebbles, or Stone-free fine soil)
-   - apparent_moisture: (e.g. Darkened moist soil, dry dusty surface, or standing water)
-   - surface_residues: (e.g. Fallen green leaves, crop stubble, organic mulch, or Clean surface)
-   - provisional_texture: (e.g. Loamy, Sandy loam, Clayey, Clay loam, Sandy, or Soil texture not yet confirmed)
-   - drainage_observation: (e.g. Well-drained, moderate drainage, or signs of water stagnation)
+   - surface_color, visible_particles, visible_clumps, surface_cracking, crusting_status, stones_and_gravel, apparent_moisture, surface_residues, provisional_texture, drainage_observation
 4. State clearly in visible_symptoms that chemical nutrients (NPK, pH, EC) cannot be measured from photos and require laboratory soil testing.
 5. Return strictly valid JSON:
 {{
@@ -996,93 +1423,452 @@ CRITICAL RULES:
   "evidence_explanation": "Visual assessment of soil surface, texture crumbs, and organic residues."
 }}
 """
-    else:
-        crop_context = (
-            f"User UI hint: '{crop_hint}'. Identify true species independently from leaf morphology."
-            if crop_hint else "No crop preselected."
-        )
-        prompt = f"""AgriScan plant pathologist. Target: leaf. {crop_context} Language: {lang}.
-Examine leaf shape, venation, lesions, chlorosis, and spots.
-Return strictly JSON:
-{{
-  "is_plant": true,
-  "crop_name": "identified crop species (e.g. Potato, Tomato, Rice, Maize)",
-  "crop_alternatives": ["alternative species"],
-  "visible_symptoms": ["lesions / spots / chlorosis observed"],
-  "diagnosis_label": "Suspected condition (or Healthy Leaf)",
-  "category": "healthy"|"fungal"|"bacterial"|"viral"|"pest"|"nutrient"|"water_stress"|"unknown",
-  "disease_alternatives": ["alternative condition"],
-  "severity": "Healthy"|"Low"|"Medium"|"High",
-  "severity_evidence": "visible evidence justifying severity",
-  "confidence": null,
-  "immediate_steps": ["immediate action step 1", "cultural action step 2", "monitoring step 3"],
-  "prevention": ["field prevention guideline"],
-  "questions": ["agronomic question for farmer"],
-  "expert_review_needed": true
-}}
-"""
+        try:
+            s_out = _post_ollama_generate(
+                local_url,
+                {
+                    "model": model_name,
+                    "prompt": prompt,
+                    "images": [img_b64],
+                    "stream": False,
+                    "format": "json",
+                    "options": {"num_predict": 320, "temperature": 0.1, "num_ctx": 1536},
+                    "keep_alive": "30m",
+                },
+                timeout=180,
+            )
+            result = parse_vision_json_response(
+                raw_response_text=s_out["raw_text"],
+                scan_target="soil",
+                crop_hint=crop_hint,
+                provider_name=provider_label,
+                lang=lang,
+            )
+            eval_s = s_out["eval_duration_s"]
+            result.performance_metrics = {
+                "prep_duration_s": prep_duration_s,
+                "image_bytes_sent": len(buf.getvalue()),
+                "image_dims_sent": f"{img_to_send.width}x{img_to_send.height}",
+                "total_duration_s": s_out["total_duration_s"],
+                "load_duration_s": s_out["load_duration_s"],
+                "prompt_eval_duration_s": s_out["prompt_eval_duration_s"],
+                "eval_duration_s": eval_s,
+                "prompt_eval_count": s_out["prompt_eval_count"],
+                "eval_count": s_out["eval_count"],
+                "eval_tokens_per_sec": round(s_out["eval_count"] / eval_s, 2) if eval_s > 0 else 0.0,
+                "stages_executed": 1,
+                "provider": "ollama",
+                "model": model_name,
+            }
+            return result
+        except Exception as e:
+            logger.warning(f"Local vision provider request failed: {e}")
+            raise RuntimeError(f"Local vision provider unreachable at {local_url}: {str(e)}")
 
-    payload = json.dumps({
-        "model": model_name,
-        "prompt": prompt,
-        "images": [img_b64],
-        "stream": False,
-        "format": "json",
-        "options": {
-            "num_predict": 384,
-            "temperature": 0.1,
-            "num_ctx": 2048
-        },
-        "keep_alive": "15m"
-    }).encode("utf-8")
-
-    req = urllib.request.Request(
-        local_url,
-        data=payload,
-        headers={"Content-Type": "application/json"},
-        method="POST"
-    )
+    # ── STAGE 1: Hint-FREE Visual Crop Identification & 3-State Health Assessment ──
+    stage1_prompt = """Examine ONLY what is clearly visible in this photo. Never guess from external text, and never assume a plant must be diseased.
+1. Target & evidence check:
+   - Set "is_plant_or_part": false if NO plant leaf, stem, stalk, or crop canopy is shown (e.g., insects on cloth/fabric, room, desk, wall, only person). Hand-held leaves or split stalks ARE valid.
+   - Set "visual_health_status" to one of EXACTLY 3 states:
+     a) "no_obvious_abnormalities" — leaves are mostly green and intact without distinct necrotic spots, rust pustules, mosaic patches, severe blistering/cupping distortion, pests, or blight. Healthy leaves often look textured or curved!
+     b) "abnormalities_detected" — unmistakable visible damage exists (brown/grey leaf spots, yellow halos, orange/brown pustules, powdery mold, severe widespread leaf puckering/cupping, mosaic mottling, visible insects/larvae, extensive drying blight, or stalk rot).
+     c) "insufficient_evidence" — photo is too far away (wide field landscape where individual leaf spots cannot be verified), blurry, or obscured by glare/shadow to tell healthy vs diseased.
+   - EXCLUDE NORMAL FEATURES from "visible_abnormalities" (treat as normal, NOT disease):
+     * normal leaf drooping, gentle edge wave, or natural blade curvature
+     * prominent leaf midribs/veins or normal reddish-purple stem/petiole tint
+     * sunlight glare, cast leaf shadows, or leaf surface hairs (trichomes)
+     * normal yellow flowers, tassels/silks, or mature golden/yellow cereal grains/panicles when foliage is healthy.
+2. Crop morphology (do NOT force guesses between look-alikes):
+   - Output ONE crop name in "detected_crop" (never pipe-separated lists), choosing from: Tomato, Potato, Maize, Rice, Cotton, Chilli, Wheat, Sugarcane, Chickpea, Groundnut, Soybean, Mustard, Onion, Watermelon, or Unknown.
+   - Tomato: odd-pinnate deeply toothed/serrated compound leaflets.
+   - Potato: odd-pinnate oval/cordate smooth-margined leaflets with smaller interspersed sub-leaflets and 1 tip leaflet.
+   - Groundnut: even-pinnate 4-leaflet leaf (2 opposite oval pairs, NO odd terminal tip leaflet).
+   - Cotton: simple (NOT compound) 3-to-5-lobed palmate or fuzzy cordate leaf (often with yellow/cream flower or petiole nectary).
+   - Chilli: simple undivided glossy oval-lanceolate pointed leaf (purple petiole veins are normal).
+   - Maize: broad arching blade with prominent wide WHITE central midrib, wavy edge, tassel/silk.
+   - Sugarcane: long stiff erect strap blade with narrow midrib, clasping fibrous sheath/collar, or segmented cane stalk/pith.
+   - Rice vs Wheat: ONLY name Rice or Wheat if panicles, awns/ears, collar/ligule, or clear paddy/wheat habit are visible; for detached narrow grass blades without ears/panicles, set "detected_crop": "Unknown" and "crop_alternatives": ["Rice", "Wheat"].
+   - Set "detected_crop": "Unknown" when species cannot be reliably determined.
+Return strict JSON with short plain strings:
+{
+  "is_plant_or_part": true,
+  "multiple_plants": false,
+  "plant_part": "leaf",
+  "detected_crop": "<crop name or Unknown>",
+  "crop_alternatives": ["<optional alternative crop>"],
+  "observed_crop_characteristics": ["<only actual shape, veins, margins seen>"],
+  "visual_health_status": "<no_obvious_abnormalities|abnormalities_detected|insufficient_evidence>",
+  "abnormality_present": false,
+  "visible_abnormalities": ["<empty array [] if healthy or insufficient evidence; list only clear lesions, pustules, severe distortion, rot, pests>"],
+  "abnormality_types": ["<spot|rust_scattered|rust_striped|blight|curl|deformation|pest|yellowing|wilt|rot|physical>"],
+  "severity_extent": "<healthy|low|medium|high|uncertain>"
+}"""
 
     try:
-        with urllib.request.urlopen(req, timeout=180) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-            raw_text = data.get("response") or data.get("message", {}).get("content", "")
-
-            # Extract official Ollama performance metrics
-            total_duration_s = round(data.get("total_duration", 0) / 1e9, 3)
-            load_duration_s = round(data.get("load_duration", 0) / 1e9, 3)
-            prompt_eval_duration_s = round(data.get("prompt_eval_duration", 0) / 1e9, 3)
-            eval_duration_s = round(data.get("eval_duration", 0) / 1e9, 3)
-            prompt_eval_count = data.get("prompt_eval_count", 0)
-            eval_count = data.get("eval_count", 0)
-            eval_tok_per_s = round(eval_count / eval_duration_s, 2) if eval_duration_s > 0 else 0.0
-
-            perf_metrics = {
-                "total_duration_s": total_duration_s,
-                "load_duration_s": load_duration_s,
-                "prompt_eval_duration_s": prompt_eval_duration_s,
-                "eval_duration_s": eval_duration_s,
-                "prompt_eval_count": prompt_eval_count,
-                "eval_count": eval_count,
-                "eval_tokens_per_sec": eval_tok_per_s,
-                "provider": "ollama",
-                "model": model_name
-            }
-            logger.info(
-                f"[OllamaVision] Metrics: total={total_duration_s}s, load={load_duration_s}s, "
-                f"prompt_eval={prompt_eval_duration_s}s ({prompt_eval_count} tok), "
-                f"eval={eval_duration_s}s ({eval_count} tok, {eval_tok_per_s} tok/s)"
-            )
-
-            result = parse_vision_json_response(
-                raw_response_text=raw_text,
-                scan_target=effective_target,
-                crop_hint=crop_hint,
-                provider_name=f"Local Ollama Vision ({model_name})",
-                lang=lang
-            )
-            result.performance_metrics = perf_metrics
-            return result
+        s1_out = _post_ollama_generate(
+            local_url,
+            {
+                "model": model_name,
+                "prompt": stage1_prompt,
+                "images": [img_b64],
+                "stream": False,
+                "format": "json",
+                "options": {"num_predict": 200, "temperature": 0.1, "num_ctx": 1280},
+                "keep_alive": "30m",
+            },
+            timeout=180,
+        )
     except Exception as e:
         logger.warning(f"Local vision provider request failed: {e}")
         raise RuntimeError(f"Local vision provider unreachable at {local_url}: {str(e)}")
+
+    s1_json = extract_json_from_text(s1_out["raw_text"]) or {}
+    # Support legacy test-mock payload shape if a test mocks urlopen with single-pass schema
+    if "is_plant_or_part" not in s1_json and "is_plant" in s1_json and "diagnosis_label" in s1_json:
+        legacy_res = parse_vision_json_response(
+            raw_response_text=s1_json,
+            scan_target=effective_target,
+            crop_hint=crop_hint,
+            provider_name=provider_label,
+            lang=lang,
+        )
+        legacy_eval_s = s1_out["eval_duration_s"]
+        legacy_res.performance_metrics = {
+            "prep_duration_s": prep_duration_s,
+            "stage1_duration_s": s1_out["total_duration_s"],
+            "total_duration_s": round(prep_duration_s + s1_out["total_duration_s"], 3),
+            "load_duration_s": s1_out["load_duration_s"],
+            "prompt_eval_duration_s": s1_out["prompt_eval_duration_s"],
+            "eval_duration_s": legacy_eval_s,
+            "prompt_eval_count": s1_out["prompt_eval_count"],
+            "eval_count": s1_out["eval_count"],
+            "eval_tokens_per_sec": round(s1_out["eval_count"] / legacy_eval_s, 2) if legacy_eval_s > 0 else 0.0,
+            "stages_executed": 1,
+            "provider": "ollama",
+            "model": model_name,
+        }
+        return legacy_res
+
+    is_plant_flag = bool(s1_json.get("is_plant_or_part", s1_json.get("is_plant", True)))
+    plant_part = str(s1_json.get("plant_part") or "leaf").lower().strip()
+    if not is_plant_flag or plant_part == "non_plant":
+        s1_payload = {
+            "is_plant": False,
+            "visible_symptoms": _flatten_observations(s1_json.get("visible_abnormalities"))
+            or _flatten_observations(s1_json.get("observed_crop_characteristics"))
+            or ["No crop leaf, stem, or plant specimen detected in this photograph."],
+        }
+        res_nt = parse_vision_json_response(s1_payload, effective_target, crop_hint, provider_label, lang)
+        res_nt.performance_metrics = {
+            "prep_duration_s": prep_duration_s,
+            "stage1_duration_s": s1_out["total_duration_s"],
+            "stage2_duration_s": 0.0,
+            "total_duration_s": round(prep_duration_s + s1_out["total_duration_s"], 3),
+            "load_duration_s": s1_out["load_duration_s"],
+            "prompt_eval_duration_s": s1_out["prompt_eval_duration_s"],
+            "eval_duration_s": s1_out["eval_duration_s"],
+            "prompt_eval_count": s1_out["prompt_eval_count"],
+            "eval_count": s1_out["eval_count"],
+            "stages_executed": 1,
+            "provider": "ollama",
+            "model": model_name,
+        }
+        return res_nt
+
+    observed_chars = _flatten_observations(s1_json.get("observed_crop_characteristics"))
+    visible_abns = _flatten_observations(s1_json.get("visible_abnormalities"))
+    abn_types = [str(x).strip() for x in (s1_json.get("abnormality_types") or []) if str(x).strip()]
+    severity_s1 = str(s1_json.get("severity_extent") or "uncertain").strip()
+    v_health_status = str(s1_json.get("visual_health_status") or "").lower().strip()
+
+    has_genuine_path = _has_genuine_pathological_signal(visible_abns, abn_types)
+    abn_flag_raw = s1_json.get("abnormality_present")
+
+    # Classify Stage-1 output cleanly into the 3 health states:
+    # 1) insufficient_evidence -> uncertain (skip Stage 2)
+    # 2) no_obvious_abnormalities -> healthy (skip Stage 2)
+    # 3) abnormalities_detected -> run Stage 2 symptom-first differential
+    is_landscape_or_unclear = any(
+        tok in " ".join(observed_chars + visible_abns).lower()
+        for tok in ("too far", "distant", "landscape", "out of focus", "blurry", "cannot inspect individual", "insufficient evidence")
+    )
+    if v_health_status == "insufficient_evidence" or (is_landscape_or_unclear and not has_genuine_path):
+        resolved_s1_state = "insufficient_evidence"
+        abnormality_present = False
+    elif v_health_status == "no_obvious_abnormalities" or abn_flag_raw is False:
+        # Escalate only if genuine pathological damage words appear in observations
+        if has_genuine_path or (
+            abn_flag_raw is True and _has_abnormality_signal(visible_abns, abn_types)
+        ):
+            resolved_s1_state = "abnormalities_detected"
+            abnormality_present = True
+        else:
+            resolved_s1_state = "no_obvious_abnormalities"
+            abnormality_present = False
+    else:
+        # Legacy Stage-1 mock payload without visual_health_status or abnormalities_detected
+        if bool(abn_flag_raw) or has_genuine_path or (
+            severity_s1.lower() not in ("healthy", "none", "0", "") and _has_abnormality_signal(visible_abns + observed_chars, abn_types)
+        ):
+            resolved_s1_state = "abnormalities_detected"
+            abnormality_present = True
+        else:
+            resolved_s1_state = "no_obvious_abnormalities"
+            abnormality_present = False
+
+    raw_detected = s1_json.get("detected_crop") or s1_json.get("crop_name")
+    crop_alts = s1_json.get("crop_alternatives") or []
+    multiple_plants = bool(s1_json.get("multiple_plants") or s1_json.get("multiple_plants_detected"))
+
+    # Stage 1.5: Deterministic crop reconciliation (used to fetch reference for Stage 2)
+    crop_recon = reconcile_crop_identification(
+        raw_detected_crop=raw_detected,
+        crop_alternatives=crop_alts,
+        crop_hint=crop_hint,
+        observed_characteristics=observed_chars,
+        plant_part=plant_part,
+        multiple_plants_detected=multiple_plants,
+    )
+    ref_crop = crop_recon.get("reference_crop")
+
+    # Fast State-3 exit: insufficient close-up visual evidence -> skip Stage 2 LLM call cleanly
+    if resolved_s1_state == "insufficient_evidence":
+        insuff_payload = {
+            "is_plant": True,
+            "multiple_plants_detected": multiple_plants,
+            "plant_part": plant_part,
+            "crop_name": raw_detected,
+            "crop_alternatives": crop_alts,
+            "observed_crop_characteristics": observed_chars,
+            "visual_health_status": "insufficient_evidence",
+            "visible_symptoms": visible_abns or observed_chars or ["Close-up foliar detail is insufficient to confirm healthy vs abnormal tissue."],
+            "diagnosis_label": "Insufficient evidence to determine visible health status",
+            "category": "unknown",
+            "disease_alternatives": [],
+            "severity": "Not assessable",
+            "confidence": None,
+            "abnormality_present": False,
+            "expert_review_needed": True,
+            "single_image_sufficient": False,
+            "additional_observations_needed": [
+                "Capture a close-up photo (15–25 cm) of an individual leaf in diffused daylight.",
+                "Inspect both upper and lower leaf surfaces directly in the field."
+            ],
+            "evidence_explanation": "Close-up surface evidence is insufficient in this photograph to determine plant health status reliably.",
+        }
+        res_ins = parse_vision_json_response(insuff_payload, effective_target, crop_hint, provider_label, lang)
+        res_ins.performance_metrics = {
+            "prep_duration_s": prep_duration_s,
+            "stage1_duration_s": s1_out["total_duration_s"],
+            "stage2_duration_s": 0.0,
+            "total_duration_s": round(prep_duration_s + s1_out["total_duration_s"], 3),
+            "load_duration_s": s1_out["load_duration_s"],
+            "prompt_eval_duration_s": s1_out["prompt_eval_duration_s"],
+            "eval_duration_s": s1_out["eval_duration_s"],
+            "prompt_eval_count": s1_out["prompt_eval_count"],
+            "eval_count": s1_out["eval_count"],
+            "eval_tokens_per_sec": round(s1_out["eval_count"] / s1_out["eval_duration_s"], 2) if s1_out["eval_duration_s"] > 0 else 0.0,
+            "stages_executed": 1,
+            "provider": "ollama",
+            "model": model_name,
+        }
+        return res_ins
+
+    # Fast State-1 healthy exit: no abnormalities visible -> skip Stage 2 LLM call cleanly
+    if not abnormality_present:
+        healthy_payload = {
+            "is_plant": True,
+            "multiple_plants_detected": multiple_plants,
+            "plant_part": plant_part,
+            "crop_name": raw_detected,
+            "crop_alternatives": crop_alts,
+            "observed_crop_characteristics": observed_chars,
+            "visual_health_status": "no_obvious_abnormalities",
+            "visible_symptoms": ["Uniform green tissue with no obvious visible lesions, curling, or pests"],
+            "diagnosis_label": "Healthy Foliage (No Obvious Visible Abnormalities)",
+            "category": "healthy",
+            "disease_alternatives": [],
+            "severity": "Healthy",
+            "confidence": None,
+            "abnormality_present": False,
+            "expert_review_needed": False,
+            "single_image_sufficient": True,
+            "evidence_explanation": "No obvious visible abnormalities detected on the photographed plant surface.",
+        }
+        res_h = parse_vision_json_response(healthy_payload, effective_target, crop_hint, provider_label, lang)
+        res_h.performance_metrics = {
+            "prep_duration_s": prep_duration_s,
+            "stage1_duration_s": s1_out["total_duration_s"],
+            "stage2_duration_s": 0.0,
+            "total_duration_s": round(prep_duration_s + s1_out["total_duration_s"], 3),
+            "load_duration_s": s1_out["load_duration_s"],
+            "prompt_eval_duration_s": s1_out["prompt_eval_duration_s"],
+            "eval_duration_s": s1_out["eval_duration_s"],
+            "prompt_eval_count": s1_out["prompt_eval_count"],
+            "eval_count": s1_out["eval_count"],
+            "eval_tokens_per_sec": round(s1_out["eval_count"] / s1_out["eval_duration_s"], 2) if s1_out["eval_duration_s"] > 0 else 0.0,
+            "stages_executed": 1,
+            "provider": "ollama",
+            "model": model_name,
+        }
+        return res_h
+
+    # ── STAGE 2: Symptom-First Text-Only Differential Assessment ──────────
+    diff_ref = get_crop_differential_reference(ref_crop, plant_part)
+    # If visual crop was unidentified ("Unknown Plant") yet visual crop_alternatives exist (e.g. ["Rice", "Wheat"]),
+    # include differential references ONLY for visual alternatives — never force unconfirmed UI hint alone.
+    if ref_crop is None and crop_recon.get("crop_alternatives"):
+        alt_refs = [
+            get_crop_differential_reference(alt_name, plant_part)
+            for alt_name in crop_recon["crop_alternatives"][:2]
+            if resolve_crop_name(alt_name)
+        ]
+        if alt_refs:
+            diff_ref = "\n\n".join(alt_refs)
+    # If visual detection and UI hint belong to same ambiguous close-up morphology family (e.g. Rice vs Wheat blades),
+    # include both crop differential references so Stage 2 does not miss Wheat Rust when a close-up looks like Rice.
+    # Never inject UI hint diseases when crop was unidentified ("Unknown Plant").
+    resolved_hint_for_ref = resolve_crop_name(crop_hint) if crop_hint else None
+    if (
+        resolved_hint_for_ref
+        and ref_crop
+        and resolved_hint_for_ref.lower() != ref_crop.lower()
+        and get_crop_morphology_group(ref_crop)
+        and get_crop_morphology_group(ref_crop) == get_crop_morphology_group(resolved_hint_for_ref)
+    ):
+        diff_ref = f"{diff_ref}\n\n{get_crop_differential_reference(resolved_hint_for_ref, plant_part)}"
+
+    stage2_prompt = f"""AgriScan symptom-first pathology differential reasoner.
+Observed Crop: {crop_recon['detected_crop']} (alternatives: {crop_recon['crop_alternatives']}, unconfirmed hint: {crop_hint or 'none'}, plant part: {plant_part})
+Traits: {observed_chars}
+Visible Abnormalities: {visible_abns}
+Abnormality Types: {abn_types}
+Stage-1 Extent: {severity_s1}
+
+{diff_ref}
+
+Rules:
+1. NEVER invent unseen symptoms! Do NOT diagnose rust pustules, fungal spots, or insects unless those specific signs appear in Visible Abnormalities above.
+2. If Visible Abnormalities only reflect normal anatomy/maturity/lighting (e.g. golden ripe panicles, yellow flowers, minor natural blade wave, purple petiole vein tint, shadow) without real lesions/pests/necrosis, return category='healthy' and diagnosis_label='Healthy Foliage (No Obvious Visible Abnormalities)'.
+3. If visual evidence is ambiguous or insufficient to distinguish causes, set diagnosis_label='Visible abnormality detected — cause uncertain' or 'Insufficient evidence to determine visible health status' (category='unknown') and list plausible differentials + additional_observations_needed.
+4. Otherwise select the single best-supported provisional differential condition (descriptive clinical name, NEVER a single word like 'pest' or 'fungal') and populate disease_alternatives.
+5. Classify category strictly as one of: healthy | fungal | bacterial | viral | pest | nutrient | water_stress | physical | unknown.
+6. If crop is Unknown Plant or plant_part cannot verify foliar disease (e.g. stalk only), set single_image_sufficient=false and avoid claiming confirmed species-specific disease.
+Return strict JSON:
+{{
+  "diagnosis_label": "most supported provisional condition, uncertain status, or healthy",
+  "category": "healthy|fungal|bacterial|viral|pest|nutrient|water_stress|physical|unknown",
+  "disease_alternatives": ["differential possibility 1", "differential possibility 2"],
+  "severity": "Healthy|Low|Medium|High|Not assessable",
+  "differential_comparison": "1 concise sentence comparing top possibilities strictly from visible features",
+  "additional_observations_needed": ["1-2 field checks for the farmer"],
+  "single_image_sufficient": false,
+  "questions": ["1 clarifying field question"]
+}}"""
+
+    s2_out = {"total_duration_s": 0.0, "load_duration_s": 0.0, "prompt_eval_duration_s": 0.0, "eval_duration_s": 0.0, "prompt_eval_count": 0, "eval_count": 0}
+    s2_json: Dict[str, Any] = {}
+    stages_run = 1
+    try:
+        s2_out = _post_ollama_generate(
+            local_url,
+            {
+                "model": model_name,
+                "prompt": stage2_prompt,
+                "stream": False,
+                "format": "json",
+                "options": {"num_predict": 180, "temperature": 0.1, "num_ctx": 1280},
+                "keep_alive": "30m",
+            },
+            timeout=120,
+        )
+        s2_json = extract_json_from_text(s2_out["raw_text"]) or {}
+        stages_run = 2
+    except Exception as e:
+        logger.warning(f"Stage-2 differential call skipped/failed ({e}); synthesizing conservative symptom-first result")
+
+    raw_s2_label = str(s2_json.get("diagnosis_label") or "").strip()
+    raw_s2_cat = str(s2_json.get("category") or "").lower().strip()
+    if raw_s2_label.lower() in ("", "pest", "fungal", "bacterial", "viral", "nutrient", "water_stress", "physical", "unknown"):
+        s2_diffs = s2_json.get("disease_alternatives") or []
+        if raw_s2_cat == "pest" and any(k in " ".join(visible_abns).lower() for k in ("aphid", "insect", "whitefl", "jassid", "thrip", "mite")):
+            raw_s2_label = "Sucking Pest / Insect Infestation"
+        elif s2_diffs and isinstance(s2_diffs[0], str) and s2_diffs[0].strip():
+            raw_s2_label = s2_diffs[0].strip()
+        else:
+            raw_s2_label = "Visible abnormality detected — cause uncertain"
+
+    s2_is_healthy = (raw_s2_cat == "healthy" or "no obvious visible abnormalities" in raw_s2_label.lower()) and not has_genuine_path
+    s2_is_insuff = "insufficient evidence" in raw_s2_label.lower()
+
+    combined_payload = {
+        "is_plant": True,
+        "multiple_plants_detected": multiple_plants,
+        "plant_part": plant_part,
+        "crop_name": raw_detected,
+        "crop_alternatives": crop_alts,
+        "observed_crop_characteristics": observed_chars,
+        "visual_health_status": (
+            "no_obvious_abnormalities" if s2_is_healthy else ("insufficient_evidence" if s2_is_insuff else "abnormalities_detected")
+        ),
+        "abnormality_present": not s2_is_healthy and not s2_is_insuff,
+        "abnormality_types": abn_types,
+        "visible_symptoms": visible_abns or ["Visible abnormality observed on crop specimen."],
+        "diagnosis_label": (
+            "Healthy Foliage (No Obvious Visible Abnormalities)" if s2_is_healthy else raw_s2_label
+        ),
+        "category": (
+            "healthy"
+            if s2_is_healthy
+            else (s2_json.get("category") or ("pest" if any(t in ("curl", "deformation", "pest", "hole") for t in abn_types) else "unknown"))
+        ),
+        "disease_alternatives": [] if s2_is_healthy else (s2_json.get("disease_alternatives") or []),
+        "severity": (
+            "Healthy"
+            if s2_is_healthy
+            else (s2_json.get("severity") or ("High" if "high" in severity_s1.lower() else ("Low" if "low" in severity_s1.lower() else "Medium")))
+        ),
+        "confidence": None,
+        "differential_comparison": s2_json.get("differential_comparison"),
+        "evidence_explanation": s2_json.get("differential_comparison")
+        or f"Observed visible abnormalities ({', '.join(visible_abns[:2])}) on {plant_part}.",
+        "additional_observations_needed": s2_json.get("additional_observations_needed")
+        or ["Inspect leaf undersides and neighboring plants across field rows for confirmation."],
+        "single_image_sufficient": bool(s2_json.get("single_image_sufficient", False)),
+        "questions": s2_json.get("questions") or [],
+        "expert_review_needed": not s2_is_healthy,
+    }
+
+    result = parse_vision_json_response(
+        raw_response_text=combined_payload,
+        scan_target=effective_target,
+        crop_hint=crop_hint,
+        provider_name=provider_label,
+        lang=lang,
+    )
+
+    total_ollama_s = round(s1_out["total_duration_s"] + s2_out["total_duration_s"], 3)
+    total_eval_s = round(s1_out["eval_duration_s"] + s2_out["eval_duration_s"], 3)
+    total_eval_tok = s1_out["eval_count"] + s2_out["eval_count"]
+    result.performance_metrics = {
+        "prep_duration_s": prep_duration_s,
+        "image_bytes_sent": len(buf.getvalue()),
+        "image_dims_sent": f"{img_to_send.width}x{img_to_send.height}",
+        "stage1_duration_s": s1_out["total_duration_s"],
+        "stage2_duration_s": s2_out["total_duration_s"],
+        "total_duration_s": total_ollama_s,
+        "load_duration_s": round(s1_out["load_duration_s"] + s2_out["load_duration_s"], 3),
+        "prompt_eval_duration_s": round(s1_out["prompt_eval_duration_s"] + s2_out["prompt_eval_duration_s"], 3),
+        "eval_duration_s": total_eval_s,
+        "prompt_eval_count": s1_out["prompt_eval_count"] + s2_out["prompt_eval_count"],
+        "eval_count": total_eval_tok,
+        "eval_tokens_per_sec": round(total_eval_tok / total_eval_s, 2) if total_eval_s > 0 else 0.0,
+        "stages_executed": stages_run,
+        "provider": "ollama",
+        "model": model_name,
+    }
+    logger.info(
+        f"[OllamaVision-2Stage] total={total_ollama_s}s (s1={s1_out['total_duration_s']}s, s2={s2_out['total_duration_s']}s, "
+        f"prep={prep_duration_s}s, crop={result.crop_identification.name}, mismatch={result.crop_mismatch}, label={result.diagnosis.label})"
+    )
+    return result

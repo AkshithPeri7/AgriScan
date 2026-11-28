@@ -168,7 +168,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
           <div className="auth-modal-branding">
             <span className="auth-emblem">🌿</span>
             <div>
-              <h3 className="auth-title">AgriScan</h3>
+              <h3 className="auth-title">{t.brand_name || t.app_title || 'AgriScan'}</h3>
               <p className="auth-subtitle">{t.auth_subtitle || 'Farmer Account & Diagnostic Security'}</p>
             </div>
           </div>
@@ -225,15 +225,16 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
           <form className="auth-form" onSubmit={handleLogin}>
             <div className="auth-input-group">
               <label className="auth-label">
-                <User size={14} /> {t.farmer_name_label || 'Farmer Name or Mobile'}
+                <User size={14} /> {t.login_identifier_label || t.farmer_name_label || 'Farmer Name, Mobile, or Email'}
               </label>
               <input
                 type="text"
                 className="auth-input"
-                placeholder={t.farmer_name_placeholder || 'e.g. Ramesh Kumar or 9876543210'}
+                placeholder={t.login_identifier_placeholder || t.farmer_name_placeholder || 'e.g. Ramesh Kumar, 9876543210, or email'}
                 value={loginIdentifier}
                 onChange={(e) => setLoginIdentifier(e.target.value)}
                 autoComplete="username"
+                enterKeyHint="next"
                 required
               />
             </div>
@@ -250,6 +251,7 @@ export default function AuthModal({ isOpen, onClose, initialMode = 'login' }) {
                   value={loginPassword}
                   onChange={(e) => setLoginPassword(e.target.value)}
                   autoComplete="current-password"
+                  enterKeyHint="done"
                   required
                 />
                 <button

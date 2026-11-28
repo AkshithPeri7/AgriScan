@@ -1,21 +1,25 @@
 """
-Real verification with actual user-uploaded photograph.
+Manual verification script with a local crop leaf photograph.
+Usage:
+    python backend/tests/test_real_uploaded_photo.py path/to/leaf.jpg
+Or set AGRISCAN_TEST_PHOTO=path/to/leaf.jpg
 """
 
 import sys
 import os
-import json
 import time
-import io
-from PIL import Image
 
 sys.path.insert(0, os.path.abspath("backend"))
 
 from app.services.vision_diagnosis import analyze_vision, result_to_diagnose_response
 
-def run_real_photo_test():
-    photo_path = r"C:\Users\akshi\.gemini\antigravity\brain\a6d21fe7-e161-4a8e-bdac-6b3f437c8541\.user_uploaded\media_1794224093598_a9bad125.jpg"
-    with open(photo_path, "rb") as f:
+
+def run_real_photo_test(photo_path: str | None = None):
+    target_path = photo_path or os.environ.get("AGRISCAN_TEST_PHOTO") or (sys.argv[1] if len(sys.argv) > 1 else "")
+    if not target_path or not os.path.exists(target_path):
+        print("No sample photo supplied. Pass a file path as CLI argument or set AGRISCAN_TEST_PHOTO.")
+        return
+    with open(target_path, "rb") as f:
         image_bytes = f.read()
 
     print("=== LIVE USER PHOTO TEST WITH OLLAMA ===")

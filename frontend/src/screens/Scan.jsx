@@ -18,11 +18,15 @@ import './Scan.css';
 
 // Pre-packaged realistic sample leaves (as data URLs/SVG leaves) for quick instant testing
 const SAMPLE_LEAVES = [
-  { id: 'tomato_healthy', name: 'Tomato Leaf (Healthy)', crop: 'Tomato', color: '#2E8B57', spots: 'none', isHealthy: true },
-  { id: 'tomato_blight', name: 'Tomato Leaf (Blight)', crop: 'Tomato', color: '#889966', spots: 'dark necrotic circles' },
-  { id: 'potato_late_blight', name: 'Potato Leaf (Late Blight)', crop: 'Potato', color: '#6B8E23', spots: 'water-soaked lesions' },
-  { id: 'maize_turcicum', name: 'Maize Leaf (Turcicum)', crop: 'Maize', color: '#9ACD32', spots: 'cigar-shaped brown streaks' },
-  { id: 'chilli_anthracnose', name: 'Chilli Leaf (Anthracnose)', crop: 'Chilli', color: '#556B2F', spots: 'circular sunken acervuli' }
+  { id: 'tomato_healthy', name: 'Tomato Leaf (Healthy)', crop: 'Tomato', morphology: 'tomato', color: '#2E8B57', spots: 'none', isHealthy: true },
+  { id: 'tomato_blight', name: 'Tomato Leaf (Blight)', crop: 'Tomato', morphology: 'tomato', color: '#889966', spots: 'dark necrotic circles' },
+  { id: 'potato_late_blight', name: 'Potato Leaf (Late Blight)', crop: 'Potato', morphology: 'potato', color: '#6B8E23', spots: 'water-soaked lesions' },
+  { id: 'maize_turcicum', name: 'Maize Leaf (Turcicum)', crop: 'Maize', morphology: 'grass', color: '#7BB661', spots: 'cigar-shaped brown streaks' },
+  { id: 'rice_blast', name: 'Rice Leaf (Blast)', crop: 'Rice', morphology: 'grass_narrow', color: '#4F9A53', spots: 'diamond-shaped blast spots' },
+  { id: 'cotton_bacterial_blight', name: 'Cotton Leaf (Bacterial Blight)', crop: 'Cotton', morphology: 'palmate', color: '#4B8B3B', spots: 'angular water-soaked spots' },
+  { id: 'chilli_anthracnose', name: 'Chilli Leaf (Anthracnose)', crop: 'Chilli', morphology: 'lanceolate', color: '#556B2F', spots: 'circular sunken acervuli' },
+  { id: 'wheat_yellow_rust', name: 'Wheat Leaf (Yellow Rust)', crop: 'Wheat', morphology: 'grass_narrow', color: '#78A84F', spots: 'yellow rust stripes' },
+  { id: 'sugarcane_red_rot', name: 'Sugarcane Leaf (Red Rot)', crop: 'Sugarcane', morphology: 'strap', color: '#5E9C42', spots: 'red midrib lesions' }
 ];
 
 export default function Scan() {
@@ -83,6 +87,9 @@ export default function Scan() {
   const cameraRequestIdRef = useRef(0);
   const modeRef = useRef(mode);
   const previewUrlRef = useRef(previewUrl);
+  const abortControllerRef = useRef(null);
+  const scanRequestIdRef = useRef(0);
+  const phaseTimersRef = useRef([]);
 
   // Stop Camera completely & release hardware immediately
   const stopCamera = () => {
@@ -184,11 +191,24 @@ export default function Scan() {
     }
   }, [mode, previewUrl, isCameraActive]);
 
-  // Mount/Unmount lifecycle: guarantee hardware camera turns off on unmount
+  const clearPhaseTimers = () => {
+    phaseTimersRef.current.forEach((tid) => clearTimeout(tid));
+    phaseTimersRef.current = [];
+  };
+
+  // Mount/Unmount lifecycle: guarantee camera & in-flight requests terminate cleanly on unmount
   useEffect(() => {
     isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
+      scanRequestIdRef.current++;
+      clearPhaseTimers();
+      if (abortControllerRef.current) {
+        try {
+          abortControllerRef.current.abort();
+        } catch (_) {}
+        abortControllerRef.current = null;
+      }
       stopCamera();
     };
   }, []);
@@ -266,45 +286,145 @@ export default function Scan() {
     canvas.height = 400;
     const ctx = canvas.getContext('2d');
 
-    // Soft background
+    // Soft natural field background
     ctx.fillStyle = '#EAEFE5';
     ctx.fillRect(0, 0, 400, 400);
 
-    // Leaf body
-    ctx.fillStyle = sample.color;
-    ctx.beginPath();
-    ctx.moveTo(200, 40);
-    ctx.bezierCurveTo(100, 120, 80, 280, 200, 360);
-    ctx.bezierCurveTo(320, 280, 300, 120, 200, 40);
-    ctx.fill();
+    const morph = sample.morphology || 'tomato';
 
-    // Central vein
-    ctx.strokeStyle = '#1B5E20';
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(200, 40);
-    ctx.lineTo(200, 360);
-    ctx.stroke();
+    if (morph === 'grass' || morph === 'grass_narrow' || morph === 'strap') {
+      // Linear monocot blade (Maize, Rice, Wheat, Sugarcane)
+      const halfW = morph === 'grass_narrow' ? 28 : morph === 'strap' ? 42 : 48;
+      ctx.fillStyle = sample.color;
+      ctx.beginPath();
+      ctx.moveTo(200, 24);
+      ctx.quadraticCurveTo(200 - halfW * 1.4, 195, 200 - halfW * 0.65, 376);
+      ctx.lineTo(200 + halfW * 0.65, 376);
+      ctx.quadraticCurveTo(200 + halfW * 1.4, 195, 200, 24);
+      ctx.closePath();
+      ctx.fill();
 
-    if (!sample.isHealthy) {
-      // Realistic necrotic spots
-      const spots = [
-        [170, 180, 18, '#5A3A1C'],
-        [230, 220, 22, '#703612'],
-        [190, 260, 14, '#42250E'],
-        [165, 225, 12, '#3D220D']
-      ];
-      spots.forEach(([cx, cy, r, col]) => {
-        ctx.fillStyle = col;
+      // Prominent central midrib
+      ctx.strokeStyle = morph === 'strap' && !sample.isHealthy ? '#8B1E24' : '#DCECCB';
+      ctx.lineWidth = morph === 'grass_narrow' ? 3 : 6;
+      ctx.beginPath();
+      ctx.moveTo(200, 32);
+      ctx.lineTo(200, 374);
+      ctx.stroke();
+
+      // Parallel monocot veins
+      ctx.strokeStyle = 'rgba(27, 94, 32, 0.35)';
+      ctx.lineWidth = 1.5;
+      [-16, -8, 8, 16].forEach((offset) => {
         ctx.beginPath();
-        ctx.arc(cx, cy, r, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.moveTo(200 + offset * 0.4, 60);
+        ctx.quadraticCurveTo(200 + offset, 200, 200 + offset * 0.6, 360);
+        ctx.stroke();
       });
+
+      if (!sample.isHealthy) {
+        if (sample.id === 'wheat_yellow_rust') {
+          ctx.fillStyle = '#EAB308';
+          [[190, 125, 5, 24], [208, 175, 5, 28], [186, 235, 5, 26], [205, 285, 5, 22]].forEach(([x, y, w, h]) => {
+            ctx.fillRect(x, y, w, h);
+          });
+        } else if (sample.id === 'rice_blast') {
+          ctx.fillStyle = '#7C2D12';
+          [[192, 135], [207, 195], [190, 255]].forEach(([x, y]) => {
+            ctx.beginPath();
+            ctx.moveTo(x, y - 14);
+            ctx.lineTo(x + 9, y);
+            ctx.lineTo(x, y + 14);
+            ctx.lineTo(x - 9, y);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#CBD5E1';
+            ctx.beginPath();
+            ctx.arc(x, y, 4, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#7C2D12';
+          });
+        } else {
+          ctx.fillStyle = '#5C3A21';
+          [[188, 150, 11, 28], [212, 220, 12, 32], [192, 290, 10, 24]].forEach(([x, y, rx, ry]) => {
+            ctx.beginPath();
+            ctx.ellipse(x, y, rx, ry, 0.1, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        }
+      }
+    } else if (morph === 'palmate') {
+      // Cotton 3-to-5-lobed palmate leaf
+      ctx.fillStyle = sample.color;
+      ctx.beginPath();
+      ctx.moveTo(200, 42);
+      ctx.quadraticCurveTo(235, 115, 265, 135);
+      ctx.quadraticCurveTo(340, 120, 345, 200);
+      ctx.quadraticCurveTo(285, 240, 290, 315);
+      ctx.quadraticCurveTo(235, 315, 200, 345);
+      ctx.quadraticCurveTo(165, 315, 110, 315);
+      ctx.quadraticCurveTo(115, 240, 55, 200);
+      ctx.quadraticCurveTo(60, 120, 135, 135);
+      ctx.quadraticCurveTo(165, 115, 200, 42);
+      ctx.closePath();
+      ctx.fill();
+
+      // Palmate radiating veins
+      ctx.strokeStyle = '#1B5E20';
+      ctx.lineWidth = 3.5;
+      [[200, 260, 200, 52], [200, 260, 82, 188], [200, 260, 318, 188], [200, 260, 125, 300], [200, 260, 275, 300]].forEach(([x1, y1, x2, y2]) => {
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.stroke();
+      });
+
+      if (!sample.isHealthy) {
+        ctx.fillStyle = '#3F2715';
+        [[155, 195, 18, 14], [242, 182, 16, 16], [190, 232, 15, 15], [120, 225, 14, 12]].forEach(([x, y, w, h]) => {
+          ctx.fillRect(x, y, w, h);
+        });
+      }
+    } else {
+      // Broad dicot leaf / compound leaflet silhouette (Tomato, Potato, Chilli)
+      ctx.fillStyle = sample.color;
+      ctx.beginPath();
+      ctx.moveTo(200, 40);
+      if (morph === 'lanceolate') {
+        ctx.bezierCurveTo(135, 130, 130, 275, 200, 360);
+        ctx.bezierCurveTo(270, 275, 265, 130, 200, 40);
+      } else {
+        ctx.bezierCurveTo(100, 120, 80, 280, 200, 360);
+        ctx.bezierCurveTo(320, 280, 300, 120, 200, 40);
+      }
+      ctx.fill();
+
+      ctx.strokeStyle = '#1B5E20';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(200, 40);
+      ctx.lineTo(200, 360);
+      ctx.stroke();
+
+      if (!sample.isHealthy) {
+        const spots = [
+          [170, 180, 18, '#5A3A1C'],
+          [230, 220, 22, '#703612'],
+          [190, 260, 14, '#42250E'],
+          [165, 225, 12, '#3D220D']
+        ];
+        spots.forEach(([cx, cy, r, col]) => {
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
     }
 
     canvas.toBlob((blob) => {
       if (blob && isMountedRef.current) {
-        const file = new File([blob], `${sample.crop.toLowerCase()}_sample_leaf.jpg`, { type: 'image/jpeg' });
+        const file = new File([blob], `${sample.crop.toLowerCase().replace(/\s+/g, '_')}_sample_leaf.jpg`, { type: 'image/jpeg' });
         setSelectedFile(file);
         const url = URL.createObjectURL(blob);
         setPreviewUrl(url);
@@ -336,6 +456,22 @@ export default function Scan() {
     }
   };
 
+  const handleCancelDiagnosis = () => {
+    scanRequestIdRef.current++;
+    clearPhaseTimers();
+    if (abortControllerRef.current) {
+      try {
+        abortControllerRef.current.abort();
+      } catch (_) {}
+      abortControllerRef.current = null;
+    }
+    if (isMountedRef.current) {
+      setIsAnalyzing(false);
+      setAnalysisError(t.scan_cancelled_msg || 'Scan cancelled. No guest quota was charged for the cancelled request.');
+    }
+    refreshGuestQuota();
+  };
+
   // Submit to POST /api/diagnose
   const handleRunDiagnosis = async () => {
     if (isGuest && isGuestLimitReached) {
@@ -356,20 +492,38 @@ export default function Scan() {
     }
 
     stopCamera();
+    clearPhaseTimers();
+    if (abortControllerRef.current) {
+      try {
+        abortControllerRef.current.abort();
+      } catch (_) {}
+    }
+
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+    const reqId = ++scanRequestIdRef.current;
+
     setIsAnalyzing(true);
     setAnalysisError(null);
 
-    // 4 Progressive real stages corresponding to processing lifecycle
+    // Honest processing lifecycle stages (no fabricated percentages or ETA)
     setScanningPhase(t.stage_preparing_image || 'Preparing image...');
     const t1 = setTimeout(() => {
-      if (isMountedRef.current) setScanningPhase(t.stage_analyzing_photo || 'Analyzing photograph...');
-    }, 1200);
+      if (isMountedRef.current && reqId === scanRequestIdRef.current) {
+        setScanningPhase(t.stage_assessing_crop || 'Assessing visible crop characteristics...');
+      }
+    }, 1000);
     const t2 = setTimeout(() => {
-      if (isMountedRef.current) setScanningPhase(t.stage_generating_recs || 'Generating recommendations...');
-    }, 6000);
+      if (isMountedRef.current && reqId === scanRequestIdRef.current) {
+        setScanningPhase(t.stage_analyzing_symptoms || 'Analyzing visible symptoms...');
+      }
+    }, 5500);
     const t3 = setTimeout(() => {
-      if (isMountedRef.current) setScanningPhase(t.stage_preparing_results || 'Preparing results...');
-    }, 16000);
+      if (isMountedRef.current && reqId === scanRequestIdRef.current) {
+        setScanningPhase(t.stage_preparing_report || 'Preparing assessment report...');
+      }
+    }, 25000);
+    phaseTimersRef.current = [t1, t2, t3];
 
     try {
       const result = await diagnoseCrop(
@@ -377,11 +531,13 @@ export default function Scan() {
         scanTarget === 'soil' ? 'Farm Soil' : selectedCrop,
         selectedLang,
         scanTarget,
-        { userId: farmerUser?.id || null }
+        { userId: farmerUser?.id || null, signal: controller.signal }
       );
-      clearTimeout(t1);
-      clearTimeout(t2);
-      clearTimeout(t3);
+      clearPhaseTimers();
+
+      if (!isMountedRef.current || reqId !== scanRequestIdRef.current) {
+        return;
+      }
 
       if (result.guest_quota) {
         updateGuestQuotaState(result.guest_quota);
@@ -396,9 +552,15 @@ export default function Scan() {
       });
       navigate('/diagnose');
     } catch (err) {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      clearTimeout(t3);
+      clearPhaseTimers();
+      if (!isMountedRef.current || reqId !== scanRequestIdRef.current) {
+        return;
+      }
+      if (err?.name === 'AbortError') {
+        refreshGuestQuota();
+        setAnalysisError(t.scan_cancelled_msg || 'Scan cancelled. No guest quota was charged for the cancelled request.');
+        return;
+      }
       if (err.code === 'GUEST_SCAN_LIMIT_REACHED' || err.message?.includes('GUEST_SCAN_LIMIT_REACHED')) {
         refreshGuestQuota();
         openGuestLimitModal();
@@ -406,7 +568,10 @@ export default function Scan() {
       }
       setAnalysisError(err.message || 'Diagnosis failed. Please check connection or retake photo.');
     } finally {
-      if (isMountedRef.current) {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
+      if (isMountedRef.current && reqId === scanRequestIdRef.current) {
         setIsAnalyzing(false);
       }
     }
@@ -522,11 +687,21 @@ export default function Scan() {
       <div className="scan-viewport-card card">
         {/* Analyzing Scanning Animation Overlay */}
         {isAnalyzing && (
-          <div className="scanning-overlay">
+          <div className="scanning-overlay" role="status" aria-live="polite">
             <div className="scanning-line" />
             <div className="scanning-spinner-box">
               <RefreshCw size={36} className="spin-slow text-leaf" />
               <p className="scanning-phase-text">{scanningPhase} ({elapsedSeconds}s)</p>
+              <p className="scanning-sub-note">
+                {t.scan_in_progress_notice || 'Running local AI vision analysis — cancel anytime before completion.'}
+              </p>
+              <button
+                type="button"
+                className="scan-cancel-btn"
+                onClick={handleCancelDiagnosis}
+              >
+                {t.scan_cancel_btn || 'Cancel Scan'}
+              </button>
             </div>
           </div>
         )}

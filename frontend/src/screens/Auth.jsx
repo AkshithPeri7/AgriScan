@@ -223,21 +223,23 @@ export default function Auth() {
             type="button"
             className="auth-back-btn"
             onClick={() => navigate('/')}
+            aria-label={t.back_to_home || 'Back to Home'}
             title={t.back_to_home || 'Back to Home'}
           >
             <ArrowLeft size={16} />
-            <span>{t.back_to_home || 'Back to Home'}</span>
+            <span className="auth-back-label">{t.back_to_home || 'Back to Home'}</span>
           </button>
 
           <div className="auth-brand-badge" onClick={() => navigate('/')} role="button" tabIndex={0}>
-            <span className="auth-brand-leaf">🌿</span>
-            <span className="auth-brand-name">AgriScan</span>
+            <span className="auth-brand-leaf" aria-hidden="true">🌿</span>
+            <span className="auth-brand-name">{t.brand_name || t.app_title || 'AgriScan'}</span>
           </div>
 
           <button
             type="button"
             className="auth-lang-btn"
             onClick={() => openLanguageGate(`/login?mode=${activeTab}`)}
+            aria-label={t.change_language || 'Change Language'}
             title={t.change_language || 'Change Language'}
           >
             <Globe size={14} />
@@ -278,22 +280,26 @@ export default function Auth() {
         </div>
 
         {/* Mobile-Only Tab Switcher */}
-        <div className="auth-mobile-tabs">
+        <div className="auth-mobile-tabs" role="tablist" aria-label="Authentication Mode">
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === 'login'}
             className={`auth-mobile-tab ${activeTab === 'login' ? 'active' : ''}`}
             onClick={() => { setActiveTab('login'); setErrorMessage(''); setSuccessMessage(''); }}
           >
             <User size={15} />
-            <span>{t.auth_tab_login || 'Farmer Login'}</span>
+            <span>{t.login_btn_short || t.login_tab_short || 'Login'}</span>
           </button>
           <button
             type="button"
+            role="tab"
+            aria-selected={activeTab === 'signup'}
             className={`auth-mobile-tab ${activeTab === 'signup' ? 'active' : ''}`}
             onClick={() => { setActiveTab('signup'); setErrorMessage(''); setSuccessMessage(''); }}
           >
             <ShieldCheck size={15} />
-            <span>{t.auth_tab_signup || 'New Farmer Sign Up'}</span>
+            <span>{t.signup_btn_short || t.signup_tab_short || 'Sign Up'}</span>
           </button>
         </div>
 
@@ -371,6 +377,7 @@ export default function Auth() {
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     autoComplete="name"
+                    enterKeyHint="next"
                     required
                   />
                 </div>
@@ -392,6 +399,7 @@ export default function Auth() {
                     value={mobileNumber}
                     onChange={(e) => setMobileNumber(e.target.value)}
                     autoComplete="tel"
+                    enterKeyHint="next"
                     required
                   />
                 </div>
@@ -412,6 +420,7 @@ export default function Auth() {
                     value={emailAddress}
                     onChange={(e) => setEmailAddress(e.target.value)}
                     autoComplete="email"
+                    enterKeyHint="next"
                   />
                 </div>
 
@@ -431,6 +440,7 @@ export default function Auth() {
                       value={signupPassword}
                       onChange={(e) => setSignupPassword(e.target.value)}
                       autoComplete="new-password"
+                      enterKeyHint="next"
                       required
                     />
                     <button
@@ -461,6 +471,7 @@ export default function Auth() {
                       value={signupConfirmPassword}
                       onChange={(e) => setSignupConfirmPassword(e.target.value)}
                       autoComplete="new-password"
+                      enterKeyHint="done"
                       required
                     />
                     <button
@@ -549,7 +560,7 @@ export default function Auth() {
                   <h2 className="auth-panel-title">{t.auth_tab_login || 'Farmer Login'}</h2>
                 </div>
                 <p className="auth-panel-tagline">
-                  {t.login_subtitle || 'Enter your mobile number or name to access saved field scans'}
+                  {t.login_subtitle || 'Sign in with your Farmer Name, Mobile Number, or Email to access saved field scans.'}
                 </p>
               </div>
 
@@ -558,16 +569,17 @@ export default function Auth() {
                   <label className="form-label">
                     <User size={14} />
                     <span>
-                      {t.farmer_name_label || 'Farmer Name or Mobile'} <span className="auth-req-star">*</span>
+                      {t.login_identifier_label || 'Farmer Name, Mobile, or Email'} <span className="auth-req-star">*</span>
                     </span>
                   </label>
                   <input
                     type="text"
                     className="auth-input"
-                    placeholder={t.farmer_name_placeholder || 'e.g. Ramesh Kumar or 9876543210'}
+                    placeholder={t.login_identifier_placeholder || 'e.g. Ramesh Kumar, 9876543210, or email'}
                     value={loginIdentifier}
                     onChange={(e) => setLoginIdentifier(e.target.value)}
                     autoComplete="username"
+                    enterKeyHint="next"
                     required
                   />
                 </div>
@@ -587,6 +599,7 @@ export default function Auth() {
                       value={loginPin}
                       onChange={(e) => setLoginPin(e.target.value)}
                       autoComplete="current-password"
+                      enterKeyHint="done"
                       required
                     />
                     <button
@@ -609,7 +622,7 @@ export default function Auth() {
                   <span>
                     {isSubmitting
                       ? (t.signing_in_label || 'Signing in...')
-                      : (t.login_and_scan_btn || 'Login & Start Free Scan')}
+                      : (t.login_btn_short || 'Login')}
                   </span>
                   <ArrowRight size={16} />
                 </button>
@@ -654,7 +667,7 @@ export default function Auth() {
 
         {/* Footer */}
         <footer className="auth-footer">
-          <span>{t.auth_footer || 'AgriScan • VTU 5th-Semester CSE Mini Project • 13 Indian Languages'}</span>
+          <span>{t.auth_footer || 'AgriScan • AI-Powered Agriculture • 13 Languages'}</span>
         </footer>
       </div>
 
@@ -694,7 +707,7 @@ export default function Auth() {
                   <div className="policy-section">
                     <h4>1. Agricultural Diagnostic Scope & Purpose</h4>
                     <p>
-                      AgriScan is an edge-first agrarian decision-support application developed as a VTU CSE Mini Project.
+                      AgriScan is an edge-first AI-powered agrarian decision-support platform supporting 13 languages.
                       It provides image-based leaf disease screening, soil surface characterization, regional weather updates,
                       and agro-input dealer indexing (Raitha Samparka Kendras, Krishi Vigyan Kendras, and certified dealers).
                     </p>

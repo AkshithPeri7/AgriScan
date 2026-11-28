@@ -6,12 +6,9 @@ import urllib.request
 import logging
 from typing import Dict, Any, List, Optional
 from app.config import settings
-from app.services.knowledge_service import get_disease_knowledge_base
-from app.database import SessionLocal
 from app.ai_chat_and_video.general_llm_engine import (
     try_solve_math,
     synthesize_general_llm_answer,
-    fetch_wikipedia_knowledge,
 )
 
 logger = logging.getLogger("agriscan.llm")
@@ -45,101 +42,34 @@ LANGUAGE_NAMES = {
 }
 
 # =====================================================================
-# DEEP AGRONOMIC KNOWLEDGE BASE PER CROP
+# DEEP AGRONOMIC KNOWLEDGE BASE PER CROP (SYNCHRONIZED WITH CROP REGISTRY)
 # =====================================================================
-CROP_AGRO_DATA = {
-    "Tomato": {
-        "disease": "Tomato Early Blight & Leaf Curl",
-        "pathogen": "Alternaria solani / Geminivirus",
-        "pests": "Fruit borer, Whiteflies, Aphids, Leaf miners",
-        "organic_spray": "Neem Oil 1500 ppm @ 5 ml/L + 1 ml liquid soap",
-        "chemical_spray": "Mancozeb 75% WP @ 2.5 g/L (for blight) OR Imidacloprid 17.8% SL @ 0.5 ml/L (for whiteflies/curl)",
-        "fertilizer": "NPK 19:19:19 @ 5 g/L foliar spray; Calcium nitrate @ 2 g/L to prevent blossom end rot",
-        "water_tip": "Avoid overhead sprinkler irrigation on tomato foliage. Use drip lines at root zone.",
-    },
-    "Potato": {
-        "disease": "Potato Late Blight",
-        "pathogen": "Phytophthora infestans",
-        "pests": "Aphids (virus vectors), Potato tuber moth, Cutworms",
-        "organic_spray": "Bordeaux Mixture 1% (100g copper sulphate + 100g lime in 10L water) OR Trichoderma viride 10 g/L",
-        "chemical_spray": "Metalaxyl 8% + Mancozeb 64% WP (Ridomil MZ) @ 2.5 g/L of water",
-        "fertilizer": "Well-rotted FYM 10 tons/acre + NPK 12:32:16 @ 50 kg/acre as basal dose. Earthing up at 30 days.",
-        "water_tip": "Do not let water stagnate in ridges. Excessive moisture accelerates late blight spread.",
-    },
-    "Maize": {
-        "disease": "Turcicum Leaf Blight & Downy Mildew",
-        "pathogen": "Exserohilum turcicum",
-        "pests": "Fall Armyworm (FAW - Spodoptera frugiperda), Stem borer",
-        "organic_spray": "Panchagavya 3% (30 ml/L) OR Bacillus thuringiensis (Bt) @ 2 g/L for armyworm",
-        "chemical_spray": "Chlorantraniliprole 18.5% SC @ 0.4 ml/L OR Emamectin Benzoate 5% SG @ 0.4 g/L in leaf whorls",
-        "fertilizer": "Urea top dressing in 2 splits: knee-high stage and tasseling stage (30 kg/acre each)",
-        "water_tip": "Critical watering stages: silking and grain filling. Maintain good soil drainage.",
-    },
-    "Rice": {
-        "disease": "Rice Blast & Sheath Blight",
-        "pathogen": "Magnaporthe oryzae / Rhizoctonia solani",
-        "pests": "Brown Planthopper (BPH), Yellow Stem Borer, Leaf folder",
-        "organic_spray": "Pseudomonas fluorescens 1% WP @ 10 g/L foliar spray + 5% Neem Seed Kernel Extract (NSKE)",
-        "chemical_spray": "Tricyclazole 75% WP @ 0.6 g/L (for blast) OR Hexaconazole 5% EC @ 2 ml/L (for sheath blight)",
-        "fertilizer": "Basal DAP 40 kg + MOP 20 kg/acre. Zinc sulphate 10 kg/acre basal to prevent Khaira disease.",
-        "water_tip": "Alternate wetting and drying (AWD) irrigation reduces BPH attack and saves 25% water.",
-    },
-    "Cotton": {
-        "disease": "Bacterial Blight & Leaf Curl Virus",
-        "pathogen": "Xanthomonas citri pv. malvacearum / Begomovirus",
-        "pests": "Pink Bollworm, Whiteflies, Jassids, Thrips",
-        "organic_spray": "Dashaparni Ark 5% OR Neem Oil (1500 ppm) @ 5 ml/L + Yellow sticky traps (15/acre)",
-        "chemical_spray": "Copper Oxychloride 50% WP @ 3 g/L + Streptocycline 1 g/10L (for bacterial blight) OR Flonicamid 50% WG @ 0.4 g/L (for sucking pests)",
-        "fertilizer": "DAP 50 kg + Potash 25 kg/acre basal. Foliar spray of 1% Magnesium Sulphate at flowering to prevent leaf reddening.",
-        "water_tip": "Avoid waterlogging during square and boll formation. Ensure drainage in black cotton soil.",
-    },
-    "Chilli": {
-        "disease": "Chilli Leaf Curl & Anthracnose (Die-back / Fruit Rot)",
-        "pathogen": "Colletotrichum capsici / Geminivirus (vector: thrips/mites)",
-        "pests": "Chilli Thrips, Yellow Mites, Fruit borer, Aphids",
-        "organic_spray": "Sour buttermilk spray (50 ml/L) + Neem Oil (5 ml/L). Blue and yellow sticky traps (20/acre)",
-        "chemical_spray": "Azoxystrobin 23% SC @ 1 ml/L (for anthracnose) OR Diafenthiuron 50% WP @ 1.2 g/L (for thrips & mites)",
-        "fertilizer": "Foliar 19:19:19 @ 5 g/L + Micronutrient mixture @ 2 g/L at 40 and 60 days after transplanting.",
-        "water_tip": "Drip irrigation is ideal. Avoid flooding which causes sudden wilt and damping-off.",
-    },
-    "Wheat": {
-        "disease": "Yellow / Stripe Rust & Karnal Bunt",
-        "pathogen": "Puccinia striiformis",
-        "pests": "Termites, Aphids, Armyworm",
-        "organic_spray": "Trichoderma viride @ 10 g/L foliar spray + wood ash dusting early morning with dew",
-        "chemical_spray": "Propiconazole 25% EC (Tilt) @ 1 ml/L of water at first sign of yellow rust pustules",
-        "fertilizer": "Urea 50 kg/acre in two splits: first irrigation (CRI stage) and tillering stage.",
-        "water_tip": "Crown Root Initiation (CRI) at 21 days after sowing is the most critical irrigation stage.",
-    },
-    "Sugarcane": {
-        "disease": "Sugarcane Red Rot & Smut",
-        "pathogen": "Colletotrichum falcatum / Sporisorium scitamineum",
-        "pests": "Early Shoot Borer, Top Borer, White Grub, Pyrilla",
-        "organic_spray": "Sett treatment with Trichoderma harzianum @ 10 g/L water for 30 minutes before planting",
-        "chemical_spray": "Carbendazim 50% WP @ 1 g/L (sett treatment) OR Chlorantraniliprole 0.4% G @ 7.5 kg/acre in soil against borers",
-        "fertilizer": "Basal FYM 10 tons + DAP 75 kg + MOP 40 kg/acre. Heavy nitrogen top dressing during tillering.",
-        "water_tip": "Trash mulching between furrows retains moisture and prevents shoot borer attack.",
-    }
-}
+from app.services.crop_registry import (
+    CROP_REGISTRY,
+    build_agro_data_map,
+    resolve_crop_name,
+)
+
+CROP_AGRO_DATA = build_agro_data_map()
 
 
 def detect_crop_mention(message: str, current_crop: str) -> str:
-    """Detects if farmer explicitly asked about another crop in their query."""
-    m = message.lower()
-    crop_keywords = {
-        "Tomato": ["tomato", "టమోటా", "తక్కాళి", "టమాటా", "ಟೊಮೆಟೊ", "टमाटर", "தக்காளி"],
-        "Potato": ["potato", "బంగాళాదుంప", "ఆలూ", "ఆలుగడ్డ", "ಆಲೂಗಡ್ಡೆ", "आलू", "உருளைக்கிழங்கு"],
-        "Maize": ["maize", "corn", "మొక్కజొన్న", "జొన్న", "ಮೆಕ್ಕೆಜೋಳ", "मक्का", "மக்காச்சோளம்"],
-        "Rice": ["rice", "paddy", "వరి", "వరిధాన్యం", "వరిపంట", "ಭತ್ತ", "चावल", "धान", "நெல்"],
-        "Cotton": ["cotton", "పత్తి", "దూది", "ಹತ್ತಿ", "कपास", "பருத்தி"],
-        "Chilli": ["chilli", "chili", "pepper", "మిరప", "మిర్చి", "ಮೆಣಸಿನಕಾಯಿ", "मिर्च", "மிளகாய்"],
-        "Wheat": ["wheat", "గోధుమ", "గోధుమలు", "ಗೋಧಿ", "गेहूं", "கோதுமை"],
-        "Sugarcane": ["sugarcane", "చెరకు", "చెరుకు", "ಕಬ್ಬು", "गन्ना", "கரும்பு"]
-    }
-    for crop_name, aliases in crop_keywords.items():
-        if any(alias in m for alias in aliases):
-            return crop_name
-    return current_crop or "Tomato"
+    """Detects if farmer explicitly asked about another crop across all 17 AgriScan crops in 13 scripts."""
+    m = (message or "").lower()
+    # Check longest aliases first to avoid partial matches (e.g. 'finger millet' vs 'millet')
+    alias_pairs = []
+    for canon, meta in CROP_REGISTRY.items():
+        alias_pairs.append((canon.lower(), canon))
+        for alias in meta.get("aliases", []):
+            alias_pairs.append((alias.lower().strip(), canon))
+    alias_pairs.sort(key=lambda pair: len(pair[0]), reverse=True)
+
+    for alias, canon in alias_pairs:
+        if len(alias) >= 2 and alias in m:
+            return canon
+
+    resolved_current = resolve_crop_name(current_crop)
+    return resolved_current or current_crop or "Tomato"
 
 
 # =====================================================================

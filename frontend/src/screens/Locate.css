@@ -9,6 +9,8 @@
   margin: 0 auto;
   padding: 16px 24px 100px 24px;
   box-sizing: border-box;
+  min-width: 0;
+  overflow-x: hidden;
 }
 
 /* Page Header */
@@ -36,8 +38,10 @@
 /* GPS Location Bar */
 .gps-bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
+  gap: 10px 14px;
   padding: 12px 18px;
   border-radius: 12px;
   background: var(--halvo-glass-card, rgba(14, 30, 18, 0.75));
@@ -45,17 +49,23 @@
   backdrop-filter: blur(12px);
   margin-bottom: 16px;
   box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
 }
 
 .gps-info {
   display: flex;
   align-items: center;
   gap: 12px;
+  flex: 1 1 200px;
+  min-width: 0;
 }
 
 .gps-text {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .gps-label {
@@ -110,12 +120,14 @@
   flex-direction: column-reverse;
   gap: 24px;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
 }
 
 @media (min-width: 1024px) {
   .locate-dashboard-grid {
     display: grid;
-    grid-template-columns: minmax(380px, 440px) 1fr;
+    grid-template-columns: minmax(340px, 430px) minmax(0, 1fr);
     gap: 28px;
     align-items: start;
   }
@@ -613,4 +625,66 @@
   background: var(--halvo-glass-card, rgba(14, 30, 18, 0.75));
   border-radius: 12px;
   border: 1px solid var(--halvo-glass-border, rgba(255, 255, 255, 0.1));
+}
+
+.locate-map-col,
+.dealers-list-section,
+.dealers-cards-grid,
+.dealer-card,
+.selected-outlet-panel {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dealer-address,
+.selected-outlet-address,
+.dealer-name,
+.selected-outlet-name {
+  overflow-wrap: anywhere;
+}
+
+.selected-outlet-top,
+.selected-badge-group,
+.list-status-header {
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+@media (max-width: 600px) {
+  .locate-screen {
+    padding: 12px 12px 96px 12px !important;
+  }
+
+  .locate-title {
+    font-size: 1.35rem;
+  }
+
+  .gps-bar {
+    padding: 10px 12px;
+  }
+
+  .locate-controls-bar,
+  .dealer-card,
+  .selected-outlet-panel {
+    padding: 12px;
+  }
+
+  .dealer-card-top {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .dealer-call-btn,
+  .dealer-dir-btn,
+  .outlet-call-action,
+  .outlet-directions-action {
+    min-width: 0;
+    flex: 1 1 125px;
+  }
+
+  .map-wrapper {
+    height: 280px;
+    min-height: 220px;
+  }
 }

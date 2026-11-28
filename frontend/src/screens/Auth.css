@@ -7,17 +7,28 @@
 
 .auth-page {
   min-height: 100vh;
+  min-height: 100dvh;
   width: 100%;
   background: #07150c;
   color: #f3f8f1;
   font-family: 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   position: relative;
   overflow-x: hidden;
-  padding: 18px 16px 36px;
+  overflow-y: auto;
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(32px + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
   display: flex;
   align-items: flex-start;
   justify-content: center;
+}
+
+body.keyboard-open .auth-page {
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  padding-bottom: 18px;
+}
+
+body.keyboard-open .auth-shell {
+  gap: 8px;
 }
 
 /* Ambient Radial Emerald Glows */
@@ -643,14 +654,14 @@
 /* 7. Responsive Breakpoint (< 860px Tablet & Mobile) */
 @media (max-width: 860px) {
   .auth-page {
-    padding: 16px 12px 36px;
+    padding: calc(12px + env(safe-area-inset-top, 0px)) 12px calc(28px + env(safe-area-inset-bottom, 0px));
   }
 
   .auth-guest-banner {
     flex-direction: column;
-    align-items: flex-start;
-    border-radius: 18px;
-    padding: 12px 16px;
+    align-items: stretch;
+    border-radius: 16px;
+    padding: 12px 14px;
     gap: 10px;
   }
 
@@ -662,19 +673,22 @@
 
   .guest-banner-text {
     white-space: normal;
-    font-size: 12px;
+    font-size: 12.5px;
+    line-height: 1.45;
   }
 
   .guest-action-pill {
     width: 100%;
+    min-height: 42px;
     justify-content: center;
-    padding: 8px 16px;
+    padding: 9px 16px;
+    font-size: 13px;
   }
 
   .auth-card-container.signup-view,
   .auth-card-container.login-view {
     grid-template-columns: 1fr;
-    border-radius: 22px;
+    border-radius: 20px;
   }
 
   .auth-info-panel {
@@ -682,7 +696,7 @@
   }
 
   .auth-form-panel {
-    padding: 24px 18px;
+    padding: 20px 16px;
   }
 
   .auth-mobile-tabs {
@@ -690,24 +704,85 @@
     grid-template-columns: 1fr 1fr;
   }
 
+  .auth-mobile-tab {
+    min-height: 42px;
+    padding: 8px 10px;
+    font-size: 13px;
+    line-height: 1.2;
+    text-align: center;
+  }
+
   .auth-bottom-switch {
     display: block;
   }
 }
 
+@media (max-width: 560px) {
+  .auth-top-bar {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .auth-back-btn {
+    padding: 0;
+    width: 38px;
+    height: 38px;
+    justify-content: center;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .auth-back-label {
+    display: none;
+  }
+
+  .auth-brand-badge {
+    justify-self: center;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .auth-brand-name {
+    font-size: 1rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .auth-lang-btn {
+    justify-self: end;
+    min-height: 36px;
+    padding: 6px 11px;
+  }
+}
+
 @media (max-width: 480px) {
   .auth-form-panel {
-    padding: 20px 14px;
+    padding: 18px 14px;
   }
 
   .auth-panel-title {
-    font-size: 1.35rem;
+    font-size: 1.25rem;
+  }
+
+  .auth-input {
+    height: 44px;
+    font-size: 15px;
+    scroll-margin-bottom: 120px;
   }
 
   .auth-submit-btn {
-    height: 44px;
-    font-size: 13px;
+    min-height: 46px;
+    height: 46px;
+    font-size: 14px;
+    border-radius: 14px;
   }
+}
+
+[dir="rtl"] .auth-back-btn svg {
+  transform: scaleX(-1);
 }
 
 /* RTL Support for Urdu */

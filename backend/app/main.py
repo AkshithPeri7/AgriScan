@@ -27,7 +27,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="AgriScan — AI Crop Disease Detection & Treatment Locator API",
-    description="VTU 5th Semester CSE Mini Project REST API. Powers leaf image pathogen diagnosis, multi-language UI, PostGIS dealer locator, and agricultural tele-advisory.",
+    description="AI-Powered Agriculture REST API. Powers leaf image pathogen diagnosis, 13-language UI, PostGIS dealer locator, and agricultural tele-advisory.",
     version="1.0.0",
     docs_url="/docs",
     redoc_url="/redoc",

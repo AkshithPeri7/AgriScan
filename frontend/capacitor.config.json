@@ -1,5 +1,10 @@
 {
   "appId": "org.agriscan.app",
   "appName": "AgriScan",
-  "webDir": "dist"
+  "webDir": "dist",
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "disable"
+    }
+  }
 }

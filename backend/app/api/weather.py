@@ -4,7 +4,7 @@ import time
 import math
 import urllib.request
 from datetime import datetime, timezone, timedelta
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any
 from fastapi import APIRouter, Query, HTTPException, status
 
 router = APIRouter(prefix="/weather", tags=["weather"])
@@ -813,11 +813,43 @@ def get_live_weather(
 
     spray_viability = "Favorable" if is_spray_favorable else "Unfavorable"
     if today_rain_chance >= 50 or precip_mm > 1.0:
-        spray_note = "Elevated rain wash-off risk. Postpone foliar application until leaf canopy dries."
+        spray_note = ADVISORY_I18N["spray_notes"]["rain_risk"].get(user_lang, ADVISORY_I18N["spray_notes"]["rain_risk"]["en"])
     elif wind_kmh >= 16.0:
-        spray_note = f"High wind speed ({wind_kmh} km/h) creates spray drift. Postpone to twilight hours."
+        spray_note = ADVISORY_I18N["spray_notes"]["wind_risk"].get(user_lang, ADVISORY_I18N["spray_notes"]["wind_risk"]["en"]).replace("{wind_kmh}", str(round(wind_kmh, 1)))
     else:
-        spray_note = "Clear spray window open. Apply during early morning or calm twilight hours."
+        spray_note = ADVISORY_I18N["spray_notes"]["clear"].get(user_lang, ADVISORY_I18N["spray_notes"]["clear"]["en"])
+
+    disclaimer_i18n = {
+        "en": "NOTICE: Weather data is powered live by Open-Meteo (open-meteo.com). Agricultural guidance is advisory. Verify local field conditions and local RSK/KVK bulletins before applying chemical treatments.",
+        "te": "గమనిక: ప్రత్యక్ష వాతావరణ సమాచారం Open-Meteo ద్వారా అందించబడుతుంది. వ్యవసాయ సలహాలు మార్గదర్శకం మాత్రమే. రసాయన పిచికారీలకు ముందు స్థానిక పొలం పరిస్థితులు మరియు RSK/KVK బులెటిన్‌లను పరిశీలించండి.",
+        "kn": "ಸೂಚನೆ: ನೇರ ಹವಾಮಾನ ಮಾಹಿತಿಯನ್ನು Open-Meteo ಒದಗಿಸುತ್ತದೆ. ಕೃಷಿ ಸಲಹೆಗಳು ಕೇವಲ ಮಾರ್ಗದರ್ಶಿಯಾಗಿದೆ. ರಾಸಾಯನಿಕ ಸಿಂಪಡಣೆಗೆ ಮುನ್ನ ಹೊಲದ ಸ್ಥಿತಿ ಮತ್ತು RSK/KVK ಪ್ರಕಟಣೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.",
+        "hi": "सूचना: लाइव मौसम डेटा Open-Meteo द्वारा प्रदान किया जाता है। कृषि सलाह केवल मार्गदर्शन है। रासायनिक छिड़काव से पहले खेत की स्थिति और स्थानीय RSK/KVK बुलेटिन की पुष्टि करें।",
+        "ta": "அறிவிப்பு: நேரடி வானிலை தகவல் Open-Meteo மூலம் வழங்கப்படுகிறது. ரசாயன தெளிப்பிற்கு முன் வயல் நிலை மற்றும் RSK/KVK அறிவிப்புகளை சரிபார்க்கவும்.",
+        "ml": "അറിയിപ്പ്: തത്സമയ കാലാവസ്ഥാ വിവരം Open-Meteo വഴിയാണ്. രാസപ്രയോഗത്തിന് മുമ്പ് കൃഷിഭവൻ നിർദ്ദേശങ്ങൾ പരിശോധിക്കുക.",
+        "mr": "सूचना: थेट हवामान माहिती Open-Meteo द्वारे दिली जाते. फवारणीपूर्वी शेताची स्थिती आणि कृषी केंद्राची माहिती तपासा.",
+        "gu": "સૂચના: લાઇવ હવામાન માહિતી Open-Meteo દ્વારા આપવામાં આવે છે. છંટકાવ પહેલાં ખેતરની સ્થિતિ અને RSK/KVK બુલેટિન તપાસો.",
+        "pa": "ਸੂਚਨਾ: ਮੌਸਮ ਦੀ ਜਾਣਕਾਰੀ Open-Meteo ਵੱਲੋਂ ਦਿੱਤੀ ਜਾਂਦੀ ਹੈ। ਛਿੜਕਾਅ ਤੋਂ ਪਹਿਲਾਂ ਖੇਤ ਦੀ ਹਾਲਤ ਅਤੇ RSK/KVK ਸਲਾਹ ਦੀ ਪੁਸ਼ਟੀ ਕਰੋ।",
+        "bn": "বিজ্ঞপ্তি: আবহাওয়ার তথ্য Open-Meteo থেকে প্রাপ্ত। রাসায়নিক প্রয়োগের আগে স্থানীয় মাঠ পরিস্থিতি ও RSK/KVK পরামর্শ যাচাই করুন।",
+        "or": "ସୂଚନା: ପାଣିପାଗ ତଥ୍ୟ Open-Meteo ଦ୍ୱାରା ପ୍ରଦତ୍ତ। ରାସାୟନିକ ପ୍ରୟୋଗ ପୂର୍ବରୁ ସ୍ଥାନୀୟ RSK/KVK ସୂଚନା ଯାଞ୍ଚ କରନ୍ତୁ।",
+        "as": "জাননী: বতৰৰ তথ্য Open-Meteo-ৰ পৰা পোৱা। ৰাসায়নিক প্ৰয়োগৰ আগতে স্থানীয় ক্ষেত্ৰ পৰিস্থিতি আৰু RSK/KVK-ৰ পৰামৰ্শ পৰীক্ষা কৰক।",
+        "ur": "اطلاع: لائیو موسم کی معلومات Open-Meteo سے فراہم کی جاتی ہیں۔ زرعی مشورہ محض رہنمائی ہے۔ اسپرے سے پہلے مقامی RSK/KVK بلیٹن کی تصدیق کریں۔"
+    }
+
+    timeline_tmpl = {
+        "en": f"Precipitation chance {today_rain_chance}% ({localized_condition})",
+        "te": f"వర్షం అవకాశం {today_rain_chance}% ({localized_condition})",
+        "kn": f"ಮಳೆ ಸಾಧ್ಯತೆ {today_rain_chance}% ({localized_condition})",
+        "hi": f"बारिश की संभावना {today_rain_chance}% ({localized_condition})",
+        "ta": f"மழை வாய்ப்பு {today_rain_chance}% ({localized_condition})",
+        "ml": f"മഴ സാധ്യത {today_rain_chance}% ({localized_condition})",
+        "mr": f"पावसाची शक्यता {today_rain_chance}% ({localized_condition})",
+        "gu": f"વરસાદની સંભાવના {today_rain_chance}% ({localized_condition})",
+        "pa": f"ਮੀਂਹ ਦੀ ਸੰਭਾਵਨਾ {today_rain_chance}% ({localized_condition})",
+        "bn": f"বৃষ্টির সম্ভাবনা {today_rain_chance}% ({localized_condition})",
+        "or": f"ବର୍ଷା ସମ୍ଭାବନା {today_rain_chance}% ({localized_condition})",
+        "as": f"বৰষুণৰ সম্ভাৱনা {today_rain_chance}% ({localized_condition})",
+        "ur": f"بارش کا امکان {today_rain_chance}% ({localized_condition})"
+    }
 
     suggestions = generate_multilingual_advisories(crop_name, user_lang, humidity_pct, wind_kmh, today_rain_chance, precip_mm)
 
@@ -846,10 +878,7 @@ def get_live_weather(
         "provider_url": "https://open-meteo.com",
         "observation_time": obs_time,
         "last_updated": fetch_time_str,
-        "disclaimer": (
-            "NOTICE: Weather data is powered live by Open-Meteo (open-meteo.com). "
-            "Agricultural guidance is advisory. Verify local field conditions and local RSK/KVK bulletins before applying chemical treatments."
-        ),
+        "disclaimer": disclaimer_i18n.get(user_lang, disclaimer_i18n["en"]),
         # Structured nested models for Updates.jsx UI
         "location": {
             "district_key": clean_key,
@@ -881,7 +910,7 @@ def get_live_weather(
         "rain_forecast": {
             "chance_pct": int(today_rain_chance),
             "expected_amount_mm": round(precip_mm, 1),
-            "timeline": f"Precipitation chance {today_rain_chance}% under {cond_name_en}",
+            "timeline": timeline_tmpl.get(user_lang, timeline_tmpl["en"]),
             "spray_viability": spray_viability,
             "spray_window_note": spray_note
         },

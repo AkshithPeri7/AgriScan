@@ -69,8 +69,14 @@ class TestLocalizationAudit(unittest.TestCase):
             "nav_calendar", "nav_updates", "nav_schemes", "nav_settings",
             "no_diagnosis_yet", "no_diagnosis_desc", "registered_farmer",
             "farmer_account_sync", "theme_section_title", "language_section_title",
-            "about_agriscan", "tag_sowing", "tag_duration", "tag_water", "tag_yield",
-            "agronomic_fit", "crop_management", "ask_ai_doctor"
+            "about_agriscan", "about_agriscan_desc", "auth_footer",
+            "login_identifier_label", "login_btn_short", "signup_btn_short",
+            "view_full_report", "save_report_btn", "report_saved_btn",
+            "save_pdf_btn", "share_report_btn", "replay_response_btn",
+            "assessment_complete", "report_downloaded", "unable_to_save_report",
+            "ai_video_call_assessment", "tag_sowing", "tag_duration",
+            "tag_water", "tag_yield", "agronomic_fit", "crop_management",
+            "ask_ai_doctor"
         ]
         for lang in LANGS:
             fe_path = os.path.join(FRONTEND_LOCALES, f"{lang}.json")
@@ -79,6 +85,15 @@ class TestLocalizationAudit(unittest.TestCase):
             for k in critical_keys:
                 self.assertIn(k, catalog, f"Critical key '{k}' missing in '{lang}'")
                 self.assertTrue(bool(catalog[k].strip()), f"Critical key '{k}' empty in '{lang}'")
+
+    def test_no_vtu_academic_branding_in_locales(self):
+        forbidden = ["vtu", "5th-semester", "5th semester", "cse mini project", "mini project", "విటియు", "ವಿಟಿಯು", "वीटीयू"]
+        for root_dir in (FRONTEND_LOCALES, BACKEND_LOCALES):
+            for lang in LANGS:
+                fpath = os.path.join(root_dir, f"{lang}.json")
+                raw = open(fpath, "r", encoding="utf-8").read().lower()
+                for term in forbidden:
+                    self.assertNotIn(term, raw, f"Forbidden branding term '{term}' found in {fpath}")
 
 if __name__ == "__main__":
     unittest.main()

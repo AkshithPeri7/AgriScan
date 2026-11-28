@@ -1,19 +1,12 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { getTranslationsForLang, getBundledTranslations, FALLBACK_LANGUAGES } from '../i18n';
 import { fetchLanguages, relocalizeDiagnosis, fetchGuestQuota, claimGuestScans } from '../api/client';
+import { DASHBOARD_CROPS } from '../utils/cropRegistry';
+import { getLocalizedFarmerName, getFarmerNameOverrides, saveFarmerNameOverride } from '../utils/farmerName';
 
 const AppContext = createContext();
 
-export const CROPS_CATALOG = [
-  { id: 'Tomato', name: 'Tomato', icon: '🍅', scientific: 'Solanum lycopersicum' },
-  { id: 'Potato', name: 'Potato', icon: '🥔', scientific: 'Solanum tuberosum' },
-  { id: 'Maize', name: 'Maize', icon: '🌽', scientific: 'Zea mays' },
-  { id: 'Rice', name: 'Rice', icon: '🌾', scientific: 'Oryza sativa' },
-  { id: 'Cotton', name: 'Cotton', icon: '🌱', scientific: 'Gossypium hirsutum' },
-  { id: 'Chilli', name: 'Chilli', icon: '🌶️', scientific: 'Capsicum annuum' },
-  { id: 'Wheat', name: 'Wheat', icon: '🌾', scientific: 'Triticum aestivum' },
-  { id: 'Sugarcane', name: 'Sugarcane', icon: '🎋', scientific: 'Saccharum officinarum' }
-];
+export const CROPS_CATALOG = DASHBOARD_CROPS;
 
 export const APP_THEMES = [
   { id: 'system', name: 'System Default', icon: '🖥️', desc: 'Syncs automatically with device OS' },
@@ -152,6 +145,7 @@ export function AppProvider({ children }) {
   const [isGuestLimitModalOpen, setIsGuestLimitModalOpen] = useState(false);
   const openGuestLimitModal = () => setIsGuestLimitModalOpen(true);
   const closeGuestLimitModal = () => setIsGuestLimitModalOpen(false);
+  const [isVideoCallActive, setIsVideoCallActive] = useState(false);
 
   useEffect(() => {
     const handleOpen = () => setIsGuestLimitModalOpen(true);
@@ -365,6 +359,7 @@ export function AppProvider({ children }) {
       isGuest: false
     };
     setFarmerUser(profile);
+    setFarmerNameOverrides(getFarmerNameOverrides(profile.id));
     setSelectedLang(profile.preferred_lang);
     sessionStorage.setItem('agriscan_session_active', '1');
     sessionStorage.setItem('agriscan_session_lang_confirmed', '1');
@@ -391,18 +386,17 @@ export function AppProvider({ children }) {
     }
   };
 
-  // Farmer logout handler (clears session, resets history state, and redirects to home)
+  // Farmer logout handler (clears session, resets history state, and returns to language gate)
   const logoutFarmer = () => {
     sessionStorage.removeItem('agriscan_session_active');
     sessionStorage.removeItem('agriscan_session_lang_confirmed');
     sessionStorage.removeItem('agriscan_farmer_session');
     sessionStorage.removeItem('agriscan_latest_diagnosis');
-    sessionStorage.removeItem('agriscan_lang_return_url');
     localStorage.removeItem('agriscan_farmer');
-    setLanguageReturnUrl(null);
     setLatestDiagnosisState(null);
+    setFarmerNameOverrides({});
     setFarmerUser(null);
-    setHasChosenLang(true);
+    setHasChosenLang(false);
   };
 
   // Change crop handler
@@ -446,10 +440,32 @@ export function AppProvider({ children }) {
       isGuest: true
     };
     setFarmerUser(guest);
+    setFarmerNameOverrides({});
     sessionStorage.setItem('agriscan_session_active', '1');
     sessionStorage.setItem('agriscan_session_lang_confirmed', '1');
     sessionStorage.setItem('agriscan_farmer_session', JSON.stringify(guest));
   };
+
+  const [farmerNameOverrides, setFarmerNameOverrides] = useState(() => {
+    try {
+      const saved = sessionStorage.getItem('agriscan_farmer_session');
+      const parsed = saved ? JSON.parse(saved) : null;
+      return parsed?.id ? getFarmerNameOverrides(parsed.id) : {};
+    } catch (_) {
+      return {};
+    }
+  });
+
+  const setLocalizedNameOverride = (langCode, customSpelling) => {
+    const uid = farmerUser?.id;
+    if (!uid) return;
+    const updated = saveFarmerNameOverride(uid, langCode, customSpelling);
+    setFarmerNameOverrides(updated);
+  };
+
+  const displayFarmerName = farmerUser?.name
+    ? getLocalizedFarmerName(farmerUser.name, selectedLang, farmerNameOverrides)
+    : '';
 
   return (
     <AppContext.Provider
@@ -463,6 +479,9 @@ export function AppProvider({ children }) {
         clearLanguageReturnUrl,
         continueAsGuest,
         farmerUser,
+        displayFarmerName,
+        farmerNameOverrides,
+        setLocalizedNameOverride,
         loginFarmerProfile,
         updateFarmerProfileData,
         logoutFarmer,
@@ -498,7 +517,9 @@ export function AppProvider({ children }) {
         isGuestLimitModalOpen,
         openGuestLimitModal,
         closeGuestLimitModal,
-        claimGuestScans
+        claimGuestScans,
+        isVideoCallActive,
+        setIsVideoCallActive
       }}
     >
       {children}

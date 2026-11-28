@@ -9,6 +9,14 @@ import PrescriptionSlipModal from '../components/PrescriptionSlipModal';
 import { fetchDiseaseKnowledge, fetchCropRecommendations } from '../api/client';
 import { getCropDisplayName } from '../utils/cropNames';
 import {
+  getLocalizedState,
+  getLocalizedDistrict,
+  getLocalizedSoilTexture,
+  getLocalizedWaterNeedLevel,
+  localizeSowingWindow,
+  getLocalizedSeason
+} from '../utils/localizedData';
+import {
   MapPin,
   MessageSquare,
   RefreshCw,
@@ -372,10 +380,10 @@ export default function Diagnose() {
                 🌱 {t.soil_assessment_title || 'Farm Soil Assessment (Provisional)'}
               </span>
               <span style={{ fontSize: '0.74rem', background: 'var(--bg-subtle)', color: 'var(--ink-secondary)', padding: '3px 8px', borderRadius: '12px', border: '1px solid var(--border-subtle)' }}>
-                {t.diagnose_location_prefix || 'Location:'} {filterDistrict}, {filterState}
+                {t.diagnose_location_prefix || 'Location:'} {getLocalizedDistrict(filterDistrict, selectedLang)}, {getLocalizedState(filterState, selectedLang)}
               </span>
               <span style={{ fontSize: '0.74rem', background: 'var(--gold-light)', color: 'var(--gold-accent)', padding: '3px 8px', borderRadius: '12px', fontWeight: 600 }}>
-                {t.diagnose_season_prefix || 'Season:'} {recsData?.current_season || 'Current Season'}
+                {t.diagnose_season_prefix || 'Season:'} {recsData?.current_season ? getLocalizedSeason(recsData.current_season.toLowerCase(), selectedLang) : (t.current_season_label || 'Current Season')}
               </span>
             </>
           ) : (
@@ -414,15 +422,72 @@ export default function Diagnose() {
         </span>
       </div>
 
-      {/* Distinction notice for foliage if AI detected crop differs from UI selected crop */}
-      {!isSoilMode && diagnosis.selected_crop && (diagnosis.detected_crop || diagnosis.crop_identification?.name) && diagnosis.selected_crop.toLowerCase() !== (diagnosis.detected_crop || diagnosis.crop_identification?.name).toLowerCase() && (
-        <div className="card" style={{ padding: '10px 14px', marginBottom: '14px', background: 'var(--gold-light)', border: '1px solid var(--gold-accent)', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <AlertTriangle size={18} style={{ color: 'var(--gold-accent)', flexShrink: 0 }} />
-          <div style={{ fontSize: '0.82rem', color: 'var(--ink-primary)' }}>
-            <strong>{t.crop_distinction_title || 'Crop Distinction:'}</strong> {t.ai_identified_as || 'AI identified foliage as'} <strong>{getCropDisplayName(diagnosis.detected_crop || diagnosis.crop_identification?.name, selectedLang)}</strong> ({t.independent_of_ui_hint || 'independent of UI hint'} '{getCropDisplayName(diagnosis.selected_crop, selectedLang)}').
+      {/* Distinction / Confirmation notice for foliage if AI detected crop differs from UI selected crop or needs confirmation */}
+      {!isSoilMode && (
+        diagnosis.crop_mismatch ||
+        diagnosis.requires_crop_confirmation ||
+        (diagnosis.selected_crop && (diagnosis.detected_crop || diagnosis.crop_identification?.name) && diagnosis.selected_crop.toLowerCase() !== (diagnosis.detected_crop || diagnosis.crop_identification?.name).toLowerCase())
+      ) && (() => {
+        const detName = diagnosis.detected_crop || diagnosis.crop_identification?.name;
+        const selName = diagnosis.selected_crop_hint || diagnosis.selected_crop;
+        const candidateSet = Array.from(new Set([
+          detName,
+          selName,
+          ...(diagnosis.crop_identification?.alternatives || [])
+        ].filter((n) => n && !/^(unknown|other|unidentified plant)$/i.test(n))));
+        return (
+          <div className="card" style={{ padding: '12px 16px', marginBottom: '14px', background: 'var(--gold-light)', border: '1px solid var(--gold-accent)', borderRadius: '8px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+              <AlertTriangle size={18} style={{ color: 'var(--gold-accent)', flexShrink: 0, marginTop: '2px' }} />
+              <div style={{ fontSize: '0.83rem', color: 'var(--ink-primary)', lineHeight: 1.45 }}>
+                <strong>{diagnosis.crop_mismatch ? (t.crop_distinction_title || 'Crop Distinction:') : (t.crop_confirm_title || 'Crop Confirmation Requested:')}</strong>{' '}
+                {diagnosis.crop_mismatch_explanation || (
+                  <>
+                    {t.ai_identified_as || 'AI identified foliage as'} <strong>{getCropDisplayName(detName, selectedLang)}</strong>
+                    {selName ? ` (${t.independent_of_ui_hint || 'independent of UI hint'} '${getCropDisplayName(selName, selectedLang)}')` : ''}.
+                  </>
+                )}
+              </div>
+            </div>
+            {candidateSet.length > 0 && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', paddingLeft: '28px' }}>
+                <span style={{ fontSize: '0.74rem', fontWeight: 600, color: 'var(--ink-secondary)' }}>
+                  {t.confirm_as_prefix || 'Confirm crop:'}
+                </span>
+                {candidateSet.slice(0, 4).map((cand) => (
+                  <button
+                    key={cand}
+                    type="button"
+                    onClick={() => {
+                      chooseCrop(cand);
+                      if (latestDiagnosis) {
+                        setLatestDiagnosis({
+                          ...latestDiagnosis,
+                          crop: cand,
+                          requires_crop_confirmation: false,
+                          crop_identification_status: 'confirmed'
+                        });
+                      }
+                    }}
+                    style={{
+                      padding: '3px 10px',
+                      borderRadius: '14px',
+                      border: '1px solid var(--gold-accent)',
+                      background: cand.toLowerCase() === cleanCrop.toLowerCase() ? 'var(--color-primary)' : 'var(--bg-surface)',
+                      color: cand.toLowerCase() === cleanCrop.toLowerCase() ? '#fff' : 'var(--ink-primary)',
+                      fontSize: '0.75rem',
+                      fontWeight: 600,
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {getCropDisplayName(cand, selectedLang)}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {!isSoilMode && isEditingCrop && cropsCatalog && (
         <div className="card" style={{ padding: '12px 16px', marginBottom: '14px', background: 'var(--bg-subtle)' }}>
@@ -470,7 +535,7 @@ export default function Diagnose() {
                 <div className="disease-titles">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '4px' }}>
                     <h1 className="disease-primary-name" style={{ margin: 0 }}>
-                      {diagnosis.crop || 'Agricultural Farm Soil'}
+                      {diagnosis.crop && diagnosis.crop !== 'Agricultural Farm Soil' ? diagnosis.crop : (t.agri_farm_soil || 'Agricultural Farm Soil')}
                     </h1>
                     <span style={{ fontSize: '0.68rem', fontWeight: 700, letterSpacing: '0.5px', textTransform: 'uppercase', background: 'var(--gold-light)', color: 'var(--gold-accent)', padding: '2px 8px', borderRadius: '10px' }}>
                       {t.provisional_badge || 'PROVISIONAL'}
@@ -488,7 +553,7 @@ export default function Diagnose() {
                 <div className="metric-box" style={{ background: 'var(--bg-subtle)', padding: '8px 12px', borderRadius: '8px' }}>
                   <span className="metric-label">{t.estimated_texture || 'Estimated Texture'}</span>
                   <span style={{ fontWeight: 700, color: 'var(--leaf-green-dark)', fontSize: '0.92rem' }}>
-                    {activeTexture || diagnosis.soil?.provisional_texture || 'Loamy'}
+                    {getLocalizedSoilTexture(activeTexture || diagnosis.soil?.provisional_texture || 'Loamy', selectedLang)}
                   </span>
                   <span style={{ fontSize: '0.7rem', color: 'var(--ink-muted)' }}>{t.provisional_visual || 'Provisional Visual'}</span>
                 </div>
@@ -850,11 +915,11 @@ export default function Diagnose() {
               {/* Compact Preview of Top Best Matches */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
                 <span style={{ fontSize: '0.76rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--ink-muted)' }}>
-                  Top Sowing Matches:
+                  {t.top_sowing_matches || 'Top Sowing Matches:'}
                 </span>
                 {(recsData?.best_matches?.slice(0, 3) || []).map((crop) => {
-                  const localizedName = crop.crop_name_multilingual?.[selectedLang] || crop.crop_name;
-                  const showEnglish = localizedName !== crop.crop_name;
+                  const localizedName = crop.crop_name_multilingual?.[selectedLang] || getCropDisplayName(crop.crop_id || crop.crop_name, selectedLang);
+                  const showEnglish = localizedName !== crop.crop_name && selectedLang === 'en';
                   return (
                     <div
                       key={crop.crop_id}
@@ -880,11 +945,11 @@ export default function Diagnose() {
                           </span>
                         )}
                         <span style={{ display: 'block', fontSize: '0.72rem', color: 'var(--ink-secondary)', marginTop: '2px' }}>
-                          🗓️ Sowing: {crop.sowing_window} • 💧 {crop.water_requirement}
+                          🗓️ {t.sowing_label || 'Sowing:'} {localizeSowingWindow(crop.sowing_window, selectedLang)} • 💧 {getLocalizedWaterNeedLevel(crop.water_requirement, selectedLang)}
                         </span>
                       </div>
                       <span style={{ fontSize: '0.74rem', fontWeight: 700, padding: '2px 8px', borderRadius: '10px', background: 'var(--leaf-green-glow)', color: 'var(--leaf-green-dark)' }}>
-                        {crop.suitability_score}% Match
+                        {crop.suitability_score}% {t.match_score || 'Match'}
                       </span>
                     </div>
                   );
@@ -1016,19 +1081,39 @@ export default function Diagnose() {
             </div>
 
             {/* Visual Observations & Evidence Card */}
-            {diagnosis.image_observations && diagnosis.image_observations.length > 0 && (
+            {((diagnosis.image_observations && diagnosis.image_observations.length > 0) || diagnosis.observed_crop_characteristics?.length > 0) && (
               <div className="card" style={{ padding: '16px 20px' }}>
                 <h4 style={{ margin: '0 0 10px 0', fontSize: '0.92rem', color: 'var(--ink-primary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <Sparkles size={16} style={{ color: 'var(--color-primary)' }} /> {t.visual_observations_title || 'Visual Observations & Evidence'}
                 </h4>
-                <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--ink-secondary)', fontSize: '0.84rem', lineHeight: 1.5 }}>
-                  {diagnosis.image_observations.map((obs, idx) => (
-                    <li key={idx} style={{ marginBottom: '4px' }}>{obs}</li>
-                  ))}
-                </ul>
+                {diagnosis.observed_crop_characteristics && diagnosis.observed_crop_characteristics.length > 0 && (
+                  <div style={{ marginBottom: '10px', fontSize: '0.78rem', color: 'var(--ink-secondary)' }}>
+                    <strong>{t.observed_characteristics_title || 'Observed Crop Characteristics:'}</strong>{' '}
+                    {diagnosis.observed_crop_characteristics.join(' • ')}
+                  </div>
+                )}
+                {diagnosis.image_observations && diagnosis.image_observations.length > 0 && (
+                  <ul style={{ margin: 0, paddingLeft: '18px', color: 'var(--ink-secondary)', fontSize: '0.84rem', lineHeight: 1.5 }}>
+                    {diagnosis.image_observations.map((obs, idx) => (
+                      <li key={idx} style={{ marginBottom: '4px' }}>{obs}</li>
+                    ))}
+                  </ul>
+                )}
                 {diagnosis.diagnosis?.alternatives && diagnosis.diagnosis.alternatives.length > 0 && (
                   <div style={{ marginTop: '10px', paddingTop: '10px', borderTop: '1px dashed var(--border-subtle)', fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
-                    <strong>{t.alternative_possibilities || 'Alternative possibilities:'}</strong> {diagnosis.diagnosis.alternatives.join(', ')}
+                    <strong>{t.alternative_possibilities || 'Differential possibilities:'}</strong> {diagnosis.diagnosis.alternatives.join(', ')}
+                  </div>
+                )}
+                {diagnosis.abnormality_assessment?.additional_observations_needed?.length > 0 && (
+                  <div style={{ marginTop: '8px', fontSize: '0.78rem', color: 'var(--ink-secondary)' }}>
+                    <strong>{t.additional_checks_title || 'Additional field checks:'}</strong>{' '}
+                    {diagnosis.abnormality_assessment.additional_observations_needed.join(' ')}
+                  </div>
+                )}
+                {diagnosis.abnormality_assessment?.reference_sources?.length > 0 && (
+                  <div style={{ marginTop: '8px', fontSize: '0.73rem', color: 'var(--ink-muted)' }}>
+                    <strong>{t.reference_sources_label || 'Reference Sources:'}</strong>{' '}
+                    {diagnosis.abnormality_assessment.reference_sources.join(' • ')}
                   </div>
                 )}
               </div>

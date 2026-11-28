@@ -93,7 +93,7 @@
 /* Viewport Card */
 .scan-viewport-card {
   position: relative;
-  height: 380px;
+  height: clamp(235px, 52vw, 380px);
   border-radius: var(--radius-lg);
   overflow: hidden;
   background-color: #0E140C;
@@ -314,7 +314,33 @@
   color: #FFFFFF;
   font-weight: 600;
   font-size: 0.95rem;
-  max-width: 260px;
+  max-width: 280px;
+}
+
+.scanning-sub-note {
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.78rem;
+  max-width: 280px;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.scan-cancel-btn {
+  margin-top: 4px;
+  padding: 8px 18px;
+  border-radius: var(--radius-full);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.scan-cancel-btn:hover {
+  background: rgba(239, 68, 68, 0.35);
+  border-color: rgba(248, 113, 113, 0.7);
 }
 
 /* Error Alert */
@@ -434,4 +460,49 @@
 .diagnose-submit-btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .scan-screen {
+    padding-top: 10px;
+    padding-bottom: 104px;
+  }
+  .scan-title {
+    font-size: 1.3rem;
+  }
+  .mode-toggle-pill {
+    max-width: 100%;
+  }
+  .mode-btn {
+    padding: 9px 10px;
+    font-size: 0.8rem;
+    min-height: 40px;
+  }
+  .crop-selector-box {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    padding: 10px 12px;
+  }
+  .crop-select-label {
+    white-space: normal;
+  }
+  .crop-select-dropdown {
+    width: 100%;
+    min-height: 44px;
+  }
+  .sample-chips-row {
+    gap: 8px;
+    padding-bottom: 8px;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+  }
+  .sample-leaf-chip {
+    min-height: 38px;
+    scroll-snap-align: start;
+  }
+  .diagnose-submit-btn {
+    min-height: 48px;
+    font-size: 0.95rem;
+  }
 }

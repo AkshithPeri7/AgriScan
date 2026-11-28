@@ -6,8 +6,14 @@ import {
   getLocalizedSprayWindowNote,
   getLocalizedAdvisory,
   getLocalizedWeatherMetric,
-  getCropLocalizedName
+  getCropLocalizedName,
+  getLocalizedState,
+  getLocalizedDistrict,
+  getLocalizedWeatherCondition,
+  getLocalizedDayName,
+  getLocalizedWindDirection
 } from '../utils/localizedData';
+import { getCropDisplayName } from '../utils/cropNames';
 import SpeechButton from '../components/SpeechButton';
 import {
   CloudSun,
@@ -136,7 +142,9 @@ export default function Updates() {
     } catch (err) {
       if (thisRequestId !== reqIdRef.current) return;
       console.warn('Live weather fetch failed:', err);
-      setError(err.message || 'Live weather service is currently unreachable. Please check connection and retry.');
+      const rawMsg = err?.message || '';
+      const localizedFallback = t.weather_server_error_msg || 'Live weather service is currently unreachable. Please check connection and retry.';
+      setError(!rawMsg || /cannot connect|agriscan server|failed to fetch|network|unreachable|load failed|timed out|unavailable/i.test(rawMsg) ? localizedFallback : rawMsg);
     } finally {
       if (thisRequestId === reqIdRef.current) {
         setLoading(false);
@@ -203,9 +211,51 @@ export default function Updates() {
     );
   };
 
+  // Localized display values reactively derived from canonical codes & selectedLang
+  const localizedDistrictName =
+    getLocalizedDistrict(weatherData?.location?.district, selectedLang) ||
+    weatherData?.location?.district ||
+    t.selected_district ||
+    'Selected District';
+  const localizedStateName =
+    getLocalizedState(weatherData?.location?.state, selectedLang) ||
+    weatherData?.location?.state ||
+    getLocalizedState('India', selectedLang);
+  const localizedConditionMain =
+    getLocalizedWeatherCondition(
+      weatherData?.current?.condition_code || weatherData?.current?.condition,
+      selectedLang
+    ) ||
+    weatherData?.current?.condition ||
+    '';
+  const localizedSprayStatus = getLocalizedSprayStatus(weatherData?.rain_forecast?.spray_viability, selectedLang);
+
+  // Format date in active language locale when timestamp available
+  let formattedDateLabel = weatherData?.location?.date_str || '';
+  if (weatherData?.last_updated && selectedLang !== 'en') {
+    try {
+      formattedDateLabel = new Intl.DateTimeFormat(`${selectedLang}-IN`, {
+        weekday: 'long',
+        month: 'long',
+        day: 'numeric',
+        year: 'numeric'
+      }).format(new Date(weatherData.last_updated));
+    } catch {
+      formattedDateLabel = weatherData?.location?.date_str || '';
+    }
+  }
+
   // Build audio summary for SpeechButton (Truthful weather update in active language)
   const weatherSummarySpeech = weatherData?.location && weatherData?.current && weatherData?.rain_forecast
-    ? `Weather update for ${weatherData.location.district || 'your farm'}, ${weatherData.location.state || 'India'}. Current temperature is ${weatherData.current.temp_c ?? 25} degrees Celsius with ${weatherData.current.condition || 'normal conditions'}. Relative humidity is ${weatherData.current.humidity_pct ?? 60} percent, and rain probability is ${weatherData.rain_forecast.chance_pct ?? 0} percent. Wind speed is ${weatherData.current.wind_kmh ?? 10} kilometers per hour. Spray window status is ${weatherData.rain_forecast.spray_viability || 'Favorable'}.`
+    ? (t.weather_speech_template || 'Weather update for {district}, {state}. Current temperature is {temp} degrees Celsius with {condition}. Relative humidity is {humidity} percent, and rain probability is {rain} percent. Wind speed is {wind} kilometers per hour. Spray window status is {spray}.')
+        .replace('{district}', localizedDistrictName)
+        .replace('{state}', localizedStateName)
+        .replace('{temp}', String(weatherData.current.temp_c ?? 25))
+        .replace('{condition}', localizedConditionMain)
+        .replace('{humidity}', String(weatherData.current.humidity_pct ?? 60))
+        .replace('{rain}', String(weatherData.rain_forecast.chance_pct ?? 0))
+        .replace('{wind}', String(weatherData.current.wind_kmh ?? 10))
+        .replace('{spray}', localizedSprayStatus)
     : '';
 
   return (
@@ -227,7 +277,7 @@ export default function Updates() {
             <div className="provider-provenance-strip">
               <span className="live-dot" />
               <span>
-                <strong>Live Weather:</strong> Powered by Open-Meteo API ({weatherData?.is_cached ? 'Cached' : 'Direct Observation'})
+                <strong>{t.weather_live_label || 'Live Weather:'}</strong> {t.weather_powered_by_openmeteo || 'Powered by Open-Meteo API'} ({weatherData?.is_cached ? (t.weather_cached || 'Cached') : (t.weather_direct_obs || 'Direct Observation')})
               </span>
               {customCoords ? (
                 customCoords.isApproximate ? (
@@ -265,32 +315,32 @@ export default function Updates() {
                 className="district-select"
                 value={customCoords ? '' : activeDistrict}
                 onChange={handleDistrictChange}
-                aria-label="Select Agricultural District"
+                aria-label={t.select_district_label || 'Select Agricultural District'}
               >
                 {customCoords && <option value="">{t.using_device_location || 'Using Device Location'}</option>}
-                <optgroup label="Karnataka">
+                <optgroup label={getLocalizedState('Karnataka', selectedLang)}>
                   {AVAILABLE_DISTRICTS.filter((d) => d.state === 'Karnataka').map((d) => (
-                    <option key={d.key} value={d.key}>{d.name}</option>
+                    <option key={d.key} value={d.key}>{getLocalizedDistrict(d.name, selectedLang)}</option>
                   ))}
                 </optgroup>
-                <optgroup label="Maharashtra">
+                <optgroup label={getLocalizedState('Maharashtra', selectedLang)}>
                   {AVAILABLE_DISTRICTS.filter((d) => d.state === 'Maharashtra').map((d) => (
-                    <option key={d.key} value={d.key}>{d.name}</option>
+                    <option key={d.key} value={d.key}>{getLocalizedDistrict(d.name, selectedLang)}</option>
                   ))}
                 </optgroup>
-                <optgroup label="Telangana & Andhra Pradesh">
+                <optgroup label={`${getLocalizedState('Telangana', selectedLang)} & ${getLocalizedState('Andhra Pradesh', selectedLang)}`}>
                   {AVAILABLE_DISTRICTS.filter((d) => d.state === 'Telangana' || d.state === 'Andhra Pradesh').map((d) => (
-                    <option key={d.key} value={d.key}>{d.name} ({d.state})</option>
+                    <option key={d.key} value={d.key}>{getLocalizedDistrict(d.name, selectedLang)} ({getLocalizedState(d.state, selectedLang)})</option>
                   ))}
                 </optgroup>
-                <optgroup label="Tamil Nadu & Kerala">
+                <optgroup label={`${getLocalizedState('Tamil Nadu', selectedLang)} & ${getLocalizedState('Kerala', selectedLang)}`}>
                   {AVAILABLE_DISTRICTS.filter((d) => d.state === 'Tamil Nadu' || d.state === 'Kerala').map((d) => (
-                    <option key={d.key} value={d.key}>{d.name} ({d.state})</option>
+                    <option key={d.key} value={d.key}>{getLocalizedDistrict(d.name, selectedLang)} ({getLocalizedState(d.state, selectedLang)})</option>
                   ))}
                 </optgroup>
-                <optgroup label="Other States">
+                <optgroup label={t.weather_state_group_other || 'Other States'}>
                   {AVAILABLE_DISTRICTS.filter((d) => !['Karnataka', 'Maharashtra', 'Telangana', 'Andhra Pradesh', 'Tamil Nadu', 'Kerala'].includes(d.state)).map((d) => (
-                    <option key={d.key} value={d.key}>{d.name} ({d.state})</option>
+                    <option key={d.key} value={d.key}>{getLocalizedDistrict(d.name, selectedLang)} ({getLocalizedState(d.state, selectedLang)})</option>
                   ))}
                 </optgroup>
               </select>
@@ -351,7 +401,7 @@ export default function Updates() {
                 onClick={() => handleCropChange(c.name)}
               >
                 <span>{c.icon}</span>
-                <span>{c.name}</span>
+                <span>{getCropDisplayName(c.name, selectedLang)}</span>
               </button>
             ))}
           </div>
@@ -450,12 +500,12 @@ export default function Updates() {
                   )}
                 </div>
                 <div className="weather-condition-text">
-                  <span className="condition-main">{weatherData.current?.condition || 'Normal Weather'}</span>
+                  <span className="condition-main">{localizedConditionMain}</span>
                   <span className="condition-location">
-                    <MapPin size={13} /> {weatherData.location?.district || 'Selected District'}, {weatherData.location?.state || 'India'}
+                    <MapPin size={13} /> {localizedDistrictName}, {localizedStateName}
                   </span>
                   <span className="condition-date">
-                    <Clock size={12} /> {weatherData.location?.date_str || ''} • Observation: {weatherData.observation_time || 'Real-time'}
+                    <Clock size={12} /> {formattedDateLabel} • {t.weather_observation_label || 'Observation:'} {weatherData.observation_time && weatherData.observation_time !== 'Real-time' ? weatherData.observation_time : (t.weather_realtime || 'Real-time')}
                   </span>
                 </div>
               </div>
@@ -488,13 +538,13 @@ export default function Updates() {
                 <div className="metric-icon-box rain">
                   <CloudRain size={20} />
                 </div>
-                <span className="metric-title">Rain & Precipitation</span>
+                <span className="metric-title">{t.weather_rain_precip_title || 'Rain & Precipitation'}</span>
               </div>
 
               <div className="metric-body">
                 <div className="metric-primary-val">
                   {weatherData.rain_forecast?.chance_pct ?? 0}%
-                  <span className="metric-unit">Chance</span>
+                  <span className="metric-unit">{t.weather_chance_unit || 'Chance'}</span>
                 </div>
 
                 <div className="metric-progress-bar">
@@ -520,13 +570,13 @@ export default function Updates() {
                 <div className="metric-icon-box humidity">
                   <Droplets size={20} />
                 </div>
-                <span className="metric-title">Relative Humidity</span>
+                <span className="metric-title">{t.weather_rel_humidity_title || 'Relative Humidity'}</span>
               </div>
 
               <div className="metric-body">
                 <div className="metric-primary-val">
                   {weatherData.current?.humidity_pct ?? 0}%
-                  <span className="metric-unit">RH</span>
+                  <span className="metric-unit">{t.weather_humidity_rh_unit || 'RH'}</span>
                 </div>
 
                 <div className="metric-progress-bar">
@@ -562,7 +612,7 @@ export default function Updates() {
               <div className="metric-body">
                 <div className="metric-primary-val">
                   {weatherData.current?.wind_kmh ?? 0}
-                  <span className="metric-unit">km/h</span>
+                  <span className="metric-unit">{t.weather_wind_unit || 'km/h'}</span>
                 </div>
 
                 <div className="metric-progress-bar">
@@ -573,7 +623,7 @@ export default function Updates() {
                 </div>
 
                 <p className="metric-subtext">
-                  <strong>{getLocalizedWeatherMetric('direction_label', selectedLang) || 'Direction'}:</strong> {weatherData.current?.wind_direction || 'Calm'} • Pressure: {weatherData.current?.pressure_hpa ?? 1013} hPa
+                  <strong>{getLocalizedWeatherMetric('direction_label', selectedLang) || 'Direction'}:</strong> {getLocalizedWindDirection(weatherData.current?.wind_direction, selectedLang) || (t.calm_label || 'Calm')} • {t.weather_pressure_label || 'Pressure'}: {weatherData.current?.pressure_hpa ?? 1013} hPa
                 </p>
                 <div className={`metric-tag ${(weatherData.current?.wind_kmh ?? 0) > 15 ? 'warning' : 'success'}`}>
                   <Compass size={12} />
@@ -594,7 +644,7 @@ export default function Updates() {
               <div className="metric-body">
                 <div className="metric-primary-val">
                   {weatherData.current?.uv_index ?? 0}
-                  <span className="metric-unit">UV Index</span>
+                  <span className="metric-unit">{t.weather_uv_unit || 'UV Index'}</span>
                 </div>
 
                 <div className="metric-progress-bar">
@@ -605,7 +655,7 @@ export default function Updates() {
                 </div>
 
                 <p className="metric-subtext">
-                  <strong>{getLocalizedWeatherMetric('solar_intensity_label', selectedLang) || 'Solar Intensity'}:</strong> {(weatherData.current?.uv_index ?? 0) >= 8 ? 'Very High' : ((weatherData.current?.uv_index ?? 0) >= 6 ? 'High' : 'Moderate')}
+                  <strong>{getLocalizedWeatherMetric('solar_intensity_label', selectedLang) || 'Solar Intensity'}:</strong> {(weatherData.current?.uv_index ?? 0) >= 8 ? (t.weather_solar_very_high || 'Very High') : ((weatherData.current?.uv_index ?? 0) >= 6 ? (t.weather_solar_high || 'High') : (t.weather_solar_moderate || 'Moderate'))}
                 </p>
                 <div className="metric-tag success">
                   <CheckCircle2 size={12} />
@@ -655,7 +705,7 @@ export default function Updates() {
               <div className="daily-forecast-grid">
                 {weatherData.daily_forecast.map((df, idx) => (
                   <div key={idx} className="daily-forecast-card">
-                    <span className="daily-day">{df.day}</span>
+                    <span className="daily-day">{getLocalizedDayName(df.day, selectedLang)}</span>
                     <span className="daily-date">{df.date.slice(5)}</span>
                     <div className="daily-icon">
                       {df.rain_chance_pct > 40 ? <CloudRain size={24} className="text-blue" /> : <CloudSun size={24} className="text-amber" />}
@@ -665,7 +715,7 @@ export default function Updates() {
                       <span className="temp-low">{df.temp_min_c}°</span>
                     </div>
                     <span className="daily-rain-chance">🌧️ {df.rain_chance_pct}%</span>
-                    <span className="daily-cond-text">{df.condition_name}</span>
+                    <span className="daily-cond-text">{getLocalizedWeatherCondition(df.condition_code || df.condition_name, selectedLang)}</span>
                   </div>
                 ))}
               </div>
@@ -719,10 +769,10 @@ export default function Updates() {
             <Info size={16} />
             <div>
               <p>
-                <strong>Data Provenance & Scientific Notice:</strong> Current weather and hourly/daily forecasts are powered by Open-Meteo numerical weather prediction (NWP) models. 
+                <strong>{t.weather_data_provenance_title || 'Data Provenance & Scientific Notice:'}</strong> {t.weather_data_provenance_body || 'Current weather and hourly/daily forecasts are powered by Open-Meteo numerical weather prediction (NWP) models.'}
               </p>
               <p style={{ marginTop: '4px', fontSize: '0.78rem', color: 'var(--ink-secondary)' }}>
-                <strong>Spray Safeguard Notice:</strong> Modeled forecasts and viability indicators are for informational field planning only and do not authorize pesticide application. Never apply unverified chemical mixtures based solely on weather forecasts. Always inspect ground canopy moisture and follow official Raitha Samparka Kendra (RSK) written bulletins.
+                <strong>{t.weather_spray_safeguard_title || 'Spray Safeguard Notice:'}</strong> {t.weather_spray_safeguard_body || 'Modeled forecasts and viability indicators are for informational field planning only and do not authorize pesticide application. Never apply unverified chemical mixtures based solely on weather forecasts. Always inspect ground canopy moisture and follow official Raitha Samparka Kendra (RSK) written bulletins.'}
               </p>
             </div>
           </footer>

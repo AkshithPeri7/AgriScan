@@ -266,3 +266,39 @@
 .new-scan-text-btn:hover {
   color: var(--leaf-green-dark);
 }
+
+@media (max-width: 600px) {
+  .diagnose-screen {
+    padding-top: 10px;
+    padding-bottom: 104px;
+  }
+  .diagnose-meta-bar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .disease-hero-card {
+    padding: 14px;
+  }
+  .disease-header-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .disease-primary-name {
+    font-size: 1.25rem;
+  }
+  .diagnostic-metrics-row {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .prevention-card {
+    padding: 14px;
+  }
+  .diagnose-actions-card {
+    padding: 14px;
+  }
+  .dealer-action-btn,
+  .chat-action-btn {
+    min-height: 44px;
+  }
+}

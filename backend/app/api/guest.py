@@ -9,7 +9,6 @@ from app.services.guest_quota_service import (
     get_or_create_guest_session_id,
     get_guest_quota_dict,
     claim_guest_scans_for_user,
-    GUEST_COOKIE_NAME
 )
 
 router = APIRouter(prefix="/guest", tags=["Guest Scan Quota"])

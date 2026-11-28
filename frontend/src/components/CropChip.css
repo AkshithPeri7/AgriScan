@@ -2,15 +2,17 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 58px;
   background-color: var(--bg-surface);
   border: 1.5px solid var(--border-subtle);
   border-radius: var(--radius-lg);
-  padding: 10px 14px;
+  padding: 10px 12px;
   cursor: pointer;
   transition: all var(--transition-fast);
   text-align: left;
   user-select: none;
-  min-width: 140px;
 }
 
 .crop-chip:hover {
@@ -25,26 +27,47 @@
 }
 
 .crop-icon {
-  font-size: 1.6rem;
+  font-size: 1.45rem;
   line-height: 1;
+  flex-shrink: 0;
 }
 
 .crop-info {
   display: flex;
   flex-direction: column;
   flex: 1;
+  min-width: 0;
+  gap: 2px;
 }
 
 .crop-name {
   font-weight: 700;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
+  line-height: 1.25;
   color: var(--ink-primary);
+  overflow-wrap: anywhere;
 }
 
 .crop-scientific {
-  font-size: 0.68rem;
+  font-size: 0.66rem;
   font-style: italic;
   color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 400px) {
+  .crop-chip {
+    padding: 8px 9px;
+    gap: 7px;
+  }
+  .crop-icon {
+    font-size: 1.25rem;
+  }
+  .crop-name {
+    font-size: 0.84rem;
+  }
 }
 
 .active-dot {

@@ -17,9 +17,10 @@ import {
   Calendar as CalendarIcon
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { fetchCropGrowthStages, calculateFertilizerDosage, getAudioTTSUrl } from '../api/client';
+import { fetchCropGrowthStages, calculateFertilizerDosage } from '../api/client';
 import { getLocalizedGrowthStageName } from '../utils/localizedData';
 import { getCropDisplayName } from '../utils/cropNames';
+import { speakTextUniversal, stopAllSpeech } from '../utils/speech';
 import './Calendar.css';
 
 export default function Calendar() {
@@ -50,7 +51,12 @@ export default function Calendar() {
 
   // Audio Speech state
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
-  const [audioElement, setAudioElement] = useState(null);
+
+  useEffect(() => {
+    return () => {
+      stopAllSpeech();
+    };
+  }, []);
 
   // Calculate DAS when sowing date changes
   useEffect(() => {
@@ -109,7 +115,7 @@ export default function Calendar() {
     let isSubscribed = true;
     setCalculating(true);
 
-    calculateFertilizerDosage(activeCrop, acres, activeStageId, method)
+    calculateFertilizerDosage(activeCrop, acres, activeStageId, method, selectedLang)
       .then((res) => {
         if (isSubscribed) {
           setDosageResult(res);
@@ -126,34 +132,39 @@ export default function Calendar() {
     return () => {
       isSubscribed = false;
     };
-  }, [activeCrop, acres, activeStageId, method]);
+  }, [activeCrop, acres, activeStageId, method, selectedLang]);
 
   // Audio Speech Readout
   const handleToggleAudio = () => {
-    if (isPlayingAudio && audioElement) {
-      audioElement.pause();
+    if (isPlayingAudio) {
+      stopAllSpeech();
       setIsPlayingAudio(false);
       return;
     }
 
     if (!dosageResult) return;
 
-    const speech = 
-      `Fertilizer schedule for ${activeCrop} during ${dosageResult.stage_name} across ${acres} acres. ` +
-      `Recommended Primary NPK: ${dosageResult.primary_fertilizer_name}, quantity: ${dosageResult.calculated_quantities.primary_npk_kg} kilograms. ` +
-      `Micronutrient booster: ${dosageResult.calculated_quantities.micronutrients_grams} grams in ${dosageResult.calculated_quantities.water_liters} liters of water. ` +
-      `Application method: ${dosageResult.dosage_per_16L_tank}. ` +
-      `Agronomist tip: ${dosageResult.schedule_tip}`;
+    const localizedCrop = getCropDisplayName(activeCrop, selectedLang);
+    const localizedStage = getLocalizedGrowthStageName(activeStageId, selectedLang) || dosageResult.stage_name;
+    const acresWord = t.unit_acres || 'acres';
+    const kgWord = t.unit_kg || 'kg';
+    const gWord = t.unit_grams || 'grams';
+    const lWord = t.unit_liters || 'Liters';
 
-    const ttsUrl = getAudioTTSUrl(speech, selectedLang || 'en');
-    const audio = new Audio(ttsUrl);
+    const speech =
+      `${localizedCrop} — ${localizedStage} (${acres} ${acresWord}). ` +
+      `${t.primary_npk_label || 'Primary NPK'}: ${dosageResult.primary_fertilizer_name}, ${dosageResult.calculated_quantities.primary_npk_kg} ${kgWord}. ` +
+      (dosageResult.calculated_quantities.micronutrients_grams > 0
+        ? `${t.micronutrient_label || 'Micronutrient'}: ${dosageResult.calculated_quantities.micronutrients_grams} ${gWord}, `
+        : '') +
+      `${t.water_volume_label || 'Water'}: ${dosageResult.calculated_quantities.water_liters} ${lWord}. ` +
+      `${dosageResult.dosage_per_16L_tank}. ${dosageResult.schedule_tip}`;
 
-    audio.onended = () => setIsPlayingAudio(false);
-    audio.onerror = () => setIsPlayingAudio(false);
-
-    setAudioElement(audio);
     setIsPlayingAudio(true);
-    audio.play().catch(() => setIsPlayingAudio(false));
+    speakTextUniversal(speech, selectedLang || 'en', {
+      onEnd: () => setIsPlayingAudio(false),
+      onError: () => setIsPlayingAudio(false)
+    });
   };
 
   const handleSelectCrop = (cropName) => {
@@ -172,7 +183,7 @@ export default function Calendar() {
           <div>
             <div className="hero-eyebrow">
               <Sparkles size={14} />
-              <span>Agronomic Crop Care & Nutrition Plan</span>
+              <span>{t.calendar_hero_eyebrow || 'Agronomic Crop Care & Nutrition Plan'}</span>
             </div>
             <h1 className="hero-title">{t.calendar_title || 'Crop Stage Growth Calendar & Fertilizer Calculator'}</h1>
             <p className="hero-subtitle">
@@ -237,7 +248,7 @@ export default function Calendar() {
           <div className="growth-stages-grid">
             {stages.map((stage, idx) => {
               const isSelected = activeStageId === stage.id;
-              const localizedStageName = getLocalizedGrowthStageName(stage.id, selectedLang) || stage.name;
+              const localizedStageName = (selectedLang !== 'en' && stage.name) ? stage.name : (getLocalizedGrowthStageName(stage.id, selectedLang) || stage.name);
               return (
                 <div
                   key={stage.id}
@@ -294,7 +305,7 @@ export default function Calendar() {
             <div>
               <h3 className="calc-title">{t.calc_section_title || 'Dynamic Fertilizer Dosage & Dilution Calculator'}</h3>
               <p className="calc-subtitle">
-                {t.accurately_scaled_for || 'Accurately scaled for'} {getCropDisplayName(activeCrop, selectedLang)} {t.during_stage || 'during'} <strong>{getLocalizedGrowthStageName(activeStageId, selectedLang) || dosageResult?.stage_name}</strong>
+                {t.accurately_scaled_for || 'Accurately scaled for'} {getCropDisplayName(activeCrop, selectedLang)} {t.during_stage || 'during'} <strong>{(selectedLang !== 'en' && dosageResult?.stage_name) ? dosageResult.stage_name : (getLocalizedGrowthStageName(activeStageId, selectedLang) || dosageResult?.stage_name)}</strong>
               </p>
             </div>
           </div>
@@ -325,7 +336,7 @@ export default function Calendar() {
                 value={acres}
                 onChange={(e) => setAcres(Math.max(0.1, parseFloat(e.target.value) || 0.1))}
               />
-              <span className="unit-label">Acres</span>
+              <span className="unit-label">{t.unit_acres || 'Acres'}</span>
             </div>
           </div>
 
@@ -367,7 +378,7 @@ export default function Calendar() {
                 <span className="dose-label">{t.primary_npk_label || 'Water-Soluble Primary NPK'}</span>
                 <div className="dose-amount-row">
                   <span className="dose-value">{dosageResult.calculated_quantities.primary_npk_kg}</span>
-                  <span className="dose-unit">kg</span>
+                  <span className="dose-unit">{t.unit_kg || 'kg'}</span>
                 </div>
                 <span className="dose-desc">{dosageResult.primary_fertilizer_name}</span>
               </div>
@@ -378,9 +389,9 @@ export default function Calendar() {
                   <span className="dose-label">{t.urea_supplement_label || 'Nitrogen / Urea Supplement'}</span>
                   <div className="dose-amount-row">
                     <span className="dose-value">{dosageResult.calculated_quantities.urea_supplement_kg}</span>
-                    <span className="dose-unit">kg</span>
+                    <span className="dose-unit">{t.unit_kg || 'kg'}</span>
                   </div>
-                  <span className="dose-desc">Foliar grade or split soil top-dress</span>
+                  <span className="dose-desc">{t.urea_supplement_desc || 'Foliar grade or split soil top-dress'}</span>
                 </div>
               )}
 
@@ -390,9 +401,9 @@ export default function Calendar() {
                   <span className="dose-label">{t.micronutrient_label || 'Micronutrient Booster'}</span>
                   <div className="dose-amount-row">
                     <span className="dose-value">{dosageResult.calculated_quantities.micronutrients_grams}</span>
-                    <span className="dose-unit">grams</span>
+                    <span className="dose-unit">{t.unit_grams || 'grams'}</span>
                   </div>
-                  <span className="dose-desc">Boron 20%, Chelated Zinc & Calcium</span>
+                  <span className="dose-desc">{t.micronutrient_desc || 'Boron 20%, Chelated Zinc & Calcium'}</span>
                 </div>
               )}
 
@@ -401,9 +412,9 @@ export default function Calendar() {
                 <span className="dose-label">{t.water_volume_label || 'Dilution Water Volume'}</span>
                 <div className="dose-amount-row">
                   <span className="dose-value">{dosageResult.calculated_quantities.water_liters}</span>
-                  <span className="dose-unit">Liters</span>
+                  <span className="dose-unit">{t.unit_liters || 'Liters'}</span>
                 </div>
-                <span className="dose-desc">Clean neutral well water (pH 6.5–7.0)</span>
+                <span className="dose-desc">{t.water_clean_desc || 'Clean neutral well water (pH 6.5–7.0)'}</span>
               </div>
             </div>
 
@@ -425,7 +436,7 @@ export default function Calendar() {
 
               {dosageResult.soil_test_notice && (
                 <div className="callout-section callout-warning" style={{ backgroundColor: 'rgba(181, 80, 28, 0.08)', borderLeft: '4px solid #B5501C', padding: '10px 14px', borderRadius: '4px', marginTop: '10px' }}>
-                  <strong style={{ color: '#B5501C' }}>⚠️ Soil Test Required:</strong>
+                  <strong style={{ color: '#B5501C' }}>{t.soil_test_required_title || '⚠️ Soil Test Required:'}</strong>
                   <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>{dosageResult.soil_test_notice}</p>
                 </div>
               )}

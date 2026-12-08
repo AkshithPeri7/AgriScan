@@ -37,12 +37,14 @@ export default function History() {
     cropsCatalog,
     setLatestDiagnosis,
     farmerUser,
-    openAuthModal
+    openAuthModal,
+    historyVersion
   } = useApp();
   const navigate = useNavigate();
 
   const [scans, setScans] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [historyError, setHistoryError] = useState(null);
   const [selectedCropFilter, setSelectedCropFilter] = useState('all');
   const [selectedTargetFilter, setSelectedTargetFilter] = useState('all'); // 'all' | 'leaf' | 'soil'
   const [sortBy, setSortBy] = useState('newest'); // 'newest' | 'oldest' | 'severity'
@@ -55,9 +57,10 @@ export default function History() {
 
   const isGuest = !farmerUser || farmerUser.isGuest;
 
-  // Load History for Current User
+  // Load History for Current Authenticated Farmer (never erases valid records on transient error)
   const loadUserHistory = () => {
     setLoading(true);
+    setHistoryError(null);
     if (isGuest) {
       // Guest mode: do not show other registered farmers' scans
       setScans([]);
@@ -75,14 +78,17 @@ export default function History() {
       })
       .catch((err) => {
         console.warn('Failed to load private history:', err);
-        setScans([]);
+        setHistoryError({
+          status: err?.status || 500,
+          message: err?.message || 'Unable to load History from backend.'
+        });
       })
       .finally(() => setLoading(false));
   };
 
   useEffect(() => {
     loadUserHistory();
-  }, [farmerUser?.id, selectedLang, isGuest]);
+  }, [farmerUser?.id, farmerUser?.access_token, selectedLang, isGuest, historyVersion]);
 
   // Construct a normalized diagnosis object suitable for modal and diagnose screen
   const buildDiagnosisViewModel = (scan) => {
@@ -234,12 +240,20 @@ export default function History() {
     }
   };
 
+  // Canonical crop normalizer so localized or "(Unverified)" labels still match crop filter chips
+  const getCanonicalCropForFilter = (scan) => {
+    if (scan?.canonical_crop) return scan.canonical_crop;
+    return String(scan?.crop_name || '').replace(/\s*\((?:Unverified|Not Yet Verified)\)/gi, '').trim();
+  };
+
   // Filter & Sort
   const filteredScans = scans
     .filter((scan) => {
+      const scanCropKey = getCanonicalCropForFilter(scan);
       const matchesCrop =
         selectedCropFilter === 'all' ||
-        scan.crop_name.toLowerCase() === selectedCropFilter.toLowerCase();
+        scanCropKey.toLowerCase() === selectedCropFilter.toLowerCase() ||
+        (scan.crop_name || '').toLowerCase() === selectedCropFilter.toLowerCase();
       const matchesTarget =
         selectedTargetFilter === 'all' ||
         scan.scan_target === selectedTargetFilter;
@@ -394,10 +408,33 @@ export default function History() {
           </button>
         </div>
 
+        {historyError && (
+          <div className="history-guest-alert card" style={{ marginBottom: '14px', borderColor: 'var(--rust-accent)' }}>
+            <div className="guest-alert-left">
+              <AlertTriangle size={20} className="text-rust" />
+              <div>
+                <strong>{historyError.status === 401 ? (t.session_expired_title || 'Session Expired') : (t.history_error_title || 'Could Not Refresh History')}</strong>
+                <p>{historyError.message}</p>
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              {historyError.status === 401 && (
+                <button type="button" className="btn-primary" onClick={() => openAuthModal('login')}>
+                  {t.nav_login || 'Log In'}
+                </button>
+              )}
+              <button type="button" className="btn-secondary" onClick={loadUserHistory}>
+                {t.retry_btn || 'Retry'}
+              </button>
+            </div>
+          </div>
+        )}
+
         {filteredScans.length > 0 ? (
           <div className="history-cards-list">
             {filteredScans.map((scan) => {
-              const cropMeta = cropsCatalog.find((c) => c.name === scan.crop_name);
+              const canonicalKey = getCanonicalCropForFilter(scan);
+              const cropMeta = cropsCatalog.find((c) => c.name.toLowerCase() === canonicalKey.toLowerCase());
               const dateStr = new Date(scan.created_at).toLocaleDateString(undefined, {
                 month: 'short',
                 day: 'numeric',
@@ -455,7 +492,9 @@ export default function History() {
                         }`}
                       >
                         {scan.severity === 'High' && <AlertTriangle size={12} />}
-                        {scan.visual_severity_grade ? `Visual Severity: ${scan.visual_severity_grade}` : scan.severity}
+                        {scan.visual_severity_grade && scan.visual_severity_grade !== 'Not assessable'
+                          ? `Visual Severity: ${scan.visual_severity_grade}`
+                          : (scan.visual_severity_grade || scan.severity)}
                       </span>
 
                       {scan.visual_severity_label && (
@@ -574,7 +613,7 @@ export default function History() {
                 <div className="summary-item">
                   <span className="summary-label">{t.visual_severity_label || 'Visual Severity'}</span>
                   <strong className="summary-value text-leaf">
-                    {selectedReport.visual_severity_grade || '0/4'}
+                    {selectedReport.visual_severity_grade || 'Not assessable'}
                   </strong>
                   <span className="summary-sub">{selectedReport.visual_severity_label || (t.provisional_assessment || 'Provisional Assessment')}</span>
                 </div>

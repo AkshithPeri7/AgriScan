@@ -193,7 +193,8 @@ def analyze_video_frame_multimodal(
                 image_bytes=frame_bytes,
                 crop_hint=crop,
                 scan_target=effective_target,
-                lang=lang_code
+                lang=lang_code,
+                fast_video=True,
             )
         except ValueError as ve:
             return {
@@ -209,13 +210,25 @@ def analyze_video_frame_multimodal(
                 "scan_target": effective_target
             }
 
-        # 3. Handle NO TARGET (face, room, wall, desk, non-plant object)
+        # 3. Handle NO TARGET (face, room, wall, desk, monitor, non-plant/non-soil object)
         if vision_result.status == "no_target":
-            spoken_msg = vision_result.image_observations[1] if len(vision_result.image_observations) > 1 else vision_result.image_observations[0]
+            spoken_msg = (
+                vision_result.warning
+                or (vision_result.image_observations[0] if vision_result.image_observations else None)
+                or (
+                    "No soil detected. Please point your camera at a clear soil surface."
+                    if effective_target == "soil"
+                    else "No plant detected. Please point your camera at a crop leaf or upload a clear plant photograph."
+                )
+            )
             return {
                 "spoken_response": spoken_msg,
                 "detected_pathogen": "No Plant or Soil Detected",
-                "severity": "None",
+                "detected_crop": None,
+                "severity": "Not assessable",
+                "visual_severity_score": None,
+                "visual_severity_grade": "Not assessable",
+                "visual_severity_label": "No plant or soil visible",
                 "confidence": None,
                 "bounding_box": None,
                 "provider": vision_result.provider,
@@ -285,6 +298,34 @@ def analyze_video_frame_multimodal(
                 "status": "success",
                 "scan_target": "soil",
                 "shared_diagnosis": vision_result
+            }
+
+        # 5b. Handle UNCLEAR / INSUFFICIENT TARGET before crop ID or healthy/disease fallbacks
+        if (
+            vision_result.status == "uncertain"
+            and effective_target != "soil"
+            and (vision_result.visual_severity_score is None or vision_result.visual_severity_grade == "Not assessable")
+        ):
+            from app.services.leaf_detector import get_target_guidance_message
+            unclear_msg = vision_result.warning or get_target_guidance_message("unclear_target", lang_code, scan_target=effective_target)
+            return {
+                "spoken_response": unclear_msg,
+                "detected_pathogen": "Target Unclear",
+                "detected_crop": None,
+                "selected_crop": crop,
+                "severity": "Not assessable",
+                "visual_severity_score": None,
+                "visual_severity_grade": "Not assessable",
+                "visual_severity_label": "Target Unclear",
+                "confidence": None,
+                "bounding_box": None,
+                "treatment_steps": [],
+                "provider": vision_result.provider,
+                "language": lang_code,
+                "lesion_percentage": 0.0,
+                "status": "uncertain",
+                "scan_target": effective_target,
+                "shared_diagnosis": vision_result,
             }
 
         # 6. Extract detected crop species (independent of dropdown hint)

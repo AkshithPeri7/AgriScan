@@ -14,8 +14,9 @@ import {
   Sparkles,
   Droplets
 } from 'lucide-react';
-import { checkTankMixCompatibility, fetchTankMixCommonProducts, getAudioTTSUrl } from '../api/client';
+import { checkTankMixCompatibility, fetchTankMixCommonProducts } from '../api/client';
 import { useApp } from '../context/AppContext';
+import { speakTextUniversal, stopAllSpeech } from '../utils/speech';
 import './TankMixChecker.css';
 
 // Fallback products in case backend is offline
@@ -65,7 +66,12 @@ export default function TankMixChecker({ diagnosis, currentRemedy, activeTab }) 
   
   // Audio playback state
   const [isPlayingAudio, setIsPlayingAudio] = useState(false);
-  const [audioElement, setAudioElement] = useState(null);
+
+  useEffect(() => {
+    return () => {
+      stopAllSpeech();
+    };
+  }, []);
 
   // Load available products from backend
   useEffect(() => {
@@ -178,26 +184,27 @@ export default function TankMixChecker({ diagnosis, currentRemedy, activeTab }) 
     };
   }, [product1, product2, product3, diagnosis?.crop]);
 
-  // Audio Playback Handler
+  // Audio Playback Handler (plays Tank-Mix compatibility guidance, never scheme content)
   const handleToggleAudio = () => {
-    if (isPlayingAudio && audioElement) {
-      audioElement.pause();
+    if (isPlayingAudio) {
+      stopAllSpeech();
       setIsPlayingAudio(false);
       return;
     }
 
-    if (!result) return;
+    const readText = result
+      ? `${getStatusBadge()}. ${result.title}. ${result.recommendation || ''}${
+          result.wales_order?.length ? ` Mixing sequence: ${result.wales_order.join('. ')}` : ''
+        }`
+      : `${t.tankmix_title || 'Tank-Mix Chemical Compatibility Checker'}. ${
+          t.tankmix_subtitle || 'Verify if your prescribed disease remedy can be combined with foliar fertilizers in the spray tank.'
+        }`;
 
-    const readText = `${result.badge}. ${result.title}. ${result.recommendation} Mixing order: ${result.wales_order?.join('. ')}`;
-    const ttsUrl = getAudioTTSUrl(readText, selectedLang || 'en');
-    const audio = new Audio(ttsUrl);
-
-    audio.onended = () => setIsPlayingAudio(false);
-    audio.onerror = () => setIsPlayingAudio(false);
-
-    setAudioElement(audio);
-    setIsPlayingAudio(true);
-    audio.play().catch(() => setIsPlayingAudio(false));
+    speakTextUniversal(readText, selectedLang || 'en', {
+      onStart: () => setIsPlayingAudio(true),
+      onEnd: () => setIsPlayingAudio(false),
+      onError: () => setIsPlayingAudio(false)
+    });
   };
 
   const getStatusColorClass = () => {
@@ -218,12 +225,12 @@ export default function TankMixChecker({ diagnosis, currentRemedy, activeTab }) 
   return (
     <div className={`tankmix-container card ${getStatusColorClass()}`}>
       {/* Header */}
-      <div className="tankmix-header">
+      <div className="tankmix-header tankmix-header-bar">
         <div className="tankmix-title-group">
-          <div className="tankmix-badge-icon">
+          <div className="tankmix-badge-icon" aria-hidden="true">
             <FlaskConical size={22} className="flask-icon" />
           </div>
-          <div>
+          <div className="tankmix-heading-text">
             <h3 className="tankmix-title">{t.tankmix_title || 'Tank-Mix Chemical Compatibility Checker'}</h3>
             <p className="tankmix-subtitle">
               {t.tankmix_subtitle || 'Verify if your prescribed disease remedy can be combined with foliar fertilizers in the spray tank'}
@@ -233,13 +240,14 @@ export default function TankMixChecker({ diagnosis, currentRemedy, activeTab }) 
 
         {/* Audio Listen Button */}
         <button
+          type="button"
           className={`tankmix-audio-btn ${isPlayingAudio ? 'playing' : ''}`}
           onClick={handleToggleAudio}
-          title={t.listen_btn || "Listen to tank mix compatibility guidance"}
-          aria-label={t.listen_btn || "Listen to tank mix compatibility guidance"}
+          title={isPlayingAudio ? (t.stop_voice || 'Stop Voice') : (t.listen_tankmix_guidance || 'Listen to compatibility guidance')}
+          aria-label={isPlayingAudio ? (t.stop_voice || 'Stop Voice') : (t.listen_tankmix_guidance || 'Listen to compatibility guidance')}
         >
           {isPlayingAudio ? <VolumeX size={16} /> : <Volume2 size={16} />}
-          <span>{isPlayingAudio ? (t.stop_voice || 'Stop Voice') : (t.listen_btn || 'Listen')}</span>
+          <span>{isPlayingAudio ? (t.stop_voice || 'Stop Voice') : (t.listen_tankmix_guidance || 'Listen to compatibility guidance')}</span>
         </button>
       </div>
 

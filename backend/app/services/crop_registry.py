@@ -77,6 +77,15 @@ CROP_REGISTRY: Dict[str, Dict[str, Any]] = {
                 "cultural_care": "Remove and bag affected plants immediately, ensure ridge drainage, consult RSK urgently.",
             },
             {
+                "condition": "Powdery Mildew (Leveillula taurica / Oidium neolycopersici)",
+                "plant_parts": ["leaf"],
+                "visible_symptoms": "Talcum-like white or pale-grey powdery patches on upper or lower leaf surfaces, sometimes paired with faint yellow halos or curling older leaves.",
+                "similar_conditions": ["Surface Dust / Chemical Spray Residue", "Whitefly Wax / Mite Webbing", "Downy Mildew"],
+                "single_image_sufficient": False,
+                "additional_observations": "Gently rub a dry cotton swab or water drop on a patch: chalky field dust/spray wipes off completely while powdery mildew leaves mycelium/yellowing.",
+                "cultural_care": "Prune heavily coated lower leaves without shaking dry spores, avoid excess nitrogen, improve airflow, confirm with RSK before wettable sulphur 80% WP (2 g/L).",
+            },
+            {
                 "condition": "Sucking Pest / Leaf Curl Complex",
                 "plant_parts": ["leaf", "shoot"],
                 "visible_symptoms": "Upward or downward leaf curling, crinkling, vein yellowing, or puckering without brown fungal spots.",
@@ -891,30 +900,65 @@ def get_crop_differential_reference(crop_name: Optional[str], plant_part: str = 
     entry = get_crop_entry(crop_name)
     if not entry:
         return (
-            "General crop pathology differentials (ICAR/SAU): Compare fungal lesions (spots with halos/rings/pustules), "
-            "bacterial water-soaked angular spots/stripes, viral/sucking-pest deformation (curling/puckering/mottling without fungal spots), "
-            "nutrient chlorosis, water stress, or mechanical damage. If evidence is insufficient, report 'Visible abnormality detected — cause uncertain'."
+            "ICAR/SAU differentials: Compare fungal lesions (spots/rings/pustules/powdery mildew), "
+            "bacterial water-soaked spots, viral/pest curling, nutrient chlorosis, or uncertain."
         )
 
     part_norm = (plant_part or "leaf").lower().strip()
     diffs = entry.get("condition_differentials") or []
-    sources = ", ".join(entry.get("reference_sources") or ["ICAR"])
-    lines = [f"{entry['canonical_name']} ({entry['scientific_name']}) differential reference [{sources}], target part='{part_norm}':"]
+    sources = ", ".join((entry.get("reference_sources") or ["ICAR"])[:2])
+    lines = [f"{entry['canonical_name']} [{sources}] ({part_norm}):"]
 
     matched_diffs = [d for d in diffs if part_norm in [p.lower() for p in d.get("plant_parts", ["leaf"])]]
     selected = matched_diffs if matched_diffs else diffs
     for d in selected[:4]:
-        lines.append(
-            f"- {d['condition']} [{', '.join(d.get('plant_parts', []))}]: {d['visible_symptoms']} "
-            f"(Similar: {', '.join(d.get('similar_conditions', [])[:2])})"
-        )
+        sym_short = str(d.get("visible_symptoms", ""))[:115].rstrip(". ")
+        sims = ", ".join((d.get("similar_conditions") or [])[:2])
+        lines.append(f"- {d['condition']}: {sym_short} (vs {sims})")
 
     if not diffs:
-        lines.append(
-            f"- Common conditions: {', '.join(entry.get('common_conditions', [])[:4])}. "
-            f"Pathogen/Pest context: {entry.get('agro_guidance', {}).get('disease', '')}; {entry.get('agro_guidance', {}).get('pests', '')}."
-        )
+        lines.append(f"- Conditions: {', '.join((entry.get('common_conditions') or [])[:4])}")
     return "\n".join(lines)
+
+
+def get_curated_care_steps(
+    crop_name: Optional[str],
+    diagnosis_label: str = "",
+    category: str = "unknown",
+) -> List[Dict[str, Optional[str]]]:
+    """
+    Fast (<1ms) curated agronomic care lookup from crop registry without slow extra LLM calls.
+    Returns practical immediate, monitoring, cultural, and confirmation steps.
+    """
+    entry = get_crop_entry(crop_name)
+    label_low = (diagnosis_label or "").lower()
+    if entry:
+        for d in entry.get("condition_differentials") or []:
+            cond_low = str(d.get("condition") or "").lower()
+            cond_base = cond_low.split("(")[0].strip()
+            if cond_base and (cond_base in label_low or any(w in label_low for w in cond_base.split() if len(w) > 4)):
+                care_text = d.get("cultural_care") or ""
+                obs_text = d.get("additional_observations") or ""
+                return [
+                    {"title": "Sanitation & Isolation", "action": care_text or "Remove severely symptomatic leaves carefully without shaking spores.", "category": "immediate", "action_type": "curative"},
+                    {"title": "Field Verification", "action": obs_text or "Inspect leaf undersides and neighboring plants for progression.", "category": "monitoring", "action_type": "supportive"},
+                    {"title": "Canopy & Moisture Care", "action": entry.get("field_inspection_step") or "Ensure airflow and avoid late-evening overhead watering.", "category": "cultural", "action_type": "preventative"},
+                    {"title": "RSK / KVK Confirmation", "action": "Confirm with nearest RSK / KVK agronomist before chemical spraying.", "category": "professional", "action_type": "supportive"},
+                ]
+        agro = entry.get("agro_guidance") or {}
+        if category == "pest" and agro.get("pests"):
+            return [
+                {"title": "Pest Scouting", "action": agro["pests"], "category": "immediate", "action_type": "curative"},
+                {"title": "Neighboring Row Check", "action": entry.get("field_inspection_step") or "Check adjacent plants and new shoots.", "category": "monitoring", "action_type": "supportive"},
+                {"title": "RSK / KVK Confirmation", "action": "Confirm threshold count with RSK / KVK before targeted sprays.", "category": "professional", "action_type": "supportive"},
+            ]
+        if agro.get("disease"):
+            return [
+                {"title": "Cultural & Field Care", "action": agro["disease"], "category": "cultural", "action_type": "preventative"},
+                {"title": "Neighboring Row Check", "action": entry.get("field_inspection_step") or "Inspect nearby plants over 24-48 hours.", "category": "monitoring", "action_type": "supportive"},
+                {"title": "RSK / KVK Confirmation", "action": "Verify symptom spread at nearest RSK / KVK before chemical application.", "category": "professional", "action_type": "supportive"},
+            ]
+    return []
 
 
 def build_vision_crop_reference_guide(crop_hint: Optional[str] = None) -> str:

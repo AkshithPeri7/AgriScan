@@ -58,8 +58,22 @@ def video_chat_tele_diagnosis(
         if is_guest:
             res_status = result.get("status")
             pathogen = result.get("detected_pathogen", "")
-            # Only count if a real diagnosis succeeded (not no_target, not ready, not processing, not rejected)
-            if res_status in ("success", "uncertain") or (pathogen and pathogen not in ("None", "No Frame Received", "Ready for Consultation", "Analyzing Frame...")):
+            vis_score = result.get("visual_severity_score")
+            scan_tgt = result.get("scan_target")
+            is_unclear_unassessable = (
+                res_status == "uncertain"
+                and scan_tgt != "soil"
+                and (vis_score is None or result.get("visual_severity_grade") == "Not assessable")
+            )
+            is_valid_assessment = (
+                (res_status == "success" or (res_status == "uncertain" and not is_unclear_unassessable))
+                and pathogen not in (
+                    "", "None", "No Plant or Soil Detected", "Target Unclear",
+                    "AI Diagnosis Not Configured", "Invalid Image",
+                    "No Frame Received", "Ready for Consultation", "Analyzing Frame..."
+                )
+            )
+            if is_valid_assessment:
                 finalize_guest_scan(db, session_id=guest_session_id, reservation_id=reservation_id)
             else:
                 release_guest_scan(db, session_id=guest_session_id, reservation_id=reservation_id)

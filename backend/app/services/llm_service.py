@@ -11,15 +11,17 @@ import re
 import io
 import logging
 from datetime import datetime
-from typing import Optional, Dict, Any, List
-from PIL import Image
+from typing import Optional, Dict, Any, List, Callable
+from PIL import Image, ImageOps
 
 from app.config import settings
+from app.services.leaf_detector import get_target_guidance_message
 from app.services.crop_registry import (
     get_condition_reference_metadata,
     get_crop_differential_reference,
     get_crop_entry,
     get_crop_morphology_group,
+    get_curated_care_steps,
     resolve_crop_name,
 )
 from app.schemas.schemas import (
@@ -34,7 +36,7 @@ from app.schemas.schemas import (
 
 logger = logging.getLogger("agriscan.llm_service")
 
-MAX_LOCAL_VISION_DIM = 448
+MAX_LOCAL_VISION_DIM = int(getattr(settings, "OLLAMA_VISION_MAX_DIM", 512) or 512)
 
 _ABNORMALITY_KEYWORDS = (
     "curl", "deform", "crinkl", "pucker", "blister", "distort", "hole", "chew",
@@ -56,10 +58,12 @@ _BENIGN_OBSERVATION_PATTERNS = (
 
 _GENUINE_PATHOLOGY_KEYWORDS = (
     "spot", "lesion", "pustule", "blight", "necrot", "rot", "mold", "mildew",
-    "frogeye", "mosaic", "aphid", "insect", "larva", "worm", "borer", "tunnel",
+    "frogeye", "mosaic", "aphid", "insect", "beetle", "whitefl", "caterpillar",
+    "thrip", "mite", "larva", "worm", "borer", "tunnel",
     "frass", "roller", "webbing", "pucker", "blister", "distort", "deform",
     "chew", "hole", "scorch", "yellow halo", "chlorosis", "chlorotic", "wilt",
-    "severe curl", "upward curl", "downward curl", "cupping"
+    "severe curl", "upward curl", "downward curl", "cupping", "blotch", "powdery",
+    "discolor", "perforat", "leaf miner", "leafminer", "skeletoniz", "grayish-brown", "brown patch"
 )
 
 
@@ -502,6 +506,20 @@ def check_ai_provider_configuration() -> Dict[str, Any]:
     }
 
 
+def _as_bool(value: Any, default: bool = True) -> bool:
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        v = value.strip().lower()
+        if v in ("false", "0", "no", "none", "off"):
+            return False
+        if v in ("true", "1", "yes", "on"):
+            return True
+    if isinstance(value, (int, float)):
+        return bool(value)
+    return default
+
+
 def calculate_visual_severity(
     severity_str: str,
     symptoms: List[str],
@@ -519,14 +537,20 @@ def calculate_visual_severity(
     - 4/4: Very extensive visible damage (>65% leaf area, tissue collapse / necrosis)
     - None, "Not assessable": Blurry, unassessable, non-plant, or inconclusive photos.
     """
-    if not is_assessable or category == "unknown":
+    if not is_assessable:
         return None, "Not assessable", "Visual damage grading not assessable from this photograph"
 
     if is_healthy or (severity_str or "").lower() in ("healthy", "none", "0"):
         return 0, "0/4", "No obvious visible damage"
 
     sev_clean = (severity_str or "").lower().strip()
-    combined_context = f"{sev_clean} {' '.join(symptoms)} {evidence or ''}".lower()
+    has_symptom_evidence = bool([s for s in (symptoms or []) if str(s).strip()]) or bool((evidence or "").strip())
+    if category == "unknown" and not has_symptom_evidence and sev_clean not in (
+        "low", "mild", "medium", "moderate", "high", "severe", "critical", "1/4", "2/4", "3/4", "4/4"
+    ):
+        return None, "Not assessable", "Visual damage grading not assessable from this photograph"
+
+    combined_context = f"{sev_clean} {' '.join(symptoms or [])} {evidence or ''}".lower()
 
     # Grade 4/4: Very extensive visible damage (>65% leaf area, tissue collapse)
     if any(k in combined_context for k in [
@@ -644,7 +668,7 @@ def parse_vision_json_response(
                 questions=["Could you retake the photo showing the soil surface clearly?"],
                 soil=None,
                 provider=provider_name,
-                warning="No agricultural soil detected in the photo.",
+                warning=get_target_guidance_message("no_soil_surface", lang or "en", scan_target="soil"),
                 visual_severity_score=None,
                 visual_severity_grade="Not assessable",
                 visual_severity_label="No agricultural soil detected"
@@ -803,9 +827,11 @@ def parse_vision_json_response(
 
     # 2. Non-plant rejection check for leaf scan
     if not parsed.get("is_plant", True):
-        observations = parsed.get("visible_symptoms") or [
-            "Non-plant object or non-foliar scene detected in image."
-        ]
+        guidance_msg = get_target_guidance_message("non_plant_object", lang or "en", scan_target="leaf")
+        raw_obs = _flatten_observations(parsed.get("visible_symptoms"))
+        observations = [guidance_msg]
+        if raw_obs:
+            observations.append(raw_obs[0])
         return VisionDiagnosisResult(
             status="no_target",
             scan_target="leaf",
@@ -823,15 +849,16 @@ def parse_vision_json_response(
             ),
             care=CarePlan(
                 immediate_steps=[
-                    "Point the camera directly at the crop leaf or plant canopy.",
-                    "Avoid photographing room furniture, walls, or human faces."
+                    guidance_msg,
+                    "Point the camera directly at a genuine crop leaf or plant foliage.",
+                    "Avoid photographing desks, computer monitors, walls, or human faces."
                 ],
                 prevention=[],
                 expert_review_needed=False
             ),
-            questions=["Would you like to retake the photo with the crop leaf clearly centered?"],
+            questions=["Could you retake the photo with a genuine crop leaf centered in natural light?"],
             provider=provider_name,
-            warning="No plant leaf detected in the photo.",
+            warning=guidance_msg,
             visual_severity_score=None,
             visual_severity_grade="Not assessable",
             visual_severity_label="No plant or leaf visible"
@@ -942,11 +969,19 @@ def parse_vision_json_response(
 
     if is_blurry or is_insufficient:
         diag_status = "uncertain"
+        unclear_msg = get_target_guidance_message("unclear_target", lang or "en", scan_target=scan_target)
         warning_msg = (
-            "Photo appears blurry or out of focus. Please retake a sharper picture for reliable assessment."
+            f"Blurry or out-of-focus target. {unclear_msg}"
             if is_blurry
-            else "Insufficient close-up visual evidence to verify crop health or diagnose a disease. Capture a sharp close-up of an individual leaf and avoid unverified chemical sprays."
+            else unclear_msg
         )
+        # Clear "Unknown Plant" on unclear/blurry frames unless plausible botanical crop alternatives exist
+        if (
+            not crop_alternatives
+            and identified_crop
+            and identified_crop.lower() in ("unknown plant", "unidentified plant", "unknown", "other")
+        ):
+            identified_crop = None
     elif is_healthy:
         diag_status = "success"
         severity_str = "Healthy"
@@ -957,19 +992,39 @@ def parse_vision_json_response(
             diagnosis_label = "Healthy Foliage (No Obvious Visible Abnormalities)"
         warning_msg = "Foliage appears visually healthy — no obvious visible abnormalities in this photograph. Visual screening does not guarantee the entire plant is disease-free."
     elif category == "unknown" or "cause uncertain" in diagnosis_label.lower() or crop_recon["crop_identification_status"] in ("unidentified", "ambiguous_hint_supported"):
+        combined_diag_text = f"{diagnosis_label} {' '.join(symptoms)} {evidence or ''}".lower()
+        has_blight_or_rot = any(
+            k in combined_diag_text for k in ("water-soaked", "water soaked", "late blight", "dark blotch", "necrot", "downy")
+        )
+        if (
+            scan_target != "soil"
+            and not has_blight_or_rot
+            and (
+                "powdery mildew" in combined_diag_text
+                or "powdery" in combined_diag_text
+                or ("white" in combined_diag_text and any(k in combined_diag_text for k in ("powder", "talcum", "flour", "coating")))
+            )
+            and (category == "unknown" or "uncertain" in diag_lower or "abnormal" in diag_lower)
+        ):
+            diagnosis_label = "Provisional Powdery Mildew (Foliar Fungal Coating)"
+            category = "fungal"
+            for alt in ("Surface Dust / Chemical Spray Residue", "Whitefly Wax / Mite Webbing"):
+                if alt not in disease_alternatives:
+                    disease_alternatives.append(alt)
+            expert_review = True
         diag_status = "uncertain"
         warning_msg = "Visual evidence is provisional or overlaps across differential causes. Confirm crop identity and inspect field symptoms before any treatment."
     else:
         diag_status = "success"
         warning_msg = None
 
-    # Calculate explainable 0–4 visual severity grading
+    # Assessability depends on optical image clarity & plant visibility, NOT pathogen certainty:
+    # A sharp plant photo with visible spots/powdery coating receives 1/4-4/4 even when species or pathogen is provisional.
     is_assessable = (
-        (diag_status != "uncertain")
-        and parsed.get("is_plant", True)
+        bool(parsed.get("is_plant", True))
         and not is_blurry
         and not is_insufficient
-        and (category != "unknown")
+        and scan_target != "soil"
     )
     vis_score, vis_grade, vis_label = calculate_visual_severity(
         severity_str=severity_str,
@@ -979,6 +1034,17 @@ def parse_vision_json_response(
         is_assessable=is_assessable,
         category=category
     )
+    # Prevent contradictory outputs such as "Not assessable • Medium"
+    if vis_score is None:
+        severity_str = "Not assessable"
+    elif vis_score == 0:
+        severity_str = "Healthy"
+    elif vis_score == 1:
+        severity_str = "Low"
+    elif vis_score == 2:
+        severity_str = "Medium"
+    else:
+        severity_str = "High"
 
     # Parse and guarantee structured 3-5 step practical care plan
     raw_steps = parsed.get("treatment_steps") or parsed.get("immediate_steps") or []
@@ -1014,8 +1080,24 @@ def parse_vision_json_response(
                 action_type=step_act_type
             ))
 
-    # Guarantee 3 to 5 distinct agronomic steps for diseased/abnormal leaves
-    if diag_status == "success" and not is_healthy:
+    # Guarantee 3 to 5 distinct agronomic steps for diseased/abnormal leaves, prioritizing curated ICAR/SAU steps
+    import time as _time_mod
+    _t_care_start = _time_mod.perf_counter()
+    if diag_status in ("success", "uncertain") and not is_healthy and scan_target != "soil":
+        if not parsed_steps:
+            curated = get_curated_care_steps(identified_crop, diagnosis_label, category)
+            for idx_c, c_step in enumerate(curated):
+                parsed_steps.append(TreatmentStep(
+                    step=idx_c + 1,
+                    title=c_step.get("title") or f"Care Step {idx_c + 1}",
+                    action=c_step.get("action") or "Monitor field carefully.",
+                    dosage=None,
+                    precaution="Follow local RSK / KVK agronomic safety precautions.",
+                    description="Curated crop-specific low-risk cultural guidance.",
+                    how_to_perform="Apply calmly during cool morning or late afternoon hours.",
+                    category=c_step.get("category") or "cultural",
+                    action_type=c_step.get("action_type") or "preventative",
+                ))
         crop_entry_for_scouting = get_crop_entry(identified_crop)
         scouting_action = (
             crop_entry_for_scouting["field_inspection_step"]
@@ -1244,6 +1326,7 @@ def parse_vision_json_response(
         requires_crop_confirmation=crop_recon["requires_crop_confirmation"],
         crop_mismatch_explanation=crop_recon["crop_mismatch_explanation"],
         abnormality_assessment=abnormality_assessment,
+        performance_metrics={"care_retrieval_duration_s": round(_time_mod.perf_counter() - _t_care_start, 5)},
     )
 
 
@@ -1348,81 +1431,276 @@ def _post_ollama_generate(local_url: str, payload_dict: Dict[str, Any], timeout:
     }
 
 
+def _attach_local_perf_metrics(
+    result: VisionDiagnosisResult,
+    prep_duration_s: float,
+    image_bytes_sent: int,
+    image_dims_sent: str,
+    s1_out: Dict[str, Any],
+    s2_out: Optional[Dict[str, Any]] = None,
+    stages_executed: int = 1,
+    model_name: str = "gemma3:4b",
+    fast_video: bool = False,
+    fast_path_used: bool = False,
+    fast_path_reason: Optional[str] = None,
+) -> VisionDiagnosisResult:
+    """Attach unified Ollama vision timing & token telemetry while preserving care lookup timings."""
+    existing = dict(result.performance_metrics or {})
+    s2 = s2_out or {}
+    s1_tot = float(s1_out.get("total_duration_s", 0.0) or 0.0)
+    s2_tot = float(s2.get("total_duration_s", 0.0) or 0.0)
+    eval_s = round(float(s1_out.get("eval_duration_s", 0.0) or 0.0) + float(s2.get("eval_duration_s", 0.0) or 0.0), 3)
+    eval_tok = int(s1_out.get("eval_count", 0) or 0) + int(s2.get("eval_count", 0) or 0)
+    prompt_tok = int(s1_out.get("prompt_eval_count", 0) or 0) + int(s2.get("prompt_eval_count", 0) or 0)
+    metrics: Dict[str, Any] = {
+        **existing,
+        "prep_duration_s": prep_duration_s,
+        "image_bytes_sent": image_bytes_sent,
+        "image_dims_sent": image_dims_sent,
+        "stage1_duration_s": s1_tot,
+        "stage2_duration_s": s2_tot,
+        "total_duration_s": round(s1_tot + s2_tot, 3),
+        "load_duration_s": round(float(s1_out.get("load_duration_s", 0.0) or 0.0) + float(s2.get("load_duration_s", 0.0) or 0.0), 3),
+        "prompt_eval_duration_s": round(
+            float(s1_out.get("prompt_eval_duration_s", 0.0) or 0.0) + float(s2.get("prompt_eval_duration_s", 0.0) or 0.0), 3
+        ),
+        "eval_duration_s": eval_s,
+        "prompt_eval_count": prompt_tok,
+        "eval_count": eval_tok,
+        "eval_tokens_per_sec": round(eval_tok / eval_s, 2) if eval_s > 0 else 0.0,
+        "stages_executed": stages_executed,
+        "fast_path_used": fast_path_used,
+        "provider": "ollama",
+        "model": model_name,
+    }
+    if fast_video:
+        metrics["fast_video"] = True
+    if fast_path_reason:
+        metrics["fast_path_reason"] = fast_path_reason
+    result.performance_metrics = metrics
+    return result
+
+
+def _should_run_stage2(
+    crop_recon: Dict[str, Any],
+    visible_abns: List[str],
+    abn_types: List[str],
+    severity_s1: str,
+    fast_diff: Optional[Dict[str, Any]],
+) -> tuple[bool, str]:
+    """
+    Decide whether Stage-2 differential reasoning is needed for Normal Crop Scan.
+    Uses single-pass curated care ONLY when the crop matches our curated registry
+    without mismatch, symptoms are clear/unconflicting, and registry guidance matches.
+    """
+    ref_crop = crop_recon.get("reference_crop")
+    ident_status = crop_recon.get("crop_identification_status")
+    if not ref_crop:
+        return True, "unidentified_crop"
+    if crop_recon.get("crop_mismatch"):
+        return True, "crop_mismatch"
+    if ident_status in ("unidentified", "ambiguous_hint_supported"):
+        return True, f"crop_status_{ident_status}"
+
+    clean_types = [t.lower().strip() for t in (abn_types or []) if t and t.lower().strip() != "none"]
+    if not visible_abns and not clean_types:
+        return True, "missing_symptom_signal"
+    if "uncertain" in (severity_s1 or "").lower() and not clean_types:
+        return True, "uncertain_severity_no_type"
+    if len(clean_types) > 2:
+        return True, "multiple_conflicting_abnormality_types"
+    if len(clean_types) == 2:
+        allowed_pairs = (
+            {"spot", "blight"}, {"curl", "pest"}, {"yellowing", "spot"},
+            {"yellowing", "powdery"}, {"rust_scattered", "yellowing"}, {"rust_striped", "yellowing"},
+        )
+        if set(clean_types) not in allowed_pairs:
+            return True, "mixed_abnormality_signals"
+
+    if not fast_diff or "cause uncertain" in str(fast_diff.get("diagnosis_label") or "").lower():
+        return True, "uncertain_differential"
+
+    curated = get_curated_care_steps(
+        ref_crop,
+        fast_diff.get("diagnosis_label") or "",
+        fast_diff.get("category") or "unknown",
+    )
+    if not curated:
+        return True, "no_curated_registry_care"
+
+    return False, "confirmed_crop_unambiguous_symptom"
+
+
+def _resolve_fast_differential(
+    crop_recon: Dict[str, Any],
+    visible_abns: List[str],
+    abn_types: List[str],
+    severity_s1: str,
+) -> Dict[str, Any]:
+    """Deterministic Stage-2 synthesizer for real-time Video Call or Conditional Fast Path."""
+    text = f"{' '.join(visible_abns)} {' '.join(abn_types)}".lower()
+    crop_name = crop_recon.get("reference_crop") or crop_recon.get("detected_crop") or "Crop"
+    sev_l = (severity_s1 or "").lower()
+    if "high" in sev_l or "severe" in sev_l:
+        sev_norm = "High"
+    elif "low" in sev_l or "mild" in sev_l:
+        sev_norm = "Low"
+    elif "medium" in sev_l or "moderate" in sev_l:
+        sev_norm = "Medium"
+    else:
+        abn_l = " ".join(abn_types or []).lower()
+        sev_norm = "Medium" if any(k in abn_l for k in ("blight", "rot", "wilt", "powdery", "rust")) else "Low"
+
+    if "powdery" in text or "mildew" in text or ("white" in text and any(k in text for k in ("powder", "coating", "patch", "flour"))):
+        return {
+            "diagnosis_label": f"Provisional {crop_name} Powdery Mildew" if crop_name != "Unknown Plant" else "Provisional Powdery Mildew",
+            "category": "fungal",
+            "disease_alternatives": ["Surface Dust / Spray Residue", "Downy Mildew"],
+            "severity": sev_norm,
+            "differential_comparison": "White superficial powdery patches match powdery mildew more closely than necrotic blight lesions.",
+            "additional_observations_needed": ["Rub gently to confirm fungal mycelium vs loose dust; inspect leaf undersides."],
+            "single_image_sufficient": False,
+        }
+    if any(k in text for k in ("water-soaked", "late blight", "dark blotch")):
+        return {
+            "diagnosis_label": f"Provisional {crop_name} Late Blight" if crop_name != "Unknown Plant" else "Provisional Blight",
+            "category": "fungal",
+            "disease_alternatives": ["Early Blight", "Bacterial Spot"],
+            "severity": sev_norm,
+            "differential_comparison": "Dark expanding water-soaked blotches suggest aggressive oomycete blight.",
+            "additional_observations_needed": ["Check leaf undersides in morning dew for whitish margin."],
+            "single_image_sufficient": False,
+        }
+    if any(k in text for k in ("rust", "pustule")):
+        is_stripe = "stripe" in text or "linear" in text
+        return {
+            "diagnosis_label": (
+                f"Provisional {crop_name} Stripe (Yellow) Rust" if (is_stripe and crop_name != "Unknown Plant")
+                else (f"Provisional {crop_name} Leaf Rust" if crop_name != "Unknown Plant" else "Provisional Rust Pustule Infection")
+            ),
+            "category": "fungal",
+            "disease_alternatives": ["Leaf Spot", "Mineral Scorch"],
+            "severity": sev_norm,
+            "differential_comparison": "Raised orange/yellow pustules along leaf tissue distinguish foliar rust from flat spots.",
+            "additional_observations_needed": ["Inspect stripe vs scattered pattern along leaf veins."],
+            "single_image_sufficient": False,
+        }
+    if any(k in text for k in ("beetle", "caterpillar", "borer", "chew", "hole", "tunnel", "leafminer", "leaf miner")):
+        return {
+            "diagnosis_label": f"Provisional {crop_name} Chewing Pest / Insect Activity" if crop_name != "Unknown Plant" else "Provisional Chewing Pest / Insect Activity",
+            "category": "pest",
+            "disease_alternatives": ["Beneficial Field Insect (Monitor Damage)", "Mechanical Tear"],
+            "severity": sev_norm,
+            "differential_comparison": "Visible insect presence or feeding notches point toward localized pest scouting.",
+            "additional_observations_needed": ["Check whether feeding holes match active chewing damage and count affected plants per row."],
+            "single_image_sufficient": False,
+        }
+    if any(k in text for k in ("curl", "pucker", "aphid", "whitefl", "insect", "thrip", "mite")):
+        has_curl = any(k in text for k in ("curl", "pucker"))
+        return {
+            "diagnosis_label": (
+                f"Provisional {crop_name} Leaf Curl Complex" if (has_curl and crop_name != "Unknown Plant")
+                else "Sucking Pest / Insect Infestation"
+            ),
+            "category": "pest",
+            "disease_alternatives": ["Viral Leaf Curl", "Mite / Herbicide Drift"],
+            "severity": sev_norm,
+            "differential_comparison": "Foliar curling or insect feeding points toward sucking-pest pressure.",
+            "additional_observations_needed": ["Check shoot tips and undersides for insects or mites."],
+            "single_image_sufficient": False,
+        }
+    if crop_name == "Rice" and any(k in text for k in ("blast", "diamond", "spindle", "grey-green", "gray-green")):
+        return {
+            "diagnosis_label": "Provisional Rice Blast (Pyricularia oryzae)",
+            "category": "fungal",
+            "disease_alternatives": ["Brown Spot", "Sheath Blight"],
+            "severity": sev_norm,
+            "differential_comparison": "Spindle/diamond-shaped lesions with greyish centers distinguish rice blast from uniform oval brown spots.",
+            "additional_observations_needed": ["Inspect panicle neck and collar nodes for dark rotting lesions."],
+            "single_image_sufficient": False,
+        }
+    if any(k in text for k in ("concentric", "target")):
+        return {
+            "diagnosis_label": f"Provisional {crop_name} Early Blight" if crop_name != "Unknown Plant" else "Provisional Early Blight",
+            "category": "fungal",
+            "disease_alternatives": ["Septoria Leaf Spot", "Target Spot"],
+            "severity": sev_norm,
+            "differential_comparison": "Dark spots with concentric rings on lower leaves match Early Blight.",
+            "additional_observations_needed": ["Check older lower leaves and leaf undersides for diffuse yellow halos."],
+            "single_image_sufficient": False,
+        }
+    if any(k in text for k in ("spot", "lesion", "blight", "necrot")):
+        cereal_alts = ["Foliar Leaf Rust", "Fungal / Bacterial Leaf Spot"]
+        solanaceous_alts = ["Early Blight", "Bacterial Leaf Spot"]
+        return {
+            "diagnosis_label": f"Provisional {crop_name} Leaf Spot / Blight" if crop_name != "Unknown Plant" else "Provisional Foliar Leaf Spot",
+            "category": "fungal",
+            "disease_alternatives": cereal_alts if crop_name in ("Wheat", "Rice", "Maize", "Sugarcane") else solanaceous_alts,
+            "severity": sev_norm,
+            "differential_comparison": "Discrete foliar lesions suggest fungal or bacterial foliar infection.",
+            "additional_observations_needed": ["Inspect lesion shape, margins, and older vs younger leaf spread."],
+            "single_image_sufficient": False,
+        }
+    return {
+        "diagnosis_label": "Visible abnormality detected — cause uncertain",
+        "category": "unknown",
+        "disease_alternatives": ["Abiotic Stress", "Early Foliar Infection"],
+        "severity": sev_norm,
+        "differential_comparison": "Visible foliar abnormalities present; single frame cannot distinguish biotic vs abiotic cause.",
+        "additional_observations_needed": ["Capture close-up leaf front and back in diffused daylight."],
+        "single_image_sufficient": False,
+    }
+
+
 def analyze_image_with_local_provider(
     pil_img: Image.Image,
     crop_hint: Optional[str] = None,
     scan_target: str = "leaf",
-    lang: str = "en"
+    lang: str = "en",
+    fast_video: bool = False,
+    progress_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
 ) -> VisionDiagnosisResult:
     """
     Two-stage multimodal vision diagnosis using local Ollama model (default: gemma3:4b):
-    - Stage 0: Fast image decode/resize (448px JPEG) & timing.
+    - Stage 0: Fast EXIF-safe decode/resize (default 512px JPEG q85) & timing.
     - Stage 1 (Hint-FREE Vision): Inspects ONLY the photograph without anchoring to the UI dropdown hint.
-      Detects non-plant scenes, plant part (leaf/stalk/stem/fruit), visual morphology, and ALL abnormalities
-      (curling, deformation, puckering, holes, insects, discoloration, spots, rust pustule pattern, rot).
-    - Stage 1.5 (Deterministic Crop Comparator): Compares Stage-1 crop evidence vs UI hint and retrieves
-      authoritative ICAR/IRRI/CIMMYT differential pathology guidance for the visually supported crop.
-    - Stage 2 (Text-Only Differential Reasoner, only when abnormalities exist): Fast text-only differential
-      reasoning without re-encoding image tokens. Zero Stage-2 call on healthy or non-plant images.
+    - Stage 1.5 (Deterministic Crop Comparator + Optional Stream Progress Event).
+    - Stage 2 (Text-Only Differential Reasoner, skipped via Conditional Fast Path when curated crop+symptom match unambiguously or on healthy/non-plant/insufficient/fast_video).
     """
     import base64
     import time
 
     t_prep_start = time.perf_counter()
-    img_to_send = pil_img.copy()
-    if img_to_send.width > MAX_LOCAL_VISION_DIM or img_to_send.height > MAX_LOCAL_VISION_DIM:
-        img_to_send.thumbnail((MAX_LOCAL_VISION_DIM, MAX_LOCAL_VISION_DIM), Image.Resampling.LANCZOS)
+    img_to_send = ImageOps.exif_transpose(pil_img).convert("RGB")
+    max_dim = int(getattr(settings, "OLLAMA_VISION_MAX_DIM", MAX_LOCAL_VISION_DIM) or MAX_LOCAL_VISION_DIM)
+    if img_to_send.width > max_dim or img_to_send.height > max_dim:
+        img_to_send.thumbnail((max_dim, max_dim), Image.Resampling.LANCZOS)
 
     buf = io.BytesIO()
-    img_to_send.save(buf, format="JPEG", quality=85)
+    img_to_send.save(buf, format="JPEG", quality=85, optimize=True)
     img_b64 = base64.b64encode(buf.getvalue()).decode("utf-8")
+    img_bytes_sent = len(buf.getvalue())
+    img_dims_sent = f"{img_to_send.width}x{img_to_send.height}"
     prep_duration_s = round(time.perf_counter() - t_prep_start, 4)
 
     model_name = getattr(settings, "LOCAL_VISION_MODEL", "gemma3:4b")
     local_url = getattr(settings, "LOCAL_VISION_URL", "http://127.0.0.1:11434/api/generate")
+    keep_alive = getattr(settings, "OLLAMA_KEEP_ALIVE", "30m")
     effective_target = "soil" if (scan_target or "").lower().strip() == "soil" else "leaf"
     provider_label = f"Local Ollama Vision ({model_name})"
 
     if effective_target == "soil":
-        crop_context = f"The intended/cultivated crop is '{crop_hint}'." if crop_hint else "General agricultural farm field."
-        prompt = f"""You are AgriScan's expert agricultural soil and agronomy vision pathologist.
-Inspect this photograph of farm soil.
-Crop Context: {crop_context}
-Language for response: {lang}
-
-CRITICAL RULES:
-1. Verify if the image depicts farm soil, earth, or cultivated land. If it shows a face, room, wall, or non-soil object, set "is_plant": false, "is_soil": false.
-2. If agricultural soil is shown, set "is_plant": false, "is_soil": true.
-3. Observe visible surface characteristics:
-   - surface_color, visible_particles, visible_clumps, surface_cracking, crusting_status, stones_and_gravel, apparent_moisture, surface_residues, provisional_texture, drainage_observation
-4. State clearly in visible_symptoms that chemical nutrients (NPK, pH, EC) cannot be measured from photos and require laboratory soil testing.
-5. Return strictly valid JSON:
+        prompt = f"""Inspect ONLY what is clearly visible in this photo ({crop_hint or 'Farm field'} soil mode).
+Set "is_soil": false if the photo shows a wooden desk, table, floor, tiles, carpet, laptop/keyboard, computer monitor/screen, cloth, wall, human skin, animal, blurry dark indoor room, or anything other than genuine agricultural field soil. Keep every value short (under 8 words) in valid JSON:
 {{
   "is_plant": false,
   "is_soil": true,
-  "crop_name": "{crop_hint or 'Agricultural Soil'}",
-  "surface_color": "Brown / Dark earth tone",
-  "visible_particles": "Fine crumbs and aggregates",
-  "visible_clumps": "Loose granular clumps",
-  "surface_cracking": "None visible",
-  "crusting_status": "Loose friable topsoil",
-  "stones_and_gravel": "Minor small stones visible",
-  "apparent_moisture": "Moist darkened topsoil",
-  "surface_residues": "Fallen leaf and organic residues visible",
-  "provisional_texture": "Loamy",
-  "drainage_observation": "Well-drained surface",
-  "visible_symptoms": ["Visible soil surface observation 1", "Visible soil observation 2"],
-  "diagnosis_label": "Soil Surface Assessment",
-  "category": "soil_assessment",
-  "severity": "Visual Check",
-  "confidence": null,
-  "immediate_steps": ["Incorporate well-decomposed organic compost", "Submit sample for Soil Health Card lab test"],
-  "prevention": ["Mulch topsoil with crop residues to conserve moisture"],
-  "questions": ["When was this soil last tested for NPK in a laboratory?"],
-  "expert_review_needed": true,
-  "evidence_explanation": "Visual assessment of soil surface, texture crumbs, and organic residues."
-}}
-"""
+  "surface_color": "<color>",
+  "apparent_moisture": "<dry|moist|wet>",
+  "provisional_texture": "<Loamy|Sandy|Clayey|Silty|Sandy loam|Clay loam>",
+  "drainage_observation": "<short drainage note>",
+  "visible_symptoms": ["<short surface texture note>", "NPK/pH require Soil Health Card lab test"]
+}}"""
         try:
             s_out = _post_ollama_generate(
                 local_url,
@@ -1432,76 +1710,65 @@ CRITICAL RULES:
                     "images": [img_b64],
                     "stream": False,
                     "format": "json",
-                    "options": {"num_predict": 320, "temperature": 0.1, "num_ctx": 1536},
-                    "keep_alive": "30m",
+                    "options": {"num_predict": 260, "temperature": 0.1, "num_ctx": 2048},
+                    "keep_alive": keep_alive,
                 },
                 timeout=180,
             )
+            s_soil_json = extract_json_from_text(s_out["raw_text"]) or {}
+            soil_text_blob = " ".join(
+                [str(s_soil_json.get("surface_color") or ""), str(s_soil_json.get("provisional_texture") or ""), str(s_soil_json.get("drainage_observation") or "")]
+                + _flatten_observations(s_soil_json.get("visible_symptoms"))
+            ).lower()
+            if s_soil_json.get("is_soil", True) and re.search(
+                r"\b(desk|wooden table|wood grain|floor|tile|tiles|carpet|laptop|keyboard|computer|monitor|screen|terminal|wall|furniture|chair|cloth|fabric|human|face|hand|plastic)\b",
+                soil_text_blob,
+            ):
+                s_soil_json["is_soil"] = False
+                raw_to_parse = s_soil_json
+            else:
+                raw_to_parse = s_out["raw_text"]
             result = parse_vision_json_response(
-                raw_response_text=s_out["raw_text"],
+                raw_response_text=raw_to_parse,
                 scan_target="soil",
                 crop_hint=crop_hint,
                 provider_name=provider_label,
                 lang=lang,
             )
-            eval_s = s_out["eval_duration_s"]
-            result.performance_metrics = {
-                "prep_duration_s": prep_duration_s,
-                "image_bytes_sent": len(buf.getvalue()),
-                "image_dims_sent": f"{img_to_send.width}x{img_to_send.height}",
-                "total_duration_s": s_out["total_duration_s"],
-                "load_duration_s": s_out["load_duration_s"],
-                "prompt_eval_duration_s": s_out["prompt_eval_duration_s"],
-                "eval_duration_s": eval_s,
-                "prompt_eval_count": s_out["prompt_eval_count"],
-                "eval_count": s_out["eval_count"],
-                "eval_tokens_per_sec": round(s_out["eval_count"] / eval_s, 2) if eval_s > 0 else 0.0,
-                "stages_executed": 1,
-                "provider": "ollama",
-                "model": model_name,
-            }
-            return result
+            return _attach_local_perf_metrics(
+                result=result,
+                prep_duration_s=prep_duration_s,
+                image_bytes_sent=img_bytes_sent,
+                image_dims_sent=img_dims_sent,
+                s1_out=s_out,
+                stages_executed=1,
+                model_name=model_name,
+            )
         except Exception as e:
             logger.warning(f"Local vision provider request failed: {e}")
             raise RuntimeError(f"Local vision provider unreachable at {local_url}: {str(e)}")
 
-    # ── STAGE 1: Hint-FREE Visual Crop Identification & 3-State Health Assessment ──
-    stage1_prompt = """Examine ONLY what is clearly visible in this photo. Never guess from external text, and never assume a plant must be diseased.
-1. Target & evidence check:
-   - Set "is_plant_or_part": false if NO plant leaf, stem, stalk, or crop canopy is shown (e.g., insects on cloth/fabric, room, desk, wall, only person). Hand-held leaves or split stalks ARE valid.
-   - Set "visual_health_status" to one of EXACTLY 3 states:
-     a) "no_obvious_abnormalities" — leaves are mostly green and intact without distinct necrotic spots, rust pustules, mosaic patches, severe blistering/cupping distortion, pests, or blight. Healthy leaves often look textured or curved!
-     b) "abnormalities_detected" — unmistakable visible damage exists (brown/grey leaf spots, yellow halos, orange/brown pustules, powdery mold, severe widespread leaf puckering/cupping, mosaic mottling, visible insects/larvae, extensive drying blight, or stalk rot).
-     c) "insufficient_evidence" — photo is too far away (wide field landscape where individual leaf spots cannot be verified), blurry, or obscured by glare/shadow to tell healthy vs diseased.
-   - EXCLUDE NORMAL FEATURES from "visible_abnormalities" (treat as normal, NOT disease):
-     * normal leaf drooping, gentle edge wave, or natural blade curvature
-     * prominent leaf midribs/veins or normal reddish-purple stem/petiole tint
-     * sunlight glare, cast leaf shadows, or leaf surface hairs (trichomes)
-     * normal yellow flowers, tassels/silks, or mature golden/yellow cereal grains/panicles when foliage is healthy.
-2. Crop morphology (do NOT force guesses between look-alikes):
-   - Output ONE crop name in "detected_crop" (never pipe-separated lists), choosing from: Tomato, Potato, Maize, Rice, Cotton, Chilli, Wheat, Sugarcane, Chickpea, Groundnut, Soybean, Mustard, Onion, Watermelon, or Unknown.
-   - Tomato: odd-pinnate deeply toothed/serrated compound leaflets.
-   - Potato: odd-pinnate oval/cordate smooth-margined leaflets with smaller interspersed sub-leaflets and 1 tip leaflet.
-   - Groundnut: even-pinnate 4-leaflet leaf (2 opposite oval pairs, NO odd terminal tip leaflet).
-   - Cotton: simple (NOT compound) 3-to-5-lobed palmate or fuzzy cordate leaf (often with yellow/cream flower or petiole nectary).
-   - Chilli: simple undivided glossy oval-lanceolate pointed leaf (purple petiole veins are normal).
-   - Maize: broad arching blade with prominent wide WHITE central midrib, wavy edge, tassel/silk.
-   - Sugarcane: long stiff erect strap blade with narrow midrib, clasping fibrous sheath/collar, or segmented cane stalk/pith.
-   - Rice vs Wheat: ONLY name Rice or Wheat if panicles, awns/ears, collar/ligule, or clear paddy/wheat habit are visible; for detached narrow grass blades without ears/panicles, set "detected_crop": "Unknown" and "crop_alternatives": ["Rice", "Wheat"].
-   - Set "detected_crop": "Unknown" when species cannot be reliably determined.
-Return strict JSON with short plain strings:
+    # ── STAGE 1: Balanced Hint-FREE Visual Crop Identification & 3-State Health Assessment ──
+    stage1_prompt = """Examine ONLY what is clearly visible in this photo. Never guess from external text.
+1. Non-plant rejection FIRST: Set "is_plant_or_part": false and "plant_part": "non_plant" UNLESS a real botanical crop leaf, plant stem, stalk, flower, or crop canopy is genuinely visible. REJECT (set is_plant_or_part=false): computer monitor/screen (even showing code, terminal, green text, or app UI), smartphone/tablet screen, laptop, keyboard, mouse, wooden desk/table, chair, wall, door, book, cloth, empty room, animal/cat/dog, human face/person without a plant, or artificial plastic foliage. Exception: a real botanical leaf or stalk held in a farmer's hand or a crisp close-up plant photograph IS a plant.
+2. visual_health_status:
+   - "abnormalities_detected": ANY dark/brown water-soaked blotch or discoloration, leaf spots, yellow halos, white/grey powdery mildew mold, rust pustules, tan/white leaf-miner trails or holes, severe curling, mosaic, rot, or beetles, caterpillars, aphids, or whiteflies resting anywhere on foliage (even on intact green leaves).
+   - "no_obvious_abnormalities": leaves uniformly green and clean without blotches, discoloration, powdery patches, spots, holes, or pests. Natural leaf curve, veins, purple stem tint, cast shadows, normal yellow flowers, or ripe golden grains -> keep "visible_abnormalities": [].
+   - "insufficient_evidence": too dark, severe motion blur, heavy glare, or distant landscape hiding leaf surface detail.
+3. detected_crop: ONE crop name (Tomato, Potato, Maize, Rice, Wheat, Cotton, Chilli, Sugarcane, Groundnut, Soybean, Chickpea, Mustard, Onion, Watermelon, or Unknown; only output Unknown if a real plant leaf/stem is genuinely visible).
+Return strict compact JSON (max 2 crop_alternatives):
 {
   "is_plant_or_part": true,
   "multiple_plants": false,
   "plant_part": "leaf",
-  "detected_crop": "<crop name or Unknown>",
-  "crop_alternatives": ["<optional alternative crop>"],
-  "observed_crop_characteristics": ["<only actual shape, veins, margins seen>"],
-  "visual_health_status": "<no_obvious_abnormalities|abnormalities_detected|insufficient_evidence>",
-  "abnormality_present": false,
-  "visible_abnormalities": ["<empty array [] if healthy or insufficient evidence; list only clear lesions, pustules, severe distortion, rot, pests>"],
-  "abnormality_types": ["<spot|rust_scattered|rust_striped|blight|curl|deformation|pest|yellowing|wilt|rot|physical>"],
-  "severity_extent": "<healthy|low|medium|high|uncertain>"
+  "detected_crop": "<one crop name or Unknown>",
+  "crop_alternatives": ["<up to 2 alternatives>"],
+  "observed_crop_characteristics": ["<1-2 visual traits>"],
+  "visual_health_status": "<abnormalities_detected|no_obvious_abnormalities|insufficient_evidence>",
+  "abnormality_present": true,
+  "visible_abnormalities": ["<empty [] only if healthy/unclear; concise symptom phrases>"],
+  "abnormality_types": ["<spot|powdery|rust_scattered|rust_striped|blight|curl|pest|yellowing|wilt|rot|none>"],
+  "severity_extent": "<low|medium|high|healthy|uncertain>"
 }"""
 
     try:
@@ -1513,8 +1780,8 @@ Return strict JSON with short plain strings:
                 "images": [img_b64],
                 "stream": False,
                 "format": "json",
-                "options": {"num_predict": 200, "temperature": 0.1, "num_ctx": 1280},
-                "keep_alive": "30m",
+                "options": {"num_predict": 180, "temperature": 0.1, "num_ctx": 2048},
+                "keep_alive": keep_alive,
             },
             timeout=180,
         )
@@ -1532,48 +1799,55 @@ Return strict JSON with short plain strings:
             provider_name=provider_label,
             lang=lang,
         )
-        legacy_eval_s = s1_out["eval_duration_s"]
-        legacy_res.performance_metrics = {
-            "prep_duration_s": prep_duration_s,
-            "stage1_duration_s": s1_out["total_duration_s"],
-            "total_duration_s": round(prep_duration_s + s1_out["total_duration_s"], 3),
-            "load_duration_s": s1_out["load_duration_s"],
-            "prompt_eval_duration_s": s1_out["prompt_eval_duration_s"],
-            "eval_duration_s": legacy_eval_s,
-            "prompt_eval_count": s1_out["prompt_eval_count"],
-            "eval_count": s1_out["eval_count"],
-            "eval_tokens_per_sec": round(s1_out["eval_count"] / legacy_eval_s, 2) if legacy_eval_s > 0 else 0.0,
-            "stages_executed": 1,
-            "provider": "ollama",
-            "model": model_name,
-        }
-        return legacy_res
+        return _attach_local_perf_metrics(
+            result=legacy_res,
+            prep_duration_s=prep_duration_s,
+            image_bytes_sent=img_bytes_sent,
+            image_dims_sent=img_dims_sent,
+            s1_out=s1_out,
+            stages_executed=1,
+            model_name=model_name,
+            fast_path_used=True,
+            fast_path_reason="legacy_single_pass",
+        )
 
-    is_plant_flag = bool(s1_json.get("is_plant_or_part", s1_json.get("is_plant", True)))
+    is_plant_flag = _as_bool(s1_json.get("is_plant_or_part", s1_json.get("is_plant", True)), default=True)
     plant_part = str(s1_json.get("plant_part") or "leaf").lower().strip()
-    if not is_plant_flag or plant_part == "non_plant":
+    obs_combined_low = " ".join(
+        _flatten_observations(s1_json.get("observed_crop_characteristics"))
+        + _flatten_observations(s1_json.get("visible_abnormalities"))
+    ).lower()
+    raw_crop_check = str(s1_json.get("detected_crop") or s1_json.get("crop_name") or "").lower().strip()
+    has_explicit_non_plant_scene = bool(
+        re.search(
+            r"\b(laptop|keyboard|computer|monitor|screen|terminal|code editor|ide|website|webpage|desk|table|wooden|wood|furniture|chair|door|book|phone|smartphone|animal|cat|dog|indoor|room|wall|floor|carpet|cloth|fabric|plastic|artificial|bottle|cup|pen|pencil|no plant)\b",
+            obs_combined_low,
+        )
+    )
+    if is_plant_flag and has_explicit_non_plant_scene and (
+        raw_crop_check in ("", "unknown", "unknown plant", "none", "other")
+        or any(tok in obs_combined_low for tok in ("no plant", "computer screen", "computer monitor", "code editor", "wooden desk", "keyboard"))
+    ):
+        is_plant_flag = False
+    if not is_plant_flag or plant_part in ("non_plant", "non-plant", "none", "object", "animal", "screen", "desk"):
         s1_payload = {
             "is_plant": False,
             "visible_symptoms": _flatten_observations(s1_json.get("visible_abnormalities"))
             or _flatten_observations(s1_json.get("observed_crop_characteristics"))
-            or ["No crop leaf, stem, or plant specimen detected in this photograph."],
+            or [get_target_guidance_message("non_plant_object", lang or "en", scan_target=effective_target)],
         }
         res_nt = parse_vision_json_response(s1_payload, effective_target, crop_hint, provider_label, lang)
-        res_nt.performance_metrics = {
-            "prep_duration_s": prep_duration_s,
-            "stage1_duration_s": s1_out["total_duration_s"],
-            "stage2_duration_s": 0.0,
-            "total_duration_s": round(prep_duration_s + s1_out["total_duration_s"], 3),
-            "load_duration_s": s1_out["load_duration_s"],
-            "prompt_eval_duration_s": s1_out["prompt_eval_duration_s"],
-            "eval_duration_s": s1_out["eval_duration_s"],
-            "prompt_eval_count": s1_out["prompt_eval_count"],
-            "eval_count": s1_out["eval_count"],
-            "stages_executed": 1,
-            "provider": "ollama",
-            "model": model_name,
-        }
-        return res_nt
+        return _attach_local_perf_metrics(
+            result=res_nt,
+            prep_duration_s=prep_duration_s,
+            image_bytes_sent=img_bytes_sent,
+            image_dims_sent=img_dims_sent,
+            s1_out=s1_out,
+            stages_executed=1,
+            model_name=model_name,
+            fast_path_used=True,
+            fast_path_reason="non_plant",
+        )
 
     observed_chars = _flatten_observations(s1_json.get("observed_crop_characteristics"))
     visible_abns = _flatten_observations(s1_json.get("visible_abnormalities"))
@@ -1582,7 +1856,7 @@ Return strict JSON with short plain strings:
     v_health_status = str(s1_json.get("visual_health_status") or "").lower().strip()
 
     has_genuine_path = _has_genuine_pathological_signal(visible_abns, abn_types)
-    abn_flag_raw = s1_json.get("abnormality_present")
+    abn_flag_raw = _as_bool(s1_json.get("abnormality_present"), default=False) if "abnormality_present" in s1_json else None
 
     # Classify Stage-1 output cleanly into the 3 health states:
     # 1) insufficient_evidence -> uncertain (skip Stage 2)
@@ -1657,22 +1931,17 @@ Return strict JSON with short plain strings:
             "evidence_explanation": "Close-up surface evidence is insufficient in this photograph to determine plant health status reliably.",
         }
         res_ins = parse_vision_json_response(insuff_payload, effective_target, crop_hint, provider_label, lang)
-        res_ins.performance_metrics = {
-            "prep_duration_s": prep_duration_s,
-            "stage1_duration_s": s1_out["total_duration_s"],
-            "stage2_duration_s": 0.0,
-            "total_duration_s": round(prep_duration_s + s1_out["total_duration_s"], 3),
-            "load_duration_s": s1_out["load_duration_s"],
-            "prompt_eval_duration_s": s1_out["prompt_eval_duration_s"],
-            "eval_duration_s": s1_out["eval_duration_s"],
-            "prompt_eval_count": s1_out["prompt_eval_count"],
-            "eval_count": s1_out["eval_count"],
-            "eval_tokens_per_sec": round(s1_out["eval_count"] / s1_out["eval_duration_s"], 2) if s1_out["eval_duration_s"] > 0 else 0.0,
-            "stages_executed": 1,
-            "provider": "ollama",
-            "model": model_name,
-        }
-        return res_ins
+        return _attach_local_perf_metrics(
+            result=res_ins,
+            prep_duration_s=prep_duration_s,
+            image_bytes_sent=img_bytes_sent,
+            image_dims_sent=img_dims_sent,
+            s1_out=s1_out,
+            stages_executed=1,
+            model_name=model_name,
+            fast_path_used=True,
+            fast_path_reason="insufficient_evidence",
+        )
 
     # Fast State-1 healthy exit: no abnormalities visible -> skip Stage 2 LLM call cleanly
     if not abnormality_present:
@@ -1696,24 +1965,92 @@ Return strict JSON with short plain strings:
             "evidence_explanation": "No obvious visible abnormalities detected on the photographed plant surface.",
         }
         res_h = parse_vision_json_response(healthy_payload, effective_target, crop_hint, provider_label, lang)
-        res_h.performance_metrics = {
-            "prep_duration_s": prep_duration_s,
-            "stage1_duration_s": s1_out["total_duration_s"],
-            "stage2_duration_s": 0.0,
-            "total_duration_s": round(prep_duration_s + s1_out["total_duration_s"], 3),
-            "load_duration_s": s1_out["load_duration_s"],
-            "prompt_eval_duration_s": s1_out["prompt_eval_duration_s"],
-            "eval_duration_s": s1_out["eval_duration_s"],
-            "prompt_eval_count": s1_out["prompt_eval_count"],
-            "eval_count": s1_out["eval_count"],
-            "eval_tokens_per_sec": round(s1_out["eval_count"] / s1_out["eval_duration_s"], 2) if s1_out["eval_duration_s"] > 0 else 0.0,
-            "stages_executed": 1,
-            "provider": "ollama",
-            "model": model_name,
-        }
-        return res_h
+        return _attach_local_perf_metrics(
+            result=res_h,
+            prep_duration_s=prep_duration_s,
+            image_bytes_sent=img_bytes_sent,
+            image_dims_sent=img_dims_sent,
+            s1_out=s1_out,
+            stages_executed=1,
+            model_name=model_name,
+            fast_path_used=True,
+            fast_path_reason="healthy_foliage",
+        )
 
-    # ── STAGE 2: Symptom-First Text-Only Differential Assessment ──────────
+    # Emit early Stage-1 streaming progress before slow Stage-2 differential call (if abnormalities exist)
+    if progress_callback and abnormality_present and not fast_video:
+        try:
+            s1_score, s1_grade, s1_vis_lbl = calculate_visual_severity(
+                severity_str=severity_s1,
+                symptoms=visible_abns,
+                evidence=" ".join(visible_abns[:2]),
+                is_healthy=False,
+                is_assessable=True,
+                category="fungal",
+            )
+            progress_callback({
+                "stage": "stage1",
+                "detected_crop": crop_recon.get("detected_crop"),
+                "selected_crop_hint": crop_hint,
+                "crop_mismatch": bool(crop_recon.get("crop_mismatch")),
+                "crop_mismatch_explanation": crop_recon.get("crop_mismatch_explanation"),
+                "observed_crop_characteristics": observed_chars,
+                "visible_symptoms": visible_abns,
+                "visual_severity_score": s1_score,
+                "visual_severity_grade": s1_grade,
+                "visual_severity_label": s1_vis_lbl,
+                "severity": "High" if (s1_score or 0) >= 3 else ("Low" if s1_score == 1 else "Medium"),
+                "stage1_duration_s": s1_out["total_duration_s"],
+            })
+        except Exception:
+            pass
+
+    # Fast Video Call single-pass OR Conditional Fast Path for clear confirmed-crop Normal Scan
+    fv_diff = _resolve_fast_differential(crop_recon, visible_abns, abn_types, severity_s1)
+    need_stage2, stage2_reason = _should_run_stage2(crop_recon, visible_abns, abn_types, severity_s1, fv_diff)
+    if fast_video or not need_stage2:
+        fv_payload = {
+            "is_plant": True,
+            "multiple_plants_detected": multiple_plants,
+            "plant_part": plant_part,
+            "crop_name": raw_detected,
+            "crop_alternatives": crop_alts,
+            "observed_crop_characteristics": observed_chars,
+            "visual_health_status": "abnormalities_detected",
+            "abnormality_present": True,
+            "abnormality_types": abn_types,
+            "visible_symptoms": visible_abns or ["Visible abnormality observed on crop specimen."],
+            "diagnosis_label": fv_diff["diagnosis_label"],
+            "category": fv_diff["category"],
+            "disease_alternatives": fv_diff["disease_alternatives"],
+            "severity": fv_diff["severity"],
+            "confidence": None,
+            "differential_comparison": fv_diff["differential_comparison"],
+            "evidence_explanation": fv_diff["differential_comparison"],
+            "additional_observations_needed": fv_diff["additional_observations_needed"],
+            "single_image_sufficient": False,
+            "expert_review_needed": True,
+        }
+        res_fv = parse_vision_json_response(fv_payload, effective_target, crop_hint, provider_label, lang)
+        res_fv = _attach_local_perf_metrics(
+            result=res_fv,
+            prep_duration_s=prep_duration_s,
+            image_bytes_sent=img_bytes_sent,
+            image_dims_sent=img_dims_sent,
+            s1_out=s1_out,
+            stages_executed=1,
+            model_name=model_name,
+            fast_video=fast_video,
+            fast_path_used=True,
+            fast_path_reason="fast_video" if fast_video else stage2_reason,
+        )
+        logger.info(
+            f"[OllamaVision-FastPath] reason={res_fv.performance_metrics.get('fast_path_reason')} "
+            f"s1={s1_out['total_duration_s']}s crop={res_fv.crop_identification.name} label={res_fv.diagnosis.label}"
+        )
+        return res_fv
+
+    # ── STAGE 2: Compact Symptom-First Text-Only Differential Assessment ──
     diff_ref = get_crop_differential_reference(ref_crop, plant_part)
     # If visual crop was unidentified ("Unknown Plant") yet visual crop_alternatives exist (e.g. ["Rice", "Wheat"]),
     # include differential references ONLY for visual alternatives — never force unconfirmed UI hint alone.
@@ -1724,10 +2061,9 @@ Return strict JSON with short plain strings:
             if resolve_crop_name(alt_name)
         ]
         if alt_refs:
-            diff_ref = "\n\n".join(alt_refs)
+            diff_ref = "\n".join(alt_refs)
     # If visual detection and UI hint belong to same ambiguous close-up morphology family (e.g. Rice vs Wheat blades),
     # include both crop differential references so Stage 2 does not miss Wheat Rust when a close-up looks like Rice.
-    # Never inject UI hint diseases when crop was unidentified ("Unknown Plant").
     resolved_hint_for_ref = resolve_crop_name(crop_hint) if crop_hint else None
     if (
         resolved_hint_for_ref
@@ -1736,34 +2072,20 @@ Return strict JSON with short plain strings:
         and get_crop_morphology_group(ref_crop)
         and get_crop_morphology_group(ref_crop) == get_crop_morphology_group(resolved_hint_for_ref)
     ):
-        diff_ref = f"{diff_ref}\n\n{get_crop_differential_reference(resolved_hint_for_ref, plant_part)}"
+        diff_ref = f"{diff_ref}\n{get_crop_differential_reference(resolved_hint_for_ref, plant_part)}"
 
-    stage2_prompt = f"""AgriScan symptom-first pathology differential reasoner.
-Observed Crop: {crop_recon['detected_crop']} (alternatives: {crop_recon['crop_alternatives']}, unconfirmed hint: {crop_hint or 'none'}, plant part: {plant_part})
-Traits: {observed_chars}
-Visible Abnormalities: {visible_abns}
-Abnormality Types: {abn_types}
-Stage-1 Extent: {severity_s1}
-
+    stage2_prompt = f"""AgriScan differential reasoner.
+Crop: {crop_recon['detected_crop']} (hint: {crop_hint or 'none'}, part: {plant_part})
+Symptoms: {visible_abns} (types: {abn_types}, extent: {severity_s1})
 {diff_ref}
-
-Rules:
-1. NEVER invent unseen symptoms! Do NOT diagnose rust pustules, fungal spots, or insects unless those specific signs appear in Visible Abnormalities above.
-2. If Visible Abnormalities only reflect normal anatomy/maturity/lighting (e.g. golden ripe panicles, yellow flowers, minor natural blade wave, purple petiole vein tint, shadow) without real lesions/pests/necrosis, return category='healthy' and diagnosis_label='Healthy Foliage (No Obvious Visible Abnormalities)'.
-3. If visual evidence is ambiguous or insufficient to distinguish causes, set diagnosis_label='Visible abnormality detected — cause uncertain' or 'Insufficient evidence to determine visible health status' (category='unknown') and list plausible differentials + additional_observations_needed.
-4. Otherwise select the single best-supported provisional differential condition (descriptive clinical name, NEVER a single word like 'pest' or 'fungal') and populate disease_alternatives.
-5. Classify category strictly as one of: healthy | fungal | bacterial | viral | pest | nutrient | water_stress | physical | unknown.
-6. If crop is Unknown Plant or plant_part cannot verify foliar disease (e.g. stalk only), set single_image_sufficient=false and avoid claiming confirmed species-specific disease.
-Return strict JSON:
+Rules: Match ONLY symptoms listed above (dark/water-soaked blotch->Late Blight; superficial white powdery coating->Powdery Mildew fungal + dust alt; leaf-miner holes/insects->Pest). If only normal flowers/veins/lighting, set category=healthy. Return compact JSON:
 {{
-  "diagnosis_label": "most supported provisional condition, uncertain status, or healthy",
+  "diagnosis_label": "<specific provisional condition or 'Visible abnormality detected — cause uncertain'>",
   "category": "healthy|fungal|bacterial|viral|pest|nutrient|water_stress|physical|unknown",
-  "disease_alternatives": ["differential possibility 1", "differential possibility 2"],
+  "disease_alternatives": ["<alt 1>", "<alt 2>"],
   "severity": "Healthy|Low|Medium|High|Not assessable",
-  "differential_comparison": "1 concise sentence comparing top possibilities strictly from visible features",
-  "additional_observations_needed": ["1-2 field checks for the farmer"],
-  "single_image_sufficient": false,
-  "questions": ["1 clarifying field question"]
+  "differential_comparison": "<1 concise sentence>",
+  "additional_observations_needed": ["<1-2 field checks>"]
 }}"""
 
     s2_out = {"total_duration_s": 0.0, "load_duration_s": 0.0, "prompt_eval_duration_s": 0.0, "eval_duration_s": 0.0, "prompt_eval_count": 0, "eval_count": 0}
@@ -1777,8 +2099,8 @@ Return strict JSON:
                 "prompt": stage2_prompt,
                 "stream": False,
                 "format": "json",
-                "options": {"num_predict": 180, "temperature": 0.1, "num_ctx": 1280},
-                "keep_alive": "30m",
+                "options": {"num_predict": 100, "temperature": 0.1, "num_ctx": 2048},
+                "keep_alive": keep_alive,
             },
             timeout=120,
         )
@@ -1847,28 +2169,21 @@ Return strict JSON:
         lang=lang,
     )
 
-    total_ollama_s = round(s1_out["total_duration_s"] + s2_out["total_duration_s"], 3)
-    total_eval_s = round(s1_out["eval_duration_s"] + s2_out["eval_duration_s"], 3)
-    total_eval_tok = s1_out["eval_count"] + s2_out["eval_count"]
-    result.performance_metrics = {
-        "prep_duration_s": prep_duration_s,
-        "image_bytes_sent": len(buf.getvalue()),
-        "image_dims_sent": f"{img_to_send.width}x{img_to_send.height}",
-        "stage1_duration_s": s1_out["total_duration_s"],
-        "stage2_duration_s": s2_out["total_duration_s"],
-        "total_duration_s": total_ollama_s,
-        "load_duration_s": round(s1_out["load_duration_s"] + s2_out["load_duration_s"], 3),
-        "prompt_eval_duration_s": round(s1_out["prompt_eval_duration_s"] + s2_out["prompt_eval_duration_s"], 3),
-        "eval_duration_s": total_eval_s,
-        "prompt_eval_count": s1_out["prompt_eval_count"] + s2_out["prompt_eval_count"],
-        "eval_count": total_eval_tok,
-        "eval_tokens_per_sec": round(total_eval_tok / total_eval_s, 2) if total_eval_s > 0 else 0.0,
-        "stages_executed": stages_run,
-        "provider": "ollama",
-        "model": model_name,
-    }
+    result = _attach_local_perf_metrics(
+        result=result,
+        prep_duration_s=prep_duration_s,
+        image_bytes_sent=img_bytes_sent,
+        image_dims_sent=img_dims_sent,
+        s1_out=s1_out,
+        s2_out=s2_out,
+        stages_executed=stages_run,
+        model_name=model_name,
+        fast_path_used=False,
+        fast_path_reason=stage2_reason,
+    )
     logger.info(
-        f"[OllamaVision-2Stage] total={total_ollama_s}s (s1={s1_out['total_duration_s']}s, s2={s2_out['total_duration_s']}s, "
+        f"[OllamaVision-2Stage] total={result.performance_metrics['total_duration_s']}s "
+        f"(s1={s1_out['total_duration_s']}s, s2={s2_out['total_duration_s']}s, reason={stage2_reason}, "
         f"prep={prep_duration_s}s, crop={result.crop_identification.name}, mismatch={result.crop_mismatch}, label={result.diagnosis.label})"
     )
     return result

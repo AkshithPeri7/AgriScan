@@ -464,6 +464,21 @@ SEVERITY_LABEL_TRANSLATIONS = {
         "or": "ମାଟି ଉପରିଭାଗ ପରୀକ୍ଷା — ସଠିକ ପୋଷକ ତତ୍ତ୍ୱ ପାଇଁ ଲ୍ୟାବ ପରୀକ୍ଷା ଆବଶ୍ୟକ",
         "as": "মাটিৰ উপৰিভাগ পৰীক্ষা — ৰাসায়নিক পুষ্টিৰ বাবে পৰীক্ষাগাৰ টেষ্ট প্ৰয়োজন",
         "ur": "مٹی کی سطح کا معائنہ — غذائی اجزاء کے لیے لیبارٹری ٹیسٹ لازمی ہے"
+    },
+    "not_assessable": {
+        "en": "Visual damage grading not assessable from this photograph",
+        "hi": "इस फ़ोटो से दृश्य क्षति का स्तर निर्धारित नहीं किया जा सका",
+        "kn": "ಈ ಚಿತ್ರದಿಂದ ದೃಶ್ಯ ಹಾನಿ ಮಟ್ಟವನ್ನು ಅಳೆಯಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ",
+        "te": "ఈ ఫోటో నుండి దృశ్య నష్టం స్థాయిని నిర్ధారించలేకపోయాము",
+        "ta": "இந்தப் புகைப்படத்திலிருந்து சேத அளவைக் கணிக்க முடியவில்லை",
+        "ml": "ഈ ഫോട്ടോയിൽ നിന്ന് രോഗതീവ്രത വിലയിരുത്താനായില്ല",
+        "mr": "या फोटोवरून नुकसानाची पातळी निश्चित करता आली नाही",
+        "gu": "આ ફોટો પરથી દૃશ્ય નુકસાનનું સ્તર નક્કી થઈ શક્યું નથી",
+        "pa": "ਇਸ ਫੋਟੋ ਤੋਂ ਨੁਕਸਾਨ ਦਾ ਪੱਧਰ ਨਿਰਧਾਰਤ ਨਹੀਂ ਕੀਤਾ ਜਾ ਸਕਿਆ",
+        "bn": "এই ছবি থেকে দৃশ্যমান ক্ষতির মাত্রা নির্ণয় করা যায়নি",
+        "or": "ଏହି ଫଟୋରୁ ଦୃଶ୍ୟମାନ କ୍ଷତି ସ୍ତର ନିର୍ଣ୍ଣୟ କରିହେଲା ନାହିଁ",
+        "as": "এই ফটোখনৰ পৰা দৃশ্যমান ক্ষতিৰ স্তৰ নিৰ্ধাৰণ কৰিব পৰা নগ'ল",
+        "ur": "اس تصویر سے نقصان کی سطح کا تعین نہیں ہو سکا"
     }
 }
 
@@ -879,12 +894,22 @@ def localize_diagnosis_result(prediction: Dict[str, Any], lang: str) -> Dict[str
 
     # 3. Localize Severity Label & Grade
     vis_grade = result.get("visual_severity_grade") or ""
+    matched_grade = False
     for grade_key in ["0/4", "1/4", "2/4", "3/4", "4/4"]:
         if grade_key in str(vis_grade) or grade_key in str(result.get("visual_severity_label", "")):
             result["visual_severity_label"] = SEVERITY_LABEL_TRANSLATIONS[grade_key].get(code, result.get("visual_severity_label"))
+            matched_grade = True
             break
     if result.get("scan_target") == "soil":
         result["visual_severity_label"] = SEVERITY_LABEL_TRANSLATIONS["soil_check"].get(code, "Soil surface check")
+    elif not matched_grade and (
+        "not assessable" in str(vis_grade).lower()
+        or "not assessable" in str(result.get("visual_severity_label", "")).lower()
+        or "not assessable" in str(result.get("severity", "")).lower()
+    ):
+        result["visual_severity_label"] = SEVERITY_LABEL_TRANSLATIONS["not_assessable"].get(
+            code, SEVERITY_LABEL_TRANSLATIONS["not_assessable"]["en"]
+        )
     elif "identified as" in str(result.get("visual_severity_label", "")).lower():
         c_part = str(result.get("visual_severity_label", "")).split("as")[-1].strip()
         loc_c = CROP_NAMES_TRANSLATION.get(c_part, {}).get(code, c_part)

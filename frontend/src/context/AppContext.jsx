@@ -1,8 +1,9 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import { getTranslationsForLang, getBundledTranslations, FALLBACK_LANGUAGES } from '../i18n';
-import { fetchLanguages, relocalizeDiagnosis, fetchGuestQuota, claimGuestScans } from '../api/client';
+import { fetchLanguages, relocalizeDiagnosis, fetchGuestQuota, claimGuestScans, fetchCurrentFarmer } from '../api/client';
 import { DASHBOARD_CROPS } from '../utils/cropRegistry';
 import { getLocalizedFarmerName, getFarmerNameOverrides, saveFarmerNameOverride } from '../utils/farmerName';
+import { resolveAuthStatus, clearAuthStorageKeepGuestQuota } from '../utils/authState';
 
 const AppContext = createContext();
 
@@ -17,9 +18,19 @@ export const APP_THEMES = [
 ];
 
 export function AppProvider({ children }) {
-  // Session-based farmer profile: ALWAYS logged out automatically when application/tab/window is closed
+  // Persistent authenticated farmer profile across refresh & close; cleared explicitly on logout.
+  // Guest sessions remain session-scoped and never leak across accounts.
   const [farmerUser, setFarmerUser] = useState(() => {
     try {
+      const savedPersistent = localStorage.getItem('agriscan_auth_user');
+      if (savedPersistent) {
+        const parsedAuth = JSON.parse(savedPersistent);
+        if (parsedAuth && parsedAuth.isLoggedIn && !parsedAuth.isGuest && parsedAuth.id && parsedAuth.access_token) {
+          sessionStorage.setItem('agriscan_session_active', '1');
+          sessionStorage.setItem('agriscan_farmer_session', JSON.stringify(parsedAuth));
+          return parsedAuth;
+        }
+      }
       const sessionActive = sessionStorage.getItem('agriscan_session_active');
       if (!sessionActive) {
         localStorage.removeItem('agriscan_farmer');
@@ -37,6 +48,11 @@ export function AppProvider({ children }) {
   // Language preference - strict priority: 1) Active/user session, 2) localStorage, 3) Default 'en'
   const [selectedLang, setSelectedLang] = useState(() => {
     try {
+      const savedAuth = localStorage.getItem('agriscan_auth_user');
+      const parsedAuth = savedAuth ? JSON.parse(savedAuth) : null;
+      if (parsedAuth?.preferred_lang) {
+        return parsedAuth.preferred_lang;
+      }
       const savedSession = sessionStorage.getItem('agriscan_farmer_session');
       const parsed = savedSession ? JSON.parse(savedSession) : null;
       if (parsed?.preferred_lang) {
@@ -48,12 +64,15 @@ export function AppProvider({ children }) {
     }
   });
 
-  // Language Gate: Strictly requires explicit confirmation on every fresh application launch.
-  // Uses sessionStorage ('agriscan_session_lang_confirmed') which is cleared when the tab/browser is closed,
-  // but persists across page refreshes within the active session.
+  // Returning authenticated farmers skip repeated LanguageGate when language is already confirmed
   const [hasChosenLang, setHasChosenLang] = useState(() => {
     try {
-      return sessionStorage.getItem('agriscan_session_lang_confirmed') === '1';
+      if (sessionStorage.getItem('agriscan_session_lang_confirmed') === '1') {
+        return true;
+      }
+      const savedAuth = localStorage.getItem('agriscan_auth_user');
+      const parsedAuth = savedAuth ? JSON.parse(savedAuth) : null;
+      return Boolean(parsedAuth?.id && parsedAuth?.access_token && localStorage.getItem('agriscan_lang'));
     } catch (_) {
       return false;
     }
@@ -94,9 +113,9 @@ export function AppProvider({ children }) {
   const setLatestDiagnosis = (diag) => {
     setLatestDiagnosisState(diag);
     try {
-      if (diag) {
+      if (diag && !diag.isPartialStreaming) {
         sessionStorage.setItem('agriscan_latest_diagnosis', JSON.stringify(diag));
-      } else {
+      } else if (!diag) {
         sessionStorage.removeItem('agriscan_latest_diagnosis');
       }
     } catch (_) {}
@@ -146,6 +165,8 @@ export function AppProvider({ children }) {
   const openGuestLimitModal = () => setIsGuestLimitModalOpen(true);
   const closeGuestLimitModal = () => setIsGuestLimitModalOpen(false);
   const [isVideoCallActive, setIsVideoCallActive] = useState(false);
+  const [historyVersion, setHistoryVersion] = useState(0);
+  const triggerHistoryRefresh = () => setHistoryVersion((v) => v + 1);
 
   useEffect(() => {
     const handleOpen = () => setIsGuestLimitModalOpen(true);
@@ -158,10 +179,14 @@ export function AppProvider({ children }) {
     };
   }, []);
 
-  const isGuest = !farmerUser || !farmerUser.id || farmerUser.isGuest === true;
-  const guestScanCount = isGuest ? (guestQuota?.scans_used || 0) : 0;
-  const guestScansRemaining = isGuest ? (guestQuota?.scans_remaining ?? Math.max(0, MAX_GUEST_SCANS - guestScanCount)) : null;
-  const isGuestLimitReached = isGuest && (guestQuota?.can_scan === false || guestScanCount >= MAX_GUEST_SCANS);
+  const authEpochRef = useRef(0);
+  const authStatus = resolveAuthStatus(farmerUser, false);
+  const isAuthenticatedFarmer = authStatus === 'farmer';
+  const isGuest = authStatus === 'guest';
+  const hasProtectedAccess = isAuthenticatedFarmer || isGuest;
+  const guestScanCount = !isAuthenticatedFarmer ? (guestQuota?.scans_used || 0) : 0;
+  const guestScansRemaining = !isAuthenticatedFarmer ? (guestQuota?.scans_remaining ?? Math.max(0, MAX_GUEST_SCANS - guestScanCount)) : null;
+  const isGuestLimitReached = !isAuthenticatedFarmer && (guestQuota?.can_scan === false || guestScanCount >= MAX_GUEST_SCANS);
 
   const refreshGuestQuota = async () => {
     try {
@@ -215,6 +240,41 @@ export function AppProvider({ children }) {
     refreshGuestQuota();
   }, [farmerUser?.id]);
 
+  // Verify persisted authenticated farmer session against backend on startup without breaking offline grace
+  useEffect(() => {
+    if (!farmerUser?.id || farmerUser?.isGuest || !farmerUser?.access_token) return;
+    let active = true;
+    const epochAtStart = authEpochRef.current;
+    fetchCurrentFarmer(farmerUser.access_token)
+      .then((serverProfile) => {
+        if (!active || epochAtStart !== authEpochRef.current || !serverProfile?.id) return;
+        setFarmerUser((prev) => {
+          if (!prev || prev.id !== serverProfile.id) return prev;
+          const next = {
+            ...prev,
+            ...serverProfile,
+            isLoggedIn: true,
+            isGuest: false,
+            access_token: prev.access_token
+          };
+          try {
+            sessionStorage.setItem('agriscan_farmer_session', JSON.stringify(next));
+            localStorage.setItem('agriscan_auth_user', JSON.stringify(next));
+          } catch (_) {}
+          return next;
+        });
+      })
+      .catch((err) => {
+        if (!active || epochAtStart !== authEpochRef.current) return;
+        if (err?.status === 401 || err?.status === 404) {
+          logoutFarmer();
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Load language strings whenever selectedLang changes
   useEffect(() => {
     let isMounted = true;
@@ -236,7 +296,7 @@ export function AppProvider({ children }) {
     });
 
     // Re-localize active diagnosis in-place (<5ms) without re-running vision models
-    if (latestDiagnosis) {
+    if (latestDiagnosis && !latestDiagnosis.isPartialStreaming) {
       relocalizeDiagnosis(latestDiagnosis, selectedLang).then((newDiag) => {
         if (isMounted && newDiag) {
           setLatestDiagnosisState(newDiag);
@@ -317,6 +377,11 @@ export function AppProvider({ children }) {
       const updatedUser = { ...farmerUser, preferred_lang: langCode };
       setFarmerUser(updatedUser);
       sessionStorage.setItem('agriscan_farmer_session', JSON.stringify(updatedUser));
+      if (!updatedUser.isGuest && updatedUser.id && updatedUser.access_token) {
+        try {
+          localStorage.setItem('agriscan_auth_user', JSON.stringify(updatedUser));
+        } catch (_) {}
+      }
     }
     setHasChosenLang(true);
   };
@@ -334,7 +399,7 @@ export function AppProvider({ children }) {
     setIsAuthModalOpen(false);
   };
 
-  // Farmer login handler (session-based)
+  // Farmer login handler (persistent authenticated profile)
   const loginFarmerProfile = (userData) => {
     // Clear previous user's in-memory diagnosis to prevent data leakage
     setLatestDiagnosisState(null);
@@ -354,10 +419,14 @@ export function AppProvider({ children }) {
       district: userData?.district || null,
       irrigation_type: userData?.irrigation_type || null,
       preferred_lang: userData?.preferred_lang || selectedLang,
+      scan_count: userData?.saved_reports_count ?? userData?.scan_count ?? 0,
+      saved_reports_count: userData?.saved_reports_count ?? userData?.scan_count ?? 0,
+      total_scans_completed: userData?.total_scans_completed ?? userData?.scan_count ?? 0,
       access_token: userData?.access_token || null,
       isLoggedIn: true,
       isGuest: false
     };
+    authEpochRef.current += 1;
     setFarmerUser(profile);
     setFarmerNameOverrides(getFarmerNameOverrides(profile.id));
     setSelectedLang(profile.preferred_lang);
@@ -365,38 +434,61 @@ export function AppProvider({ children }) {
     sessionStorage.setItem('agriscan_session_lang_confirmed', '1');
     localStorage.setItem('agriscan_lang', profile.preferred_lang);
     sessionStorage.setItem('agriscan_farmer_session', JSON.stringify(profile));
+    if (profile.access_token) {
+      try {
+        localStorage.setItem('agriscan_auth_user', JSON.stringify(profile));
+      } catch (_) {}
+    }
     localStorage.removeItem('agriscan_farmer');
     setIsAuthModalOpen(false);
     setHasChosenLang(true);
 
-    // Refresh quota and claim guest scans to account
+    // Refresh quota, claim any verified guest scans, and notify History listeners
     refreshGuestQuota();
-    claimGuestScans().catch(() => {});
+    claimGuestScans()
+      .catch(() => {})
+      .finally(() => triggerHistoryRefresh());
   };
 
-  // Update existing farmer profile in state and session
-  const updateFarmerProfileData = (updatedData) => {
+  // Update existing farmer profile in state and persistent storage WITHOUT clobbering access_token
+  const updateFarmerProfileData = (updatedData, { syncLanguage = true } = {}) => {
     setFarmerUser((prev) => {
-      const merged = { ...prev, ...updatedData };
-      sessionStorage.setItem('agriscan_farmer_session', JSON.stringify(merged));
+      const preservedToken = updatedData?.access_token || prev?.access_token || null;
+      const merged = {
+        ...prev,
+        ...updatedData,
+        access_token: preservedToken
+      };
+      try {
+        sessionStorage.setItem('agriscan_farmer_session', JSON.stringify(merged));
+        if (merged?.id && !merged?.isGuest && preservedToken) {
+          localStorage.setItem('agriscan_auth_user', JSON.stringify(merged));
+        }
+      } catch (_) {}
       return merged;
     });
-    if (updatedData?.preferred_lang) {
+    if (syncLanguage && updatedData?.preferred_lang) {
       chooseLanguage(updatedData.preferred_lang);
     }
   };
 
-  // Farmer logout handler (clears session, resets history state, and returns to language gate)
+  // Farmer logout handler (clears persistent & session credentials, preserves guest quota ID, returns to language gate without entering guest mode)
   const logoutFarmer = () => {
-    sessionStorage.removeItem('agriscan_session_active');
-    sessionStorage.removeItem('agriscan_session_lang_confirmed');
-    sessionStorage.removeItem('agriscan_farmer_session');
-    sessionStorage.removeItem('agriscan_latest_diagnosis');
-    localStorage.removeItem('agriscan_farmer');
+    authEpochRef.current += 1;
+    try {
+      window.dispatchEvent(new CustomEvent('agriscan_logout'));
+    } catch (_) {}
+    clearAuthStorageKeepGuestQuota(sessionStorage, localStorage);
+    setLanguageReturnUrl(null);
+    setIsAuthModalOpen(false);
+    setIsGuestLimitModalOpen(false);
+    setIsVideoCallActive(false);
     setLatestDiagnosisState(null);
     setFarmerNameOverrides({});
     setFarmerUser(null);
+    triggerHistoryRefresh();
     setHasChosenLang(false);
+    refreshGuestQuota();
   };
 
   // Change crop handler
@@ -504,6 +596,9 @@ export function AppProvider({ children }) {
         authModalMode,
         openAuthModal,
         closeAuthModal,
+        authStatus,
+        isAuthenticatedFarmer,
+        hasProtectedAccess,
         isGuest,
         guestQuota,
         guestScanCount,
@@ -519,7 +614,9 @@ export function AppProvider({ children }) {
         closeGuestLimitModal,
         claimGuestScans,
         isVideoCallActive,
-        setIsVideoCallActive
+        setIsVideoCallActive,
+        historyVersion,
+        triggerHistoryRefresh
       }}
     >
       {children}

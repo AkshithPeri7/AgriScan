@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { diagnoseCrop } from '../api/client';
+import { diagnoseCropProgressive } from '../api/client';
 import { getCropDisplayName } from '../utils/cropNames';
 import { getLocalizedSampleLeaf } from '../utils/localizedData';
 import {
@@ -45,7 +45,8 @@ export default function Scan() {
     isGuestLimitReached,
     openGuestLimitModal,
     refreshGuestQuota,
-    updateGuestQuotaState
+    updateGuestQuotaState,
+    triggerHistoryRefresh
   } = useApp();
   const navigate = useNavigate();
 
@@ -61,6 +62,7 @@ export default function Scan() {
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [analysisError, setAnalysisError] = useState(null);
   const [scanningPhase, setScanningPhase] = useState('Initializing scan...');
+  const [stage1Preview, setStage1Preview] = useState(null);
 
 
 
@@ -199,7 +201,25 @@ export default function Scan() {
   // Mount/Unmount lifecycle: guarantee camera & in-flight requests terminate cleanly on unmount
   useEffect(() => {
     isMountedRef.current = true;
+    const onLogoutCleanup = () => {
+      scanRequestIdRef.current++;
+      clearPhaseTimers();
+      if (abortControllerRef.current) {
+        try {
+          abortControllerRef.current.abort();
+        } catch (_) {}
+        abortControllerRef.current = null;
+      }
+      stopCamera();
+      if (isMountedRef.current) {
+        setIsAnalyzing(false);
+        setStage1Preview(null);
+        setAnalysisError(null);
+      }
+    };
+    window.addEventListener('agriscan_logout', onLogoutCleanup);
     return () => {
+      window.removeEventListener('agriscan_logout', onLogoutCleanup);
       isMountedRef.current = false;
       scanRequestIdRef.current++;
       clearPhaseTimers();
@@ -505,6 +525,7 @@ export default function Scan() {
 
     setIsAnalyzing(true);
     setAnalysisError(null);
+    setStage1Preview(null);
 
     // Honest processing lifecycle stages (no fabricated percentages or ETA)
     setScanningPhase(t.stage_preparing_image || 'Preparing image...');
@@ -526,12 +547,17 @@ export default function Scan() {
     phaseTimersRef.current = [t1, t2, t3];
 
     try {
-      const result = await diagnoseCrop(
+      const result = await diagnoseCropProgressive(
         selectedFile,
         scanTarget === 'soil' ? 'Farm Soil' : selectedCrop,
         selectedLang,
         scanTarget,
-        { userId: farmerUser?.id || null, signal: controller.signal }
+        { userId: farmerUser?.id || null, signal: controller.signal },
+        (s1Data) => {
+          if (!isMountedRef.current || reqId !== scanRequestIdRef.current) return;
+          setStage1Preview(s1Data);
+          setScanningPhase(t.stage_preparing_report || 'Stage 1 complete — matching pathology & care...');
+        }
       );
       clearPhaseTimers();
 
@@ -543,6 +569,29 @@ export default function Scan() {
         updateGuestQuotaState(result.guest_quota);
       } else {
         refreshGuestQuota();
+      }
+
+      const isUnassessableUncertain =
+        result.status === 'uncertain' &&
+        result.scan_target !== 'soil' &&
+        (result.visual_severity_score === null || result.visual_severity_grade === 'Not assessable');
+
+      if (result.status === 'no_target' || isUnassessableUncertain) {
+        setLatestDiagnosis(null);
+        const guidanceMsg =
+          result.warning ||
+          (Array.isArray(result.image_observations) ? result.image_observations[1] || result.image_observations[0] : null) ||
+          (result.status === 'no_target'
+            ? scanTarget === 'soil'
+              ? (t.no_soil_detected_msg || 'No soil detected. Please point your camera at a clear soil surface.')
+              : (t.no_plant_detected_msg || 'No plant detected. Please point your camera at a crop leaf or upload a clear plant photograph.')
+            : (t.unclear_target_msg || 'Unable to identify the target clearly. Please capture a clearer image.'));
+        setAnalysisError(guidanceMsg);
+        return;
+      }
+
+      if (!isGuest) {
+        triggerHistoryRefresh?.();
       }
 
       setLatestDiagnosis({
@@ -573,6 +622,7 @@ export default function Scan() {
       }
       if (isMountedRef.current && reqId === scanRequestIdRef.current) {
         setIsAnalyzing(false);
+        setStage1Preview(null);
       }
     }
   };
@@ -692,6 +742,41 @@ export default function Scan() {
             <div className="scanning-spinner-box">
               <RefreshCw size={36} className="spin-slow text-leaf" />
               <p className="scanning-phase-text">{scanningPhase} ({elapsedSeconds}s)</p>
+              {stage1Preview && (
+                <div
+                  className="stage1-live-preview"
+                  style={{
+                    background: 'var(--bg-surface)',
+                    border: '1px solid var(--border-subtle)',
+                    borderRadius: '10px',
+                    padding: '10px 14px',
+                    margin: '8px 0 10px',
+                    textAlign: 'left',
+                    maxWidth: '320px',
+                    width: '100%',
+                    fontSize: '0.8rem',
+                    lineHeight: 1.4,
+                    color: 'var(--ink-primary)'
+                  }}
+                >
+                  <div>
+                    <strong>{t.identified_crop || 'Detected Crop'}:</strong>{' '}
+                    {getCropDisplayName(stage1Preview.detected_crop || selectedCrop, selectedLang)}
+                    {stage1Preview.crop_mismatch ? ` (${t.crop_mismatch_badge || 'Crop mismatch flagged'})` : ''}
+                  </div>
+                  {stage1Preview.visual_severity_grade && (
+                    <div>
+                      <strong>{t.visual_severity || 'Visual Severity'}:</strong>{' '}
+                      {stage1Preview.visual_severity_grade}
+                    </div>
+                  )}
+                  {Array.isArray(stage1Preview.visible_symptoms) && stage1Preview.visible_symptoms.length > 0 && (
+                    <div style={{ color: 'var(--ink-secondary)', marginTop: '4px' }}>
+                      {stage1Preview.visible_symptoms.slice(0, 2).join(' • ')}
+                    </div>
+                  )}
+                </div>
+              )}
               <p className="scanning-sub-note">
                 {t.scan_in_progress_notice || 'Running local AI vision analysis — cancel anytime before completion.'}
               </p>

@@ -21,6 +21,7 @@ from app.services.treatment_localizer import (
     SEVERITY_LABEL_TRANSLATIONS,
     localize_diagnosis_result
 )
+from app.services.crop_registry import resolve_crop_name
 
 # In-memory fast cache for localized scan items: (scan_id, lang) -> dict
 _HISTORY_ITEM_CACHE: Dict[tuple, Dict[str, Any]] = {}
@@ -94,16 +95,19 @@ def normalize_scan_record(s: Scan, lang: str = "en") -> ScanHistoryItem:
         vis_label = diag_data.get("visual_severity_label")
         if not vis_grade and "pathology_assessment" in diag_data:
             pa = diag_data["pathology_assessment"]
-            vis_score = vis_score or pa.get("severity_score")
-            vis_grade = vis_grade or pa.get("severity_grade")
-            vis_label = vis_label or pa.get("severity_label")
+            if vis_score is None:
+                vis_score = pa.get("severity_score")
+            if vis_grade is None:
+                vis_grade = pa.get("severity_grade")
+            if not vis_label:
+                vis_label = pa.get("severity_label")
     else:
         # Legacy fallback severity grade
         if "soil" in s.crop_name.lower() or "soil" in s.disease_name.lower():
             scan_target = "soil"
         is_healthy = s.severity == "Healthy" or "healthy" in s.disease_name.lower()
         vis_score = 0 if is_healthy else (3 if s.severity == "High" else 2)
-        vis_grade = "0/4" if is_healthy else (3 if s.severity == "High" else "2/4")
+        vis_grade = "0/4" if is_healthy else ("3/4" if s.severity == "High" else "2/4")
         vis_label = "No obvious visible damage" if is_healthy else ("Extensive visible damage" if s.severity == "High" else "Moderate visible damage")
 
     created_iso = s.created_at.isoformat() if hasattr(s.created_at, "isoformat") else str(s.created_at)
@@ -114,14 +118,22 @@ def normalize_scan_record(s: Scan, lang: str = "en") -> ScanHistoryItem:
     elif str(s.id).startswith("vc_"):
         source_type = "video_call"
 
+    raw_crop_clean = re.sub(r"\s*\((?:Unverified|Not Yet Verified)\)", "", s.crop_name or "", flags=re.IGNORECASE).strip()
+    canonical_crop = resolve_crop_name(raw_crop_clean) or raw_crop_clean or s.crop_name
+
+    norm_severity = s.severity
+    if vis_score is None and scan_target != "soil" and (vis_grade or "").lower() == "not assessable":
+        norm_severity = "Not assessable"
+
     item = ScanHistoryItem(
         id=s.id,
         user_id=s.user_id,
         crop_name=s.crop_name,
+        canonical_crop=canonical_crop,
         disease_name=s.disease_name,
         latin_name=s.latin_name,
         confidence=s.confidence if (s.confidence and s.confidence > 0) else None,
-        severity=s.severity,
+        severity=norm_severity,
         visual_severity_score=vis_score,
         visual_severity_grade=vis_grade,
         visual_severity_label=vis_label,
@@ -142,8 +154,12 @@ def localize_scan_item(item: ScanHistoryItem, lang: str) -> ScanHistoryItem:
         return item
     code = lang.lower()
     crop = item.crop_name
-    localized_crop = CROP_NAMES_TRANSLATION.get(crop, {}).get(code, crop)
-    item.crop_name = localized_crop
+    crop_key = item.canonical_crop or re.sub(r"\s*\((?:Unverified|Not Yet Verified)\)", "", crop or "", flags=re.IGNORECASE).strip()
+    localized_crop = CROP_NAMES_TRANSLATION.get(crop_key, CROP_NAMES_TRANSLATION.get(crop, {})).get(code, crop)
+    if "(Unverified)" in (crop or "") and localized_crop != crop:
+        item.crop_name = f"{localized_crop}"
+    else:
+        item.crop_name = localized_crop
 
     # Localize visual severity label
     vis_grade = str(item.visual_severity_grade or "")
@@ -203,6 +219,12 @@ def get_user_scan_history(
     - Never leaks other farmers' scans, unowned legacy scans, or mock data to newly created accounts.
     """
     auth_user_id = get_optional_user_id(credentials)
+
+    if auth_user_id is None and credentials and credentials.credentials:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session expired or invalid token. Please log in again to view your saved History."
+        )
 
     # If unauthenticated, do not return registered users' scans
     if auth_user_id is None:
@@ -273,9 +295,27 @@ def save_assessment_to_history(
     Idempotent on assessment_id to prevent duplicate history entries on repeat clicks.
     Never consumes additional guest quota.
     """
+    diag_in = req.diagnosis_data or {}
+    status_in = str(diag_in.get("status") or "").lower().strip()
+    disease_in = (req.disease_name or "").strip().lower()
+    crop_in = (req.crop_name or "").strip().lower()
+    sev_grade_in = str(diag_in.get("visual_severity_grade") or req.severity or "").strip().lower()
+    scan_tgt_in = str(req.scan_target or diag_in.get("scan_target") or "leaf").strip().lower()
+
+    if (
+        status_in in ("no_target", "unavailable", "no_frame", "processing", "ready")
+        or disease_in in ("no plant or soil detected", "target unclear", "invalid image", "ai diagnosis not configured", "no plant", "none")
+        or (scan_tgt_in != "soil" and sev_grade_in == "not assessable" and crop_in in ("", "unknown", "unknown plant", "none", "no plant or soil detected"))
+        or (status_in == "uncertain" and scan_tgt_in != "soil" and diag_in.get("visual_severity_score") is None and "not assessable" in sev_grade_in)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Only valid crop or soil assessments can be saved to History."
+        )
+
     raw_aid = re.sub(r"[^a-zA-Z0-9_-]", "", (req.assessment_id or "").strip())[:40]
     if raw_aid:
-        scan_id = raw_aid if raw_aid.startswith("vc_") else f"vc_{raw_aid}"
+        scan_id = raw_aid if (raw_aid.startswith("vc_") or raw_aid.startswith("scn_")) else f"vc_{raw_aid}"
     else:
         scan_id = f"vc_{uuid.uuid4().hex[:10]}"
 
@@ -312,6 +352,12 @@ def save_assessment_to_history(
         notes=json.dumps(diag_payload, ensure_ascii=False)
     )
     db.add(scan_record)
+    from app.models.models import User
+    farmer_row = db.query(User).filter(User.id == auth_user_id).first()
+    if farmer_row is not None:
+        prior_saved = db.query(Scan).filter(Scan.user_id == auth_user_id).count()
+        prior_total = int(getattr(farmer_row, "total_scans_completed", 0) or 0)
+        farmer_row.total_scans_completed = max(prior_total, prior_saved) + 1
     db.commit()
     db.refresh(scan_record)
 

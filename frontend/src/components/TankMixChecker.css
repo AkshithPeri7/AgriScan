@@ -23,23 +23,28 @@
 }
 
 /* Header */
-.tankmix-header {
+.tankmix-container .tankmix-header-bar {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  align-items: flex-start;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  width: 100%;
   margin-bottom: 1.25rem;
   padding-bottom: 1rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.08));
 }
 
-.tankmix-title-group {
+.tankmix-container .tankmix-title-group {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.85rem;
+  flex: 1 1 320px;
+  min-width: 0;
+  text-align: start;
 }
 
-.tankmix-badge-icon {
+.tankmix-container .tankmix-badge-icon {
   width: 44px;
   height: 44px;
   border-radius: 12px;
@@ -52,56 +57,79 @@
   flex-shrink: 0;
 }
 
-.status-danger .tankmix-badge-icon {
+.tankmix-container.status-danger .tankmix-badge-icon {
   background: rgba(239, 68, 68, 0.15);
   border-color: rgba(239, 68, 68, 0.3);
   color: #fca5a5;
 }
 
-.status-warning .tankmix-badge-icon {
+.tankmix-container.status-warning .tankmix-badge-icon {
   background: rgba(245, 158, 11, 0.15);
   border-color: rgba(245, 158, 11, 0.3);
   color: #fde047;
 }
 
-.tankmix-title {
-  margin: 0;
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: #f0fdf4;
+.tankmix-container .tankmix-heading-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  text-align: start;
 }
 
-.tankmix-subtitle {
-  margin: 0.2rem 0 0 0;
+.tankmix-container .tankmix-title {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--halvo-text-heading, var(--ink-primary, #f0fdf4));
+  word-break: normal;
+  overflow-wrap: break-word;
+}
+
+.tankmix-container .tankmix-subtitle {
+  margin: 0;
   font-size: 0.82rem;
-  color: rgba(255, 255, 255, 0.65);
-  line-height: 1.35;
+  color: var(--halvo-text-muted, var(--ink-secondary, rgba(255, 255, 255, 0.72)));
+  line-height: 1.45;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 
 /* Audio listen button */
-.tankmix-audio-btn {
-  display: flex;
+.tankmix-container .tankmix-audio-btn {
+  display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #cbd5e1;
-  padding: 0.45rem 0.85rem;
+  justify-content: center;
+  gap: 0.45rem;
+  flex: 0 1 auto;
+  max-width: 100%;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-subtle, rgba(255, 255, 255, 0.14));
+  color: var(--ink-primary, #e2e8f0);
+  padding: 0.5rem 0.9rem;
   border-radius: 9999px;
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 600;
+  line-height: 1.25;
+  text-align: start;
   cursor: pointer;
-  white-space: nowrap;
+  white-space: normal;
   transition: all 0.2s ease;
 }
 
-.tankmix-audio-btn:hover {
-  background: rgba(74, 222, 128, 0.15);
-  border-color: rgba(74, 222, 128, 0.3);
-  color: #86efac;
+.tankmix-container .tankmix-audio-btn svg {
+  flex-shrink: 0;
 }
 
-.tankmix-audio-btn.playing {
+.tankmix-container .tankmix-audio-btn:hover {
+  background: rgba(74, 222, 128, 0.16);
+  border-color: rgba(74, 222, 128, 0.35);
+  color: var(--leaf-green-dark, #86efac);
+}
+
+.tankmix-container .tankmix-audio-btn.playing {
   background: rgba(239, 68, 68, 0.18);
   border-color: rgba(239, 68, 68, 0.4);
   color: #fca5a5;
@@ -286,15 +314,16 @@
   background: rgba(255, 255, 255, 0.03);
   padding: 0.9rem 1rem;
   border-radius: 10px;
-  border-left: 3px solid #4ade80;
+  border-inline-start: 3px solid #4ade80;
+  text-align: start;
 }
 
 .status-danger .tankmix-explanation {
-  border-left-color: #ef4444;
+  border-inline-start-color: #ef4444;
 }
 
 .status-warning .tankmix-explanation {
-  border-left-color: #f59e0b;
+  border-inline-start-color: #f59e0b;
 }
 
 .explanation-paragraph {
@@ -350,10 +379,11 @@
 
 .wales-list {
   margin: 0;
-  padding-left: 1.25rem;
+  padding-inline-start: 1.25rem;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
+  text-align: start;
 }
 
 .wales-step-item {
@@ -406,18 +436,84 @@
 
 .jar-test-drawer ol {
   margin: 0;
-  padding-left: 1.2rem;
+  padding-inline-start: 1.2rem;
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
+  text-align: start;
+}
+
+/* Theme contrast overrides for Light mode */
+:root[data-theme="light"] .tankmix-container .tankmix-audio-btn {
+  background: rgba(15, 23, 42, 0.05);
+  border-color: rgba(15, 23, 42, 0.16);
+  color: #1e293b;
+}
+
+:root[data-theme="light"] .tankmix-container .mix-label {
+  color: #334155;
+}
+
+:root[data-theme="light"] .tankmix-container .mix-select,
+:root[data-theme="light"] .tankmix-container .wales-sequence-card,
+:root[data-theme="light"] .tankmix-container .jar-test-drawer {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(15, 23, 42, 0.14);
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .tankmix-container .tankmix-details-grid {
+  background: rgba(15, 23, 42, 0.04);
+  border-color: rgba(15, 23, 42, 0.08);
+}
+
+:root[data-theme="light"] .tankmix-container .stat-label {
+  color: #475569;
+}
+
+:root[data-theme="light"] .tankmix-container .stat-value,
+:root[data-theme="light"] .tankmix-container .explanation-paragraph,
+:root[data-theme="light"] .tankmix-container .wales-step-item,
+:root[data-theme="light"] .tankmix-container .banner-headline {
+  color: #0f172a;
+}
+
+:root[data-theme="light"] .tankmix-container .tankmix-banner.safe {
+  color: #14532d;
+}
+
+:root[data-theme="light"] .tankmix-container .tankmix-banner.danger {
+  color: #7f1d1d;
+}
+
+:root[data-theme="light"] .tankmix-container .tankmix-banner.warning {
+  color: #78350f;
+}
+
+:root[data-theme="light"] .tankmix-container .recommendation-callout {
+  color: #14532d;
+}
+
+@media (max-width: 768px) {
+  .tankmix-container .tankmix-header-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .tankmix-container .tankmix-title-group {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+  .tankmix-container .tankmix-audio-btn {
+    align-self: flex-start;
+  }
 }
 
 @media (max-width: 640px) {
-  .tankmix-header {
-    flex-direction: column;
-    align-items: flex-start;
+  .tankmix-container {
+    padding: 1.1rem;
   }
-  .tankmix-inputs-grid {
+  .tankmix-container .tankmix-inputs-grid,
+  .tankmix-container .tankmix-details-grid {
     grid-template-columns: 1fr;
   }
 }

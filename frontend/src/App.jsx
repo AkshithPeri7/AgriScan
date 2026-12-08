@@ -30,19 +30,22 @@ import './theme/agriscan-glass.css';
  * Automatically activates a guest session if farmerUser is not yet initialized.
  */
 function ProtectedRoute({ children }) {
-  const { farmerUser, continueAsGuest } = useApp();
+  const { authStatus, hasProtectedAccess } = useApp();
+  const location = useLocation();
 
-  React.useEffect(() => {
-    if (!farmerUser) {
-      continueAsGuest();
-    }
-  }, [farmerUser, continueAsGuest]);
+  if (authStatus === 'initializing') {
+    return null;
+  }
+
+  if (!hasProtectedAccess) {
+    return <Navigate to={`/?from=${encodeURIComponent(location.pathname)}`} replace />;
+  }
 
   return children;
 }
 
 export default function App() {
-  const { hasChosenLang, farmerUser, isVideoCallActive } = useApp();
+  const { hasChosenLang, hasProtectedAccess, isVideoCallActive } = useApp();
   const location = useLocation();
 
   React.useEffect(() => {
@@ -71,8 +74,10 @@ export default function App() {
           <Route path="/login" element={<Auth />} />
           <Route path="/signup" element={<Auth />} />
           <Route path="/auth" element={<Navigate to="/login" replace />} />
-          <Route path="*" element={<Navigate to="/dashboard" replace />} />
+          <Route path="*" element={<Navigate to={hasProtectedAccess ? '/dashboard' : '/'} replace />} />
         </Routes>
+      ) : !hasProtectedAccess ? (
+        <Navigate to="/" replace />
       ) : (
         <div className={`app-shell ${isVideoCallActive ? 'video-call-active-shell' : ''}`}>
           <Navbar />
@@ -94,7 +99,7 @@ export default function App() {
                 <Route path="/video-call" element={<ProtectedRoute><VideoCall /></ProtectedRoute>} />
                 <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
                 <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
-                <Route path="*" element={<Navigate to="/dashboard" replace />} />
+                <Route path="*" element={<Navigate to={hasProtectedAccess ? '/dashboard' : '/'} replace />} />
               </Routes>
             </main>
           </div>

@@ -1,26 +1,36 @@
 import logging
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import declarative_base, sessionmaker
 from app.config import settings
 
 logger = logging.getLogger("agriscan.database")
 
+_DB_URL = settings.resolved_database_url
 connect_args = {}
-if settings.DATABASE_URL.startswith("sqlite"):
-    connect_args = {"check_same_thread": False}
+if _DB_URL.startswith("sqlite"):
+    connect_args = {"check_same_thread": False, "timeout": 30}
 
 try:
     engine = create_engine(
-        settings.DATABASE_URL,
+        _DB_URL,
         connect_args=connect_args,
         pool_pre_ping=True
     )
 except Exception as e:
-    logger.warning(f"Failed to initialize database with {settings.DATABASE_URL}: {e}")
-    # Fallback to local SQLite if Postgres is unavailable
-    fallback_url = "sqlite:///./agriscan.db"
-    logger.info(f"Falling back to local SQLite at {fallback_url}")
-    engine = create_engine(fallback_url, connect_args={"check_same_thread": False})
+    logger.warning(f"Failed to initialize database with {_DB_URL}: {e}")
+    # Fallback to canonical SQLite inside backend/
+    from app.config import _CANONICAL_DB_PATH
+    fallback_url = f"sqlite:///{_CANONICAL_DB_PATH.as_posix()}"
+    logger.info(f"Falling back to canonical SQLite at {fallback_url}")
+    engine = create_engine(fallback_url, connect_args={"check_same_thread": False, "timeout": 30})
+
+if engine.dialect.name == "sqlite":
+    @event.listens_for(engine, "connect")
+    def _configure_sqlite_connection(dbapi_connection, _connection_record):
+        cursor = dbapi_connection.cursor()
+        cursor.execute("PRAGMA busy_timeout=10000")
+        cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.close()
 
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
@@ -67,6 +77,17 @@ def ensure_schema_migrations(target_engine=None):
                     conn.execute(text("ALTER TABLE users ADD COLUMN district VARCHAR(100)"))
                 if "irrigation_type" not in columns:
                     conn.execute(text("ALTER TABLE users ADD COLUMN irrigation_type VARCHAR(50)"))
+                if "total_scans_completed" not in columns:
+                    conn.execute(text("ALTER TABLE users ADD COLUMN total_scans_completed INTEGER"))
+                # Non-destructive backfill: ensure NULL lifetime counters initialize to actual saved scan count
+                if "scans" in tables:
+                    conn.execute(
+                        text(
+                            "UPDATE users SET total_scans_completed = COALESCE("
+                            "(SELECT COUNT(*) FROM scans WHERE scans.user_id = users.id), 0"
+                            ") WHERE total_scans_completed IS NULL"
+                        )
+                    )
 
             if "scans" in tables:
                 scan_cols = [c["name"] for c in inspector.get_columns("scans")]

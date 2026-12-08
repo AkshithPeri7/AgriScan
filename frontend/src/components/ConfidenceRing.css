@@ -4,6 +4,8 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
+  min-width: 112px;
+  flex-shrink: 0;
 }
 
 .confidence-ring-container {
@@ -51,6 +53,7 @@
   font-weight: 500;
   color: var(--ink-muted);
   text-align: center;
-  line-height: 1.2;
-  white-space: nowrap;
+  line-height: 1.25;
+  white-space: normal;
+  max-width: 150px;
 }

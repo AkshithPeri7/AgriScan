@@ -81,7 +81,10 @@ export default function Navbar() {
                 <button
                   type="button"
                   className="logout-mini-btn"
-                  onClick={logoutFarmer}
+                  onClick={() => {
+                    logoutFarmer();
+                    navigate('/', { replace: true });
+                  }}
                   title="Logout / Switch Farmer"
                   aria-label="Logout"
                 >

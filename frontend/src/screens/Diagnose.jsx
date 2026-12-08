@@ -8,6 +8,7 @@ import TankMixChecker from '../components/TankMixChecker';
 import PrescriptionSlipModal from '../components/PrescriptionSlipModal';
 import { fetchDiseaseKnowledge, fetchCropRecommendations } from '../api/client';
 import { getCropDisplayName } from '../utils/cropNames';
+import { formatSeverityPill } from '../utils/severityFormat';
 import {
   getLocalizedState,
   getLocalizedDistrict,
@@ -220,17 +221,28 @@ export default function Diagnose() {
     .replace(/\s*\((?:Not Yet Verified|Unverified)\)/gi, '')
     .trim();
 
-  // Handle No Target (Non-plant object or face)
-  if (diagnosis.status === 'no_target') {
+  // Handle No Target (Non-plant object/face) or Unassessable Unclear Frame (blurry/insufficient evidence)
+  const isUnassessableUncertain =
+    diagnosis.status === 'uncertain' &&
+    diagnosis.scan_target !== 'soil' &&
+    (diagnosis.visual_severity_score === null || diagnosis.visual_severity_grade === 'Not assessable');
+
+  if (diagnosis.status === 'no_target' || isUnassessableUncertain) {
+    const titleMsg = isUnassessableUncertain
+      ? (t.unclear_target_title || 'Unable to Identify Target Clearly')
+      : (diagnosis.disease_name || t.no_plant_detected_title || 'No Crop Foliage or Soil Detected');
+    const detailMsg = isUnassessableUncertain
+      ? (diagnosis.warning || t.unclear_target_msg || 'Unable to identify the target clearly. Please capture a clearer image.')
+      : (diagnosis.warning || diagnosis.image_observations?.[0] || t.no_plant_detected_msg || 'No plant detected. Please point your camera at a crop leaf or upload a clear plant photograph.');
     return (
       <div className="diagnose-screen container">
         <div className="card empty-diagnosis-card" style={{ textAlign: 'center', padding: '48px 20px', marginTop: '20px' }}>
           <div style={{ fontSize: '3.2rem', marginBottom: '16px' }}>🔍</div>
           <h2 style={{ fontFamily: 'var(--font-serif)', color: 'var(--rust-accent)', marginBottom: '8px' }}>
-            {diagnosis.disease_name || 'No Crop Foliage or Soil Detected'}
+            {titleMsg}
           </h2>
           <p style={{ color: 'var(--ink-secondary)', maxWidth: '480px', margin: '0 auto 20px auto', lineHeight: 1.5 }}>
-            {diagnosis.warning || diagnosis.image_observations?.[0] || 'The captured image does not show a plant leaf or farm soil.'}
+            {detailMsg}
           </p>
           {diagnosis.care?.immediate_steps?.length > 0 && (
             <div style={{ textAlign: 'left', maxWidth: '480px', margin: '0 auto 24px auto', background: 'var(--bg-subtle)', padding: '14px 18px', borderRadius: '8px' }}>
@@ -1033,35 +1045,32 @@ export default function Diagnose() {
                 />
 
                 <div className="metrics-descriptors">
-                  <div className="metric-box">
-                    <span className="metric-label">{t.severity_level || 'Severity Level'}</span>
-                    <span
-                      className={`severity-pill ${
-                        isHealthy
-                          ? 'badge-green'
-                          : diagnosis.severity === 'High'
-                          ? 'badge-rust'
-                          : diagnosis.severity === 'Medium'
-                          ? 'badge-gold'
-                          : 'badge-green'
-                      }`}
-                    >
-                      {isHealthy ? <CheckCircle2 size={14} /> : diagnosis.severity === 'High' ? <AlertTriangle size={14} /> : null}
-                      {isHealthy
-                        ? (t.healthy_status || 'Healthy Plant')
-                        : `${diagnosis.visual_severity_grade ? `${diagnosis.visual_severity_grade} • ` : ''}${t[`severity_${diagnosis.severity?.toLowerCase()}`] || diagnosis.severity} (${t.provisional_badge || 'Provisional'})`}
-                    </span>
-                    {diagnosis.visual_severity_label && (
-                      <span style={{ fontSize: '0.74rem', color: 'var(--ink-secondary)', marginTop: '4px', display: 'block', fontWeight: 600 }}>
-                        {t.visual_grade_prefix || 'Visual Grade:'} {diagnosis.visual_severity_label}
-                      </span>
-                    )}
-                    {diagnosis.severity_evidence && (
-                      <span style={{ fontSize: '0.72rem', color: 'var(--ink-muted)', marginTop: '2px', display: 'block' }}>
-                        {t.evidence_prefix || 'Evidence:'} {diagnosis.severity_evidence}
-                      </span>
-                    )}
-                  </div>
+                  {(() => {
+                    const pill = formatSeverityPill(diagnosis, t, isHealthy);
+                    return (
+                      <div className="metric-box">
+                        <span className="metric-label">{t.severity_level || 'Severity Level'}</span>
+                        <span className={`severity-pill ${pill.badgeClass}`}>
+                          {isHealthy ? (
+                            <CheckCircle2 size={14} />
+                          ) : !pill.isUnassessable && (pill.score >= 3 || diagnosis.severity === 'High') ? (
+                            <AlertTriangle size={14} />
+                          ) : null}
+                          <span>{pill.text}</span>
+                        </span>
+                        {diagnosis.visual_severity_label && (
+                          <span className="metric-subtext-strong">
+                            {t.visual_grade_prefix || 'Visual Grade:'} {diagnosis.visual_severity_label}
+                          </span>
+                        )}
+                        {diagnosis.severity_evidence && (
+                          <span className="metric-subtext-muted">
+                            {t.evidence_prefix || 'Evidence:'} {diagnosis.severity_evidence}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   <div className="metric-box">
                     <span className="metric-label">{t.pathogen_type || 'Pathogen Type'}</span>

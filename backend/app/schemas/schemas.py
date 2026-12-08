@@ -190,6 +190,7 @@ class DiagnoseResponse(BaseModel):
     timestamp: str = ""
     performance_metrics: Optional[Dict[str, Any]] = None
     guest_quota: Optional[GuestQuotaInfo] = None
+    history_saved: Optional[bool] = None
 
 class DiagnoseRelocalizeRequest(BaseModel):
     diagnosis: Dict[str, Any]
@@ -292,6 +293,7 @@ class VideoChatResponse(BaseModel):
 class ScanHistoryItem(BaseModel):
     id: str
     crop_name: str
+    canonical_crop: Optional[str] = None
     disease_name: str
     latin_name: str
     confidence: Optional[float] = None

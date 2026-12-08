@@ -85,7 +85,10 @@ export default function LanguageGate({ onComplete, onBack }) {
     } else if (languageReturnUrl) {
       const target = languageReturnUrl;
       clearLanguageReturnUrl();
-      navigate(target);
+      navigate(target, { replace: true });
+    } else {
+      // Ensure post-logout or fresh language confirmation lands cleanly on public Landing Page without auto-guest login
+      navigate('/', { replace: true });
     }
   };
 

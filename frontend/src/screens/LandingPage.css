@@ -435,6 +435,30 @@
   transform: translateY(-1px);
 }
 
+.agri-hero-guest-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(197, 243, 107, 0.32);
+  border-radius: var(--halvo-pill-radius);
+  padding: 11px 20px;
+  color: #e4f8be;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(14px);
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.agri-hero-guest-pill:hover {
+  background: rgba(197, 243, 107, 0.16);
+  border-color: rgba(197, 243, 107, 0.65);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
 /* Halvo Floating Glass Action Pill Dock */
 .agri-scan-action {
   height: 64px;

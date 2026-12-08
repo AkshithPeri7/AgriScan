@@ -26,6 +26,7 @@ class User(Base):
     state = Column(String(100), nullable=True)
     district = Column(String(100), nullable=True)
     irrigation_type = Column(String(50), nullable=True)
+    total_scans_completed = Column(Integer, default=0, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     scans = relationship("Scan", back_populates="user")

@@ -895,5 +895,12 @@
   "welcome_back": "WELCOME BACK",
   "why_this_helps": "Why this helps:",
   "you_label": "You",
-  "your_field_location": "Your Field Location"
+  "your_field_location": "Your Field Location",
+  "listen_tankmix_guidance": "Listen to compatibility guidance",
+  "no_plant_detected_title": "No Crop Foliage or Soil Detected",
+  "no_plant_detected_msg": "No plant detected. Please point your camera at a crop leaf or upload a clear plant photograph.",
+  "no_soil_detected_msg": "No soil detected. Please point your camera at a clear soil surface.",
+  "unclear_target_title": "Unable to Identify Target Clearly",
+  "unclear_target_msg": "Unable to identify the target clearly. Please capture a clearer image.",
+  "continue_as_guest_btn": "Continue as Guest (2 Free Scans)"
 }

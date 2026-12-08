@@ -81,7 +81,8 @@ export default function Profile() {
   const [districtLocation, setDistrictLocation] = useState(farmerUser?.district || '');
   const [irrigationType, setIrrigationType] = useState(farmerUser?.irrigation_type || '');
   const [farmDescription, setFarmDescription] = useState(farmerUser?.farm_description || '');
-  const [scanCount, setScanCount] = useState(0);
+  const [scanCount, setScanCount] = useState(farmerUser?.total_scans_completed ?? farmerUser?.scan_count ?? 0);
+  const [savedReportsCount, setSavedReportsCount] = useState(farmerUser?.saved_reports_count ?? farmerUser?.scan_count ?? 0);
   const [joinedDate, setJoinedDate] = useState('');
 
   // Password Change States
@@ -107,7 +108,7 @@ export default function Profile() {
 
   // Load Fresh Profile From Backend on Mount
   useEffect(() => {
-    if (farmerUser?.id) {
+    if (!isGuest && farmerUser?.id) {
       fetchFarmerProfile(farmerUser.id)
         .then((data) => {
           if (data) {
@@ -120,16 +121,17 @@ export default function Profile() {
             setDistrictLocation(data.district || '');
             setIrrigationType(data.irrigation_type || '');
             setFarmDescription(data.farm_description || '');
-            setScanCount(data.scan_count || 0);
+            setScanCount(data.total_scans_completed ?? data.scan_count ?? 0);
+            setSavedReportsCount(data.saved_reports_count ?? data.scan_count ?? 0);
             if (data.created_at) {
               setJoinedDate(new Date(data.created_at).toLocaleDateString());
             }
-            updateFarmerProfileData(data);
+            updateFarmerProfileData(data, { syncLanguage: false });
           }
         })
         .catch((err) => console.warn('Could not fetch fresh profile:', err));
     }
-  }, [farmerUser?.id]);
+  }, [farmerUser?.id, isGuest]);
 
   // Insert a quick tag into the Farm Description Box
   const handleAddTagToDescription = (tagLabel) => {
@@ -306,7 +308,22 @@ export default function Profile() {
             <Activity size={18} className="text-leaf" />
             <div className="stat-meta">
               <span className="stat-number">{scanCount}</span>
-              <span className="stat-label">{t.scans_completed || 'Scans Completed'}</span>
+              <span className="stat-label">{t.scans_completed || 'Total Scans Completed'}</span>
+            </div>
+          </div>
+
+          <div
+            className="hero-stat-box"
+            onClick={() => navigate('/history')}
+            role="button"
+            tabIndex={0}
+            title={t.nav_history || 'View Saved Reports in History'}
+            style={{ cursor: 'pointer' }}
+          >
+            <Layers size={18} className="text-leaf" />
+            <div className="stat-meta">
+              <span className="stat-number">{savedReportsCount}</span>
+              <span className="stat-label">{t.saved_reports || 'Saved Reports →'}</span>
             </div>
           </div>
 
@@ -371,11 +388,13 @@ export default function Profile() {
       {/* ──────────────────────────────────────────────────────────── */}
       {activeTab === 'details' && (
         <form className="profile-form-section card" onSubmit={handleSaveProfile}>
-          <div className="section-title-row">
-            <User size={18} className="text-leaf" />
-            <div>
-              <h4 className="section-title">{t.personal_agricultural_profile || 'Personal & Agricultural Profile'}</h4>
-              <p className="section-sub">{t.personal_agricultural_desc || 'Keep your farmer credentials and field characteristics up to date'}</p>
+          <div className="profile-section-header">
+            <span className="profile-section-icon" aria-hidden="true">
+              <User size={18} />
+            </span>
+            <div className="profile-section-header-text">
+              <h4 className="profile-section-title">{t.personal_agricultural_profile || 'Personal & Agricultural Profile'}</h4>
+              <p className="profile-section-sub">{t.personal_agricultural_desc || 'Keep your farmer credentials and field characteristics up to date'}</p>
             </div>
           </div>
 
@@ -396,7 +415,8 @@ export default function Profile() {
           <div className="form-grid-2">
             <div className="input-field-group">
               <label className="field-label">
-                <User size={14} /> {t.farmer_full_name || 'Farmer Full Name'}
+                <User size={14} />
+                <span>{t.farmer_full_name || 'Farmer Full Name'}</span>
               </label>
               <input
                 type="text"
@@ -408,36 +428,10 @@ export default function Profile() {
               />
             </div>
 
-            {!isGuest && selectedLang !== 'en' && (
-              <div className="input-field-group">
-                <label className="field-label">
-                  <Sparkles size={14} /> {t.localized_display_name_label || 'Preferred Display Spelling'} ({selectedLang.toUpperCase()})
-                </label>
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                  <input
-                    type="text"
-                    className="profile-input"
-                    placeholder={getLocalizedFarmerName(name || farmerUser?.name || '', selectedLang)}
-                    value={farmerNameOverrides?.[selectedLang] || ''}
-                    onChange={(e) => setLocalizedNameOverride && setLocalizedNameOverride(selectedLang, e.target.value)}
-                  />
-                  {farmerNameOverrides?.[selectedLang] && (
-                    <button
-                      type="button"
-                      className="profile-back-btn"
-                      onClick={() => setLocalizedNameOverride && setLocalizedNameOverride(selectedLang, '')}
-                      title="Reset automatic transliteration"
-                    >
-                      ↺
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-
             <div className="input-field-group">
               <label className="field-label">
-                <Phone size={14} /> {t.mobile_number_label || '10-Digit Mobile Number'}
+                <Phone size={14} />
+                <span>{t.mobile_number_label || '10-Digit Mobile Number'}</span>
               </label>
               <input
                 type="tel"
@@ -450,6 +444,34 @@ export default function Profile() {
               />
             </div>
           </div>
+
+          {!isGuest && selectedLang !== 'en' && (
+            <div className="input-field-group">
+              <label className="field-label">
+                <Sparkles size={14} />
+                <span>{t.localized_display_name_label || 'Preferred Display Spelling'} ({selectedLang.toUpperCase()})</span>
+              </label>
+              <div className="translit-override-row">
+                <input
+                  type="text"
+                  className="profile-input"
+                  placeholder={getLocalizedFarmerName(name || farmerUser?.name || '', selectedLang)}
+                  value={farmerNameOverrides?.[selectedLang] || ''}
+                  onChange={(e) => setLocalizedNameOverride && setLocalizedNameOverride(selectedLang, e.target.value)}
+                />
+                {farmerNameOverrides?.[selectedLang] && (
+                  <button
+                    type="button"
+                    className="profile-back-btn"
+                    onClick={() => setLocalizedNameOverride && setLocalizedNameOverride(selectedLang, '')}
+                    title="Reset automatic transliteration"
+                  >
+                    ↺
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
 
           <div className="form-grid-2">
             <div className="input-field-group">
@@ -609,11 +631,13 @@ export default function Profile() {
       {/* ──────────────────────────────────────────────────────────── */}
       {activeTab === 'security' && (
         <form className="profile-form-section card" onSubmit={handleChangePassword}>
-          <div className="section-title-row">
-            <Lock size={18} className="text-leaf" />
-            <div>
-              <h4 className="section-title">{t.change_account_password || 'Change Account Password'}</h4>
-              <p className="section-sub">{t.change_account_password_sub || 'Update your password to keep your farmer profile secure'}</p>
+          <div className="profile-section-header">
+            <span className="profile-section-icon" aria-hidden="true">
+              <Lock size={18} />
+            </span>
+            <div className="profile-section-header-text">
+              <h4 className="profile-section-title">{t.change_account_password || 'Change Account Password'}</h4>
+              <p className="profile-section-sub">{t.change_account_password_sub || 'Update your password to keep your farmer profile secure'}</p>
             </div>
           </div>
 

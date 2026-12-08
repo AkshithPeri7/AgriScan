@@ -5,14 +5,14 @@ import { Sparkles, UserPlus, LogIn, X, Home, Compass } from 'lucide-react';
 import './GuestLimitModal.css';
 
 export default function GuestLimitModal() {
-  const { isGuestLimitModalOpen, closeGuestLimitModal, t, selectedLang } = useApp();
+  const { isGuestLimitModalOpen, closeGuestLimitModal, hasProtectedAccess, t } = useApp();
   const navigate = useNavigate();
 
   if (!isGuestLimitModalOpen) return null;
 
   const handleBackToHome = () => {
     closeGuestLimitModal();
-    navigate('/dashboard');
+    navigate(hasProtectedAccess ? '/dashboard' : '/');
   };
 
   const handleCreateAccount = () => {

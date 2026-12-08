@@ -11,7 +11,8 @@ from app.security import (
     hash_password,
     verify_password,
     create_access_token,
-    get_optional_user_id as get_current_user_id
+    get_optional_user_id as get_current_user_id,
+    require_current_user_id
 )
 
 router = APIRouter(prefix="/users", tags=["Farmer Authentication & Profile"])
@@ -63,8 +64,35 @@ class FarmerResponse(BaseModel):
     irrigation_type: Optional[str] = None
     isLoggedIn: bool = True
     scan_count: int = 0
+    saved_reports_count: int = 0
+    total_scans_completed: int = 0
     access_token: Optional[str] = None
     created_at: Optional[datetime] = None
+
+
+def _build_farmer_response(db: Session, user: User, access_token: Optional[str] = None) -> FarmerResponse:
+    saved_reports_count = db.query(Scan).filter(Scan.user_id == user.id).count()
+    recorded_total = int(getattr(user, "total_scans_completed", 0) or 0)
+    total_scans_completed = max(recorded_total, saved_reports_count)
+    return FarmerResponse(
+        id=user.id,
+        name=user.name,
+        phone=user.phone,
+        email=user.email,
+        preferred_lang=user.preferred_lang,
+        birthdate=user.birthdate,
+        farm_description=user.farm_description,
+        primary_crop=user.primary_crop,
+        state=user.state,
+        district=user.district,
+        irrigation_type=user.irrigation_type,
+        isLoggedIn=True,
+        scan_count=saved_reports_count,
+        saved_reports_count=saved_reports_count,
+        total_scans_completed=total_scans_completed,
+        access_token=access_token,
+        created_at=user.created_at,
+    )
 
 
 @router.post("/signup", response_model=FarmerResponse, status_code=status.HTTP_201_CREATED)
@@ -136,24 +164,7 @@ def signup_farmer(req: FarmerSignupRequest, db: Session = Depends(get_db)):
     db.refresh(new_user)
 
     token = create_access_token(new_user.id)
-
-    return FarmerResponse(
-        id=new_user.id,
-        name=new_user.name,
-        phone=new_user.phone,
-        email=new_user.email,
-        preferred_lang=new_user.preferred_lang,
-        birthdate=new_user.birthdate,
-        farm_description=new_user.farm_description,
-        primary_crop=new_user.primary_crop,
-        state=new_user.state,
-        district=new_user.district,
-        irrigation_type=new_user.irrigation_type,
-        isLoggedIn=True,
-        scan_count=0,
-        access_token=token,
-        created_at=new_user.created_at
-    )
+    return _build_farmer_response(db, new_user, access_token=token)
 
 
 @router.post("/login", response_model=FarmerResponse)
@@ -216,26 +227,23 @@ def login_farmer(req: FarmerLoginRequest, db: Session = Depends(get_db)):
         db.commit()
         db.refresh(user)
 
-    scan_count = db.query(Scan).filter(Scan.user_id == user.id).count()
     token = create_access_token(user.id)
+    return _build_farmer_response(db, user, access_token=token)
 
-    return FarmerResponse(
-        id=user.id,
-        name=user.name,
-        phone=user.phone,
-        email=user.email,
-        preferred_lang=user.preferred_lang,
-        birthdate=user.birthdate,
-        farm_description=user.farm_description,
-        primary_crop=user.primary_crop,
-        state=user.state,
-        district=user.district,
-        irrigation_type=user.irrigation_type,
-        isLoggedIn=True,
-        scan_count=scan_count,
-        access_token=token,
-        created_at=user.created_at
-    )
+
+@router.get("/me", response_model=FarmerResponse)
+def get_authenticated_farmer(
+    auth_user_id: int = Depends(require_current_user_id),
+    db: Session = Depends(get_db)
+):
+    """Restores authenticated farmer profile and verified scan statistics from token."""
+    user = db.query(User).filter(User.id == auth_user_id).first()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Farmer profile not found"
+        )
+    return _build_farmer_response(db, user)
 
 
 @router.get("/profile/{user_id}", response_model=FarmerResponse)
@@ -261,24 +269,7 @@ def get_farmer_profile(
             detail="Farmer profile not found"
         )
 
-    scan_count = db.query(Scan).filter(Scan.user_id == user.id).count()
-
-    return FarmerResponse(
-        id=user.id,
-        name=user.name,
-        phone=user.phone,
-        email=user.email,
-        preferred_lang=user.preferred_lang,
-        birthdate=user.birthdate,
-        farm_description=user.farm_description,
-        primary_crop=user.primary_crop,
-        state=user.state,
-        district=user.district,
-        irrigation_type=user.irrigation_type,
-        isLoggedIn=True,
-        scan_count=scan_count,
-        created_at=user.created_at
-    )
+    return _build_farmer_response(db, user)
 
 
 @router.put("/profile/{user_id}", response_model=FarmerResponse)
@@ -346,24 +337,7 @@ def update_farmer_profile(
     db.commit()
     db.refresh(user)
 
-    scan_count = db.query(Scan).filter(Scan.user_id == user.id).count()
-
-    return FarmerResponse(
-        id=user.id,
-        name=user.name,
-        phone=user.phone,
-        email=user.email,
-        preferred_lang=user.preferred_lang,
-        birthdate=user.birthdate,
-        farm_description=user.farm_description,
-        primary_crop=user.primary_crop,
-        state=user.state,
-        district=user.district,
-        irrigation_type=user.irrigation_type,
-        isLoggedIn=True,
-        scan_count=scan_count,
-        created_at=user.created_at
-    )
+    return _build_farmer_response(db, user)
 
 
 @router.post("/change-password/{user_id}")

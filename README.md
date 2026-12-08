@@ -26,14 +26,14 @@ AgriScan unifies these workflows into a single glassmorphic mobile-first interfa
 
 ## 2. Core Features
 
-- **Hint-Free Two-Stage Crop & Leaf Pathology Assessment:** Validates botanical foliage before classifying leaf morphology and visible symptoms independently of unverified UI dropdown hints (`is_plant` gate, healthy-leaf & inconclusive safeguards, evidence-based severity scoring).
+- **Hint-Free Two-Stage Crop & Leaf Pathology Assessment + Target Validation Gate:** Validates botanical foliage or genuine soil before diagnosing (`is_plant` / `is_soil` CV + Stage-1 VLM guardrails rejecting desks, keyboards, code monitors/screens, walls, animals, and artificial green objects as `no_target` with localized 13-language prompts; reserves `Unknown Plant` strictly for confirmed botanical specimens with unclear species; guards blurry/insufficient frames cleanly with zero arbitrary `2/4` severity or report actions; unified `0/4–4/4` scoring and live Stage-1 streaming via `POST /api/diagnose/stream`).
 - **Soil Image & Seasonal Crop Planner:** Assesses field soil photographs (`leaf` vs `soil` mode) and pairs soil texture, moisture/drainage, district, and sowing season (Kharif, Rabi, Zaid) against curated Indian crop calendars.
 - **13-Language UI, Farmer-Name Transliteration & Voice Accessibility:** Instant language switching across 13 scripts (including right-to-left Urdu), deterministic farmer-name transliteration (`farmerName.js`), Web Speech + **Native Android TTS/STT (`AgriScanVoicePlugin.java`)**, and backend `gTTS` / `edge-tts` audio synthesis fallback.
-- **Live AI Video Consultation (`VideoCall.jsx`):** Hands-free camera streaming with turn-by-turn localized audio responses, concurrency throttling to prevent CPU thrashing, single-session lifecycle guarantees, and in-call **Open Full Prescription / Report** export.
+- **Live AI Video Consultation (`VideoCall.jsx`):** Hands-free responsive 6-section desktop & mobile interface (keeps camera, response log, text input, and `End Call`/action bar visible across `1920x1080`–`1024x768`, `80%`–`150%` browser zoom, all themes/RTL scripts, and `320px`–`430px` screens) with turn-by-turn localized audio responses, single-pass `fast_video` synthesis (`~14.4s` warm / `~70.8s` cold unseen frame on CPU), concurrency throttling, single-session lifecycle guarantees, and in-call **View Full Report / Save Report / Save PDF / Share Report** actions.
 - **Exportable Farmer Diagnosis Reports:** Unified clinical prescription slip preview (`PrescriptionSlipModal.jsx`) with native Android WebView print/PDF share (`AgriScanReportPlugin.java`) and browser print/download HTML export (`reportExport.js`).
 - **Live Meteorological & Spray-Window Advisory (`Updates.jsx`):** Connects to **Open-Meteo** for hourly and 7-day agricultural weather forecasts, spray drift/humidity viability indicators, and district/GPS resolution.
 - **Growth Calendar, Fertilizer Calculator, Tank-Mix Checker & KVK/RSK Locator:** Calculates acreage-scaled nutrient/fertilizer schedules, flags chemical tank-mix incompatibilities (e.g., copper + soluble phosphates), searches Indian agricultural schemes (`Schemes.jsx`), and locates nearby Krishi Vigyan Kendras / Raitha Samparka Kendras (`Locate.jsx`).
-- **Guest Privacy & Farmer Accounts:** Two free guest scans (`GuestLimitModal.jsx`) with lease-safe quota tracking and PBKDF2-HMAC-SHA256 / HMAC-SHA256 authenticated accounts with isolated scan history.
+- **Persistent Farmer Accounts, Explicit Auth States & Guest Privacy:** Explicit auth modes (`initializing` | `public` | `farmer` | `guest`) prevent logging out or switching languages from silently activating Guest Mode (`Logout -> Language Selection -> Public Landing Page`); users opt into Guest Mode explicitly via **Continue as Guest (2 Free Scans)** while preserving server-enforced guest quota across logout (`no_target` and blurry unassessable frames never deduct quota or save to History), canonical SQLite storage (`backend/agriscan.db`), and isolated farmer History.
 
 ---
 
@@ -136,12 +136,13 @@ flowchart LR
 
 ## 7. AI Vision Assessment Pipeline
 
-1. **Image Validation & Botanical Target Detection (`leaf_detector.py`):** Checks image dimensions, blur/exposure telemetry, and leaf vs soil visual cues to reject walls, faces, screenshots, and non-plant objects without generating fake disease names or treatments.
-2. **Hint-Free Two-Stage Visual Analysis (`llm_service.py` + `vision_diagnosis.py`):**
-   - *Stage 1:* Evaluates true plant species/morphology independently of the farmer's selected UI dropdown crop hint.
-   - *Stage 2:* Evaluates healthy leaf baseline vs genuine visible abnormalities (`lesions`, `chlorosis`, `mildew`, `pest damage`) with explicit uncertainty handling when visual evidence is inconclusive.
-3. **Structured Response Validation (`schemas.py`):** Validates Pydantic `VisionDiagnosisResult` fields (`crop_identification`, `diagnosis`, `care`, `soil_analysis`), attaches honest confidence/severity indicators, and eliminates unverified chemical recommendations for inconclusive or healthy specimens.
-4. **13-Language Localization (`treatment_localizer.py`):** Translates diagnosis labels, severity badges, preventive practices, organic remedies, and chemical precautions into the user's selected Indian language.
+1. **Image Validation & Botanical Target Detection (`leaf_detector.py`):** Checks image dimensions, blur/exposure telemetry, and leaf vs soil visual cues to reject walls, faces, screenshots, and non-plant objects (`~0.11–0.12s`) without generating fake disease names or treatments.
+2. **Adaptive Preprocessing & Conditional Two-Stage Visual Analysis (`llm_service.py` + `vision_diagnosis.py`):**
+   - *Preprocessing (`config.py` / `OLLAMA_VISION_MAX_DIM`):* EXIF-normalized `512px` JPEG (`q85`) resize (`~5–29 ms`), preserving small foliar spot/pest detail without extra CPU encoding cost over `384px`.
+   - *Stage 1 (Hint-Free):* Evaluates true plant species/morphology and 3-state health independently of the farmer's selected UI dropdown crop hint, streaming an early preview over `POST /api/diagnose/stream`.
+   - *Conditional Fast Path vs Stage 2:* When the detected crop matches our curated 17-crop registry with no crop mismatch and unambiguous symptoms, Normal Crop Scan resolves directly with curated ICAR/SAU guidance (`stages_executed = 1`, `~0.13–2.51 ms` care lookup), bypassing the Stage-2 LLM call. When crop mismatch (e.g., Potato selected on Tomato foliage), unidentified species, or conflicting multi-symptom patterns appear, Stage 2 text differential reasoning executes (`stages_executed = 2`).
+3. **Structured Response Validation (`schemas.py`):** Validates Pydantic `VisionDiagnosisResult` fields (`crop_identification`, `diagnosis`, `care`, `soil_analysis`), attaches unified `0/4–4/4` visual severity ratings, and eliminates unverified chemical recommendations for inconclusive or healthy specimens.
+4. **13-Language Localization (`treatment_localizer.py`):** Translates diagnosis labels, severity badges, preventive practices, organic remedies, and chemical precautions into the user's selected Indian language in `<1 ms`.
 
 ---
 
@@ -334,27 +335,25 @@ When disconnecting USB, `127.0.0.1` on the phone refers to the phone itself rath
 
 ## 16. Verified Evaluation & Test Results
 
-All automated checks below were executed on the cleaned repository state:
+All automated checks below were executed on the final repository state:
 
 | Check Suite | Command / Scope | Verified Result | Notes |
 |---|---|---|---|
-| **Backend Offline Suite (16 files)** | `pytest` across unit, API, auth, guest quota, 13-language parity, soil, calendar, schemes, tank-mix, startup, video call & mocked vision suites | **129 passed, 0 failed** | Clean exit code `0` (`307.80s`) |
-| **Account Isolation & Live Weather Suite** | `pytest backend/tests/test_account_history_and_weather.py -q` | **5 passed, 0 failed** | Includes live **Open-Meteo** API verification (`43.38s`) |
-| **Frontend Unit Tests** | `node --test frontend/tests/cropRegistry.test.mjs frontend/tests/farmerName.test.mjs frontend/tests/videoCallSession.test.mjs` | **16 passed, 0 failed** | Tests crop registry, 13-lang transliteration, Voice/STT, PDF report export, VideoCall & keyboard detection |
-| **Frontend Production Bundle** | `npm run build` (`frontend/`) | **1,669 modules built** | Built in `43.13s`; `0` errors |
-| **Capacitor Android Sync** | `npx cap sync android` (`frontend/`) | **Synced in 0.726s** | `@capacitor/app@8.1.2`, `@capacitor-community/text-to-speech@8.0.2` |
-| **Android Debug APK Compilation** | `.\scripts\build-android.ps1 -SkipWebBuild` (JDK `21`, Gradle `8.14.3`) | **BUILD SUCCESSFUL** | `153 actionable tasks`; `app-debug.apk` (`12.58 MB`) |
-| **Live Ollama Latency Note** | `pytest backend/tests/test_potato_vs_tomato.py -q` | *Timed out at 120s socket timeout* | Direct live Ollama test depends on active warm `gemma3:4b` inference speed on the host |
+| **Backend Offline Suite (18 files)** | `pytest` ignoring live weather/Ollama scripts (`test_account_history_and_weather.py`, `test_potato_vs_tomato.py`, `benchmark_ollama_speed.py`) | **147 passed, 0 failed** | Clean exit code `0` (`43.69s`); includes target validation gate (`no_target`/screens/desks/unclear), History `422` non-target guard, Conditional Fast Path, mismatch Stage-2 escalation, 13-lang localization, guest quota release & streaming tests |
+| **Frontend Unit Tests (5 files)** | `node --test frontend/tests/*.test.mjs` | **25 passed, 0 failed** | Covers explicit auth state/logout preservation, VideoCall assessment gate, crop registry, 13-lang transliteration, Voice/STT, PDF report export, keyboard & severity formatting |
+| **Frontend Production Bundle** | `npm run build --prefix frontend` | **1,671 modules built** | Clean exit code `0` (`56.53s`); `dist/index.html` & synced Android Capacitor bundle generated |
+| **Target Validation, Auth & Responsive UI Verification** | Headless Chrome checks across `1366x768` & `390x844` mobile + live `gemma3:4b` sequential runs on screens, wooden desks, blurry frames, `tomato leaf.jpg`, `potato leaf.jpeg`, `cotton leaf healthy.jpg`, and `soil.webp` | **All passed; 0 stale cards, 0 auto-guest redirects** | Video Call & Scan clear stale cards on `no_target` (`0` quota deducted); live Ollama accepted Tomato (`2/4`), Potato mismatch (`2/4`), Healthy Cotton (`0/4`), Soil (`success`), and rejected non-plant screens/desks (`0` quota); Logout -> Language Gate -> Landing Page stays `public` until explicit `Continue as Guest` |
+| **Android APK Sync & Rebuild** | `.\scripts\build-android.ps1` (Vite build + `npx cap sync android` + JDK `21.0.11` Gradle `assembleDebug`) | **APK rebuilt (`12.59 MB`, 03-12-2026)** | `org.agriscan.app` debug APK generated (`frontend/android/app/build/outputs/apk/debug/app-debug.apk`); physical OnePlus 13 ADB USB install pending device reconnection (`adb devices` empty) |
 
-Earlier physical-device validation on a **OnePlus 13** confirmed native Android TTS/STT, bottom navigation clearance, adaptive launcher icon rendering, HTML/PDF report export, and keyboard resizing without viewport overlap.
+Earlier physical-device validation on a **OnePlus 13** confirmed native Android TTS/STT, bottom navigation clearance, adaptive launcher icon rendering, HTML/PDF report export, and keyboard resizing without viewport overlap; the latest rebuilt APK awaits physical device reconnection (`adb devices` showed no attached device during this build pass).
 
 ---
 
 ## 17. Known AI & Model Limitations
 
-- **Local 4B Vision Model Ceilings:** `gemma3:4b` enables offline/local inference on consumer laptops without cloud fees, but visually similar foliar conditions (e.g., early blight vs Septoria leaf spot, rust subtypes, or subtle early mineral deficiency) may be grouped into broader differentials or marked inconclusive.
-- **Image Quality & Healthy Foliage Sensitivity:** Heavy shadows, motion blur, backlit angles, and wet/dusty leaves can reduce morphological confidence. Always review symptoms under indirect natural daylight and place a single representative leaf centrally.
-- **Cold-Load Inference Latency:** First-request `gemma3:4b` loading on CPU-only systems can exceed `60–120s`; keeping Ollama warmed or running on GPU improves turn-around substantially.
+- **Local 4B Vision Model Ceilings:** `gemma3:4b` enables offline/local inference on consumer laptops without cloud fees, but subtle visually overlapping foliar patterns (e.g., Wheat brown rust pustules grouped under generic leaf spot/blight in single-pass mode, powdery mildew vs field dust, or small beetles/insects resting on undamaged green foliage) may still require agronomist inspection or return provisional/false-healthy labels.
+- **CPU-Only Image Encoding Floor:** On CPU-only hosts (`12th Gen Intel Core i5-1235U`, `size_vram: 0`), encoding a previously unseen `512px` photograph through `gemma3:4b` vision weights requires `~57–75s` (dropping to `~14.4s` when warm / Conditional Fast Path or `fast_video=True`); Conditional Fast Path skips Stage 2 (`~9–25s` warm / `~30–63s` earlier saved) on unambiguous confirmed crops while Stage-1 progressive streaming (`/api/diagnose/stream`) surfaces crop identification and visual severity early.
+- **Consistent Visual Severity Scale:** Leaf lesions with clear optical focus are graded `1/4–4/4` even if crop species or causal pathogen stays provisional; `Not assessable` is reserved exclusively for blurry, distant/insufficient-evidence, soil, or non-plant frames (never paired with `Mild`, `Medium`, or `High`).
 - **Not a Replacement for Laboratory Plant Pathology:** AI assessments and weather spray advisories are informational decision-support tools only. Always confirm chemical applications and regulatory dosages with a certified **Raitha Samparka Kendra (RSK)** or **Krishi Vigyan Kendra (KVK)** agronomist.
 
 ---

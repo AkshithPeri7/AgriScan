@@ -8,8 +8,8 @@ import io
 import uuid
 import logging
 from datetime import datetime, timezone
-from typing import Optional, Dict
-from PIL import Image
+from typing import Optional, Dict, Callable, Any
+from PIL import Image, ImageOps
 
 from app.config import settings
 from app.schemas.schemas import (
@@ -26,6 +26,7 @@ from app.services.leaf_detector import detect_leaf_foliage, get_no_plant_spoken_
 logger = logging.getLogger("agriscan.vision_diagnosis")
 import copy
 _DIAGNOSIS_CACHE: Dict[str, VisionDiagnosisResult] = {}
+_CACHE_VERSION = "v3_target_gate"
 
 def clear_diagnosis_cache():
     """Clears the in-memory diagnosis cache."""
@@ -48,8 +49,8 @@ def validate_and_decode_image(image_bytes: bytes) -> Image.Image:
     try:
         pil_img = Image.open(io.BytesIO(image_bytes))
         pil_img.verify()  # Verify headers
-        # Reopen because verify() closes the file/stream in Pillow
-        pil_img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+        # Reopen because verify() closes the file/stream in Pillow; normalize EXIF rotation
+        pil_img = ImageOps.exif_transpose(Image.open(io.BytesIO(image_bytes))).convert("RGB")
     except Exception as e:
         raise ValueError(f"Could not decode image: {e}")
 
@@ -71,7 +72,7 @@ def build_no_target_result(
     Constructs a truthful response when the image does not contain plant foliage or soil.
     No disease, pathogen, or chemical treatment is invented.
     """
-    friendly_msg = get_no_plant_spoken_message(reason, lang)
+    friendly_msg = get_no_plant_spoken_message(reason, lang, scan_target=scan_target)
     obs = [
         f"Non-target scene detected ({reason}).",
         friendly_msg
@@ -224,7 +225,9 @@ def analyze_vision(
     state: Optional[str] = "Karnataka",
     district: Optional[str] = "Bengaluru Rural",
     planting_month: Optional[int] = None,
-    water_availability: Optional[str] = "limited"
+    water_availability: Optional[str] = "limited",
+    fast_video: bool = False,
+    progress_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
 ) -> VisionDiagnosisResult:
     """
     Single unified vision analysis entry point for Scan, Chat, and VideoCall.
@@ -263,10 +266,28 @@ def analyze_vision(
     provider_type = getattr(settings, "VISION_PROVIDER", "gemini").lower().strip()
 
     # Fast-path In-Memory Diagnosis Cache to eliminate redundant Ollama/Gemini vision inferences
-    cache_key = f"{safe_hash}_{effective_target}_{crop_str or 'none'}_{provider_type}"
+    cache_key = f"{_CACHE_VERSION}_{safe_hash}_{effective_target}_{crop_str or 'none'}_{provider_type}{'_fv' if fast_video else ''}_{lang or 'en'}"
     if cache_key in _DIAGNOSIS_CACHE:
-        logger.info(f"[VisionDiagnosis] Cache HIT for key {cache_key} — skipping vision inference!")
-        return copy.deepcopy(_DIAGNOSIS_CACHE[cache_key])
+        cached = copy.deepcopy(_DIAGNOSIS_CACHE[cache_key])
+        if cached.status != "success" or cached.visual_severity_grade == "Not assessable" and effective_target != "soil":
+            _DIAGNOSIS_CACHE.pop(cache_key, None)
+        else:
+            logger.info(f"[VisionDiagnosis] Cache HIT for key {cache_key} — skipping vision inference!")
+            if progress_callback:
+                try:
+                    progress_callback({
+                        "stage": "stage1",
+                        "detected_crop": cached.crop_identification.name,
+                        "selected_crop_hint": cached.selected_crop_hint,
+                        "crop_mismatch": cached.crop_mismatch,
+                        "visual_severity_score": cached.visual_severity_score,
+                        "visual_severity_grade": cached.visual_severity_grade,
+                        "severity": cached.diagnosis.severity,
+                        "visible_symptoms": cached.image_observations[:4],
+                    })
+                except Exception:
+                    pass
+            return cached
 
     if provider_type == "local":
         try:
@@ -275,7 +296,9 @@ def analyze_vision(
                 pil_img=pil_img,
                 crop_hint=crop_str,
                 scan_target=effective_target,
-                lang=lang
+                lang=lang,
+                fast_video=fast_video,
+                progress_callback=progress_callback,
             )
             if not res.selected_crop_hint:
                 res.selected_crop_hint = crop_str
@@ -479,11 +502,19 @@ def result_to_diagnose_response(
     )
 
     if lang and lang.lower().strip() != "en":
+        import time as _time_loc
         from app.services.treatment_localizer import localize_diagnosis_result
         try:
+            _t_loc_start = _time_loc.perf_counter()
             localized_dict = localize_diagnosis_result(response.model_dump(), lang=lang.lower().strip())
+            loc_dur_s = round(_time_loc.perf_counter() - _t_loc_start, 5)
+            pm = dict(localized_dict.get("performance_metrics") or response.performance_metrics or {})
+            pm["translation_duration_s"] = loc_dur_s
+            localized_dict["performance_metrics"] = pm
             return DiagnoseResponse(**localized_dict)
         except Exception as e:
             logger.warning(f"Diagnosis localization failed for {lang}: {e}")
 
+    if isinstance(response.performance_metrics, dict) and "translation_duration_s" not in response.performance_metrics:
+        response.performance_metrics["translation_duration_s"] = 0.0
     return response

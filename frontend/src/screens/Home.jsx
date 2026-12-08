@@ -30,13 +30,18 @@ export default function Home() {
     guestScanCount,
     guestScansRemaining,
     isGuestLimitReached,
-    openGuestLimitModal
+    openGuestLimitModal,
+    historyVersion
   } = useApp();
   const navigate = useNavigate();
 
   const [recentScans, setRecentScans] = useState([]);
 
   useEffect(() => {
+    if (isGuest || !farmerUser?.id) {
+      setRecentScans([]);
+      return;
+    }
     fetchHistory(farmerUser?.id || null, selectedLang)
       .then((data) => {
         if (Array.isArray(data)) {
@@ -44,7 +49,7 @@ export default function Home() {
         }
       })
       .catch((err) => console.warn('Could not load recent scans:', err));
-  }, [selectedLang, farmerUser?.id]);
+  }, [selectedLang, farmerUser?.id, farmerUser?.access_token, isGuest, historyVersion]);
 
   const handleScanItemClick = (scan) => {
     if (scan.diagnosis_data && typeof scan.diagnosis_data === 'object') {
@@ -261,7 +266,9 @@ export default function Home() {
                             ? (t.severity_high || 'High')
                             : scan.severity === 'Medium'
                             ? (t.severity_medium || 'Medium')
-                            : (t.severity_low || 'Low')}
+                            : scan.severity === 'Low'
+                            ? (t.severity_low || 'Low')
+                            : (scan.visual_severity_grade || scan.severity)}
                         </span>
                       </div>
                       <span className="scan-latin-name">{scan.latin_name}</span>

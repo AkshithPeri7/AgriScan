@@ -415,6 +415,14 @@ def claim_guest_scans_for_user(
             .update({Scan.user_id: user_id}, synchronize_session=False)
         )
 
+        if updated_count > 0:
+            from app.models.models import User
+            user_row = db.query(User).filter(User.id == user_id).first()
+            if user_row is not None:
+                saved_total = db.query(Scan).filter(Scan.user_id == user_id).count()
+                current_total = int(getattr(user_row, "total_scans_completed", 0) or 0)
+                user_row.total_scans_completed = max(current_total + updated_count, saved_total)
+
         # Reset guest usage record for this session so it does not hold dangling state
         usage = db.query(GuestUsage).filter(GuestUsage.session_id == session_id).first()
         if usage:

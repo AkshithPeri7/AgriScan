@@ -8,9 +8,14 @@ import secrets
 from typing import Optional
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from app.config import settings
 
-TOKEN_SIGNING_KEY = os.getenv("SECRET_KEY", "agriscan_farmer_session_secret_vtu_2026").encode("utf-8")
 security_bearer = HTTPBearer(auto_error=False)
+
+
+def _get_signing_key() -> bytes:
+    secret = (settings.SECRET_KEY or os.getenv("SECRET_KEY") or "agriscan_farmer_session_secret_vtu_2026").strip()
+    return secret.encode("utf-8")
 
 def hash_password(password: str) -> str:
     """
@@ -53,7 +58,7 @@ def create_access_token(user_id: int, expires_in_seconds: int = 86400 * 30) -> s
     }
     dumped = json.dumps(payload, separators=(',', ':')).encode('utf-8')
     b64_payload = base64.urlsafe_b64encode(dumped).decode('utf-8')
-    sig = hmac.new(TOKEN_SIGNING_KEY, b64_payload.encode('utf-8'), hashlib.sha256).hexdigest()
+    sig = hmac.new(_get_signing_key(), b64_payload.encode('utf-8'), hashlib.sha256).hexdigest()
     return f"{b64_payload}.{sig}"
 
 def verify_access_token(token: str) -> Optional[int]:
@@ -65,7 +70,7 @@ def verify_access_token(token: str) -> Optional[int]:
         return None
     try:
         b64_payload, sig = token.split(".", 1)
-        expected_sig = hmac.new(TOKEN_SIGNING_KEY, b64_payload.encode('utf-8'), hashlib.sha256).hexdigest()
+        expected_sig = hmac.new(_get_signing_key(), b64_payload.encode('utf-8'), hashlib.sha256).hexdigest()
         if not hmac.compare_digest(sig, expected_sig):
             return None
         payload_bytes = base64.urlsafe_b64decode(b64_payload.encode('utf-8'))

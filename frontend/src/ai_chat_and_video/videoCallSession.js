@@ -116,3 +116,34 @@ export class VideoCallSessionController {
     this.endCall();
   }
 }
+
+const NON_ASSESSABLE_PATHOGENS = new Set([
+  '',
+  'none',
+  'no plant or soil detected',
+  'target unclear',
+  'ai diagnosis not configured',
+  'invalid image',
+  'no frame received',
+  'ready for consultation',
+  'analyzing frame...'
+]);
+
+export function isAssessableVideoResult(result) {
+  if (!result || typeof result !== 'object') return false;
+  const st = String(result.status || '').toLowerCase().trim();
+  if (st === 'no_target' || st === 'unavailable' || st === 'processing' || st === 'ready' || st === 'no_frame') {
+    return false;
+  }
+  const pathogen = String(result.detected_pathogen || '').toLowerCase().trim();
+  if (NON_ASSESSABLE_PATHOGENS.has(pathogen)) {
+    return false;
+  }
+  const scanTarget = String(result.scan_target || result.shared_diagnosis?.scan_target || 'leaf').toLowerCase().trim();
+  const visScore = result.visual_severity_score ?? result.shared_diagnosis?.visual_severity_score ?? null;
+  const visGrade = String(result.visual_severity_grade || result.shared_diagnosis?.visual_severity_grade || '').toLowerCase().trim();
+  if (st === 'uncertain' && scanTarget !== 'soil' && (visScore === null || visGrade === 'not assessable')) {
+    return false;
+  }
+  return st === 'success' || st === 'uncertain';
+}

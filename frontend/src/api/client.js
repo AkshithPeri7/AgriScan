@@ -95,6 +95,120 @@ export async function diagnoseCrop(imageFile, cropName, langCode = 'en', scanTar
 }
 
 /**
+ * Progressive diagnosis client: streams Stage-1 crop & severity preview before Stage-2 finishes.
+ * Automatically handles non-streaming fallback cleanly.
+ */
+export async function diagnoseCropProgressive(imageFile, cropName, langCode = 'en', scanTarget = 'leaf', options = {}, onStage1 = null) {
+  const formData = new FormData();
+  formData.append('image', imageFile);
+  formData.append('crop', cropName || 'Tomato');
+  formData.append('lang', langCode || 'en');
+  formData.append('scan_target', scanTarget || 'leaf');
+  if (options.state) formData.append('state', options.state);
+  if (options.district) formData.append('district', options.district);
+  if (options.plantingMonth) formData.append('planting_month', options.plantingMonth.toString());
+  if (options.waterAvailability) formData.append('water_availability', options.waterAvailability);
+  if (options.userId || options.user_id) {
+    formData.append('user_id', (options.userId || options.user_id).toString());
+  } else {
+    try {
+      const savedSession = typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('agriscan_farmer_session') : null;
+      const parsed = savedSession ? JSON.parse(savedSession) : null;
+      if (parsed?.id && !parsed?.isGuest) {
+        formData.append('user_id', parsed.id.toString());
+      }
+    } catch (_) {}
+  }
+
+  let response;
+  try {
+    const headers = {};
+    const authHeaders = getAuthHeaders();
+    if (authHeaders['Authorization']) {
+      headers['Authorization'] = authHeaders['Authorization'];
+    }
+    response = await fetch(`${API_BASE_URL}/diagnose/stream`, {
+      method: 'POST',
+      headers,
+      credentials: 'include',
+      body: formData,
+      signal: options.signal,
+    });
+  } catch (err) {
+    throw handleNetworkError(err);
+  }
+
+  if (response.status === 404) {
+    return diagnoseCrop(imageFile, cropName, langCode, scanTarget, options);
+  }
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    if (response.status === 403 && (errorData.detail?.code === 'GUEST_SCAN_LIMIT_REACHED' || errorData.code === 'GUEST_SCAN_LIMIT_REACHED')) {
+      const quotaErr = new Error(typeof errorData.detail === 'object' ? errorData.detail.message : (errorData.detail || 'Guest scan limit reached.'));
+      quotaErr.code = 'GUEST_SCAN_LIMIT_REACHED';
+      quotaErr.quota = errorData.detail || errorData;
+      throw quotaErr;
+    }
+    if (response.status === 429) {
+      const msg = errorData.detail?.message || errorData.detail || 'AI service limit reached. Please wait a few moments and try again.';
+      const busyErr = new Error(msg);
+      busyErr.code = errorData.detail?.code || 'CONCURRENT_SCAN_IN_PROGRESS';
+      throw busyErr;
+    }
+    throw new Error(errorData.detail || `Diagnosis request failed with status ${response.status}`);
+  }
+
+  if (!response.body || typeof response.body.getReader !== 'function') {
+    const data = await response.json();
+    if (data.guest_quota?.session_id) setStoredGuestSessionId(data.guest_quota.session_id);
+    return data;
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let finalData = null;
+
+  while (true) {
+    const { value, done } = await reader.read();
+    if (value) {
+      buffer += decoder.decode(value, { stream: !done });
+      const lines = buffer.split('\n');
+      buffer = done ? '' : (lines.pop() || '');
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed) continue;
+        let evt = null;
+        try {
+          evt = JSON.parse(trimmed);
+        } catch (_) {
+          continue;
+        }
+        if (evt?.event === 'stage1' && typeof onStage1 === 'function') {
+          onStage1(evt.data);
+        } else if (evt?.event === 'complete') {
+          finalData = evt.data;
+        } else if (evt?.event === 'error') {
+          throw new Error(evt.detail || 'Diagnosis stream failed');
+        } else if (evt && !evt.event && (evt.scan_id || evt.disease_name || evt.status)) {
+          finalData = evt;
+        }
+      }
+    }
+    if (done) break;
+  }
+
+  if (!finalData) {
+    throw new Error('Incomplete diagnosis stream received.');
+  }
+  if (finalData.guest_quota?.session_id) {
+    setStoredGuestSessionId(finalData.guest_quota.session_id);
+  }
+  return finalData;
+}
+
+/**
  * Re-localizes an existing diagnosis result without re-running vision models (<5ms)
  */
 export async function relocalizeDiagnosis(diagnosis, langCode = 'en') {
@@ -320,7 +434,10 @@ export async function fetchHistory(userId = null, lang = 'en') {
     headers: getAuthHeaders()
   });
   if (!response.ok) {
-    throw new Error(`Failed to fetch history: ${response.statusText}`);
+    const errorData = await response.json().catch(() => ({}));
+    const err = new Error(errorData.detail || `Failed to fetch history: ${response.statusText}`);
+    err.status = response.status;
+    throw err;
   }
   return response.json();
 }
@@ -454,9 +571,31 @@ function getAuthHeaders(explicitToken = null) {
     const parsed = saved ? JSON.parse(saved) : null;
     if (parsed?.access_token) {
       headers['Authorization'] = `Bearer ${parsed.access_token}`;
+      return headers;
+    }
+    const persistent = typeof localStorage !== 'undefined' ? localStorage.getItem('agriscan_auth_user') : null;
+    const parsedPersist = persistent ? JSON.parse(persistent) : null;
+    if (parsedPersist?.access_token) {
+      headers['Authorization'] = `Bearer ${parsedPersist.access_token}`;
     }
   } catch (_) {}
   return headers;
+}
+
+/**
+ * Fetches currently authenticated farmer profile from /users/me (token-verified)
+ */
+export async function fetchCurrentFarmer(token = null) {
+  const response = await fetch(`${API_BASE_URL}/users/me`, {
+    headers: getAuthHeaders(token)
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    const err = new Error(errorData.detail || `Failed to verify session: ${response.statusText}`);
+    err.status = response.status;
+    throw err;
+  }
+  return response.json();
 }
 
 /**

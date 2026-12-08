@@ -149,6 +149,7 @@ export default function Settings() {
                   className="btn-logout-settings"
                   onClick={() => {
                     if (window.confirm(t.logout_confirm || 'Are you sure you want to log out?')) {
+                      navigate('/', { replace: true });
                       logoutFarmer();
                     }
                   }}

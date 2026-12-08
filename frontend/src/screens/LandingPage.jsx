@@ -26,7 +26,15 @@ const steps = [
 
 export default function LandingPage({ onStart }) {
   const navigate = useNavigate();
-  const { t, selectedLang, openLanguageGate, farmerUser, displayFarmerName, isGuest } = useApp();
+  const {
+    t,
+    selectedLang,
+    openLanguageGate,
+    farmerUser,
+    displayFarmerName,
+    hasProtectedAccess,
+    continueAsGuest
+  } = useApp();
   const processRef = useRef(null);
   const [progress, setProgress] = useState(0);
   const active = Math.min(3, Math.floor(progress * 4));
@@ -165,11 +173,17 @@ export default function LandingPage({ onStart }) {
       onStart(target);
       return;
     }
-    if (farmerUser || isGuest) {
+    if (hasProtectedAccess) {
       navigate(target);
     } else {
       navigate(`/login?redirect=${encodeURIComponent(target)}`);
     }
+  };
+
+  const handleExplicitGuestContinue = () => {
+    continueAsGuest();
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' });
+    navigate('/dashboard');
   };
 
   // Always ensure Landing Page loads from the absolute topmost point (y=0)
@@ -405,6 +419,16 @@ export default function LandingPage({ onStart }) {
               <ArrowRight size={15} />
             </button>
           </div>
+          {!hasProtectedAccess && (
+            <button
+              type="button"
+              className="agri-hero-guest-pill"
+              onClick={handleExplicitGuestContinue}
+            >
+              <span>{t.continue_as_guest_btn || t.continue_as_guest || 'Continue as Guest (2 Free Scans)'}</span>
+              <ChevronRight size={14} />
+            </button>
+          )}
         </div>
       </section>
 

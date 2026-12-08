@@ -14,42 +14,46 @@ export default function ConfidenceRing({
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
 
-  const hasCalibratedPercentage = percentage !== null && percentage !== undefined && !isNaN(percentage);
-  const hasSeverityScore = score !== null && score !== undefined && !isNaN(score);
+  const parsedPercentage = percentage !== null && percentage !== undefined && percentage !== '' ? Number(percentage) : NaN;
+  const parsedScore = score !== null && score !== undefined && score !== '' ? Number(score) : NaN;
+  const hasCalibratedPercentage = !Number.isNaN(parsedPercentage);
+  const hasSeverityScore = !Number.isNaN(parsedScore) && String(grade || '').toLowerCase() !== 'not assessable';
 
   let displayNumber = '—';
-  let centerLabel = t.visual_severity || 'Visual Severity';
+  let centerLabel = String(grade || '').toLowerCase() === 'not assessable'
+    ? (t.not_assessable || 'Not Assessable')
+    : (t.visual_severity || 'Visual Severity');
   let subLabel = t.diagnostic_confidence_uncalibrated || 'Diagnostic confidence: Not calibrated';
   let progress = 0;
   let strokeColor = 'var(--border-subtle)';
   let isDashed = true;
 
   if (hasCalibratedPercentage) {
-    displayNumber = `${percentage.toFixed(1)}%`;
+    displayNumber = `${parsedPercentage.toFixed(1)}%`;
     centerLabel = t.calibrated_label || 'Calibrated';
     subLabel = t.model_confidence || 'Model Confidence';
-    progress = Math.min(100, Math.max(0, percentage));
+    progress = Math.min(100, Math.max(0, parsedPercentage));
     strokeColor = progress < 75 ? 'var(--rust-accent)' : progress < 88 ? 'var(--gold-accent)' : 'var(--leaf-green-light)';
     isDashed = false;
   } else if (hasSeverityScore) {
-    displayNumber = grade || `${score}/4`;
+    displayNumber = grade || `${parsedScore}/4`;
     centerLabel = t.visual_severity || 'Visual Severity';
     subLabel = t.diagnostic_confidence_uncalibrated || 'Diagnostic confidence: Not calibrated';
     isDashed = false;
 
-    if (score === 0) {
+    if (parsedScore === 0) {
       progress = 100;
       strokeColor = '#16a34a'; // Healthy green
-    } else if (score === 1) {
+    } else if (parsedScore === 1) {
       progress = 25;
       strokeColor = '#84cc16'; // Mild lime-green (<10% area)
-    } else if (score === 2) {
+    } else if (parsedScore === 2) {
       progress = 50;
       strokeColor = '#eab308'; // Amber/gold (10-35% area)
-    } else if (score === 3) {
+    } else if (parsedScore === 3) {
       progress = 75;
       strokeColor = '#f97316'; // Orange/rust (35-65% area)
-    } else if (score >= 4) {
+    } else if (parsedScore >= 4) {
       progress = 100;
       strokeColor = '#ef4444'; // Red (>65% tissue collapse)
     }

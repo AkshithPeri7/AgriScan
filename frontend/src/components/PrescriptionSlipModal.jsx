@@ -546,10 +546,24 @@ export default function PrescriptionSlipModal({ isOpen, onClose, diagnosis }) {
   const severity = diagnosis.severity || 'Medium';
   const isHealthy = severity === 'Healthy' || diagnosis.disease_name?.toLowerCase().includes('healthy');
   
-  // Real severity scores (0-4)
-  const severityScore = diagnosis.visual_severity_score;
-  const severityGrade = diagnosis.visual_severity_grade || (isHealthy ? 'Grade 0/4' : 'Grade 2/4');
-  const rawSeverityLabel = diagnosis.visual_severity_label || (isHealthy ? (strings.healthy_desc || 'Healthy foliar structure') : `${severity} severity`);
+  // Real severity scores (0-4) without fabricating Grade 2/4 on unassessable scans
+  const severityScore =
+    diagnosis.visual_severity_score !== null &&
+    diagnosis.visual_severity_score !== undefined &&
+    diagnosis.visual_severity_score !== '' &&
+    !Number.isNaN(Number(diagnosis.visual_severity_score))
+      ? Number(diagnosis.visual_severity_score)
+      : null;
+  const severityGrade =
+    diagnosis.visual_severity_grade ||
+    (isHealthy ? '0/4' : severityScore !== null ? `${severityScore}/4` : 'Not assessable');
+  const rawSeverityLabel =
+    diagnosis.visual_severity_label ||
+    (isHealthy
+      ? (strings.healthy_desc || 'Healthy foliar structure')
+      : severityScore === null
+      ? (strings.not_assessable || 'Visual damage grading not assessable')
+      : `${severity} severity`);
   const severityLabel = getLocalizedSeverityLabel(rawSeverityLabel, selectedLang);
 
   // Observations

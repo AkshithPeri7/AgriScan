@@ -2209,6 +2209,13 @@ def generate_chat_llm(
 
             if vision_res.status == "no_target":
                 reply = vision_res.warning or p_strs.get("no_target_warning")
+            elif (
+                vision_res.status == "uncertain"
+                and vision_res.scan_target != "soil"
+                and (vision_res.visual_severity_score is None or vision_res.visual_severity_grade == "Not assessable")
+            ):
+                from app.services.leaf_detector import get_target_guidance_message
+                reply = vision_res.warning or get_target_guidance_message("unclear_target", lang_code, scan_target=scan_target)
             elif vision_res.status == "unavailable":
                 reply = (
                     f"AI diagnosis is not configured on this server. "
@@ -2304,18 +2311,51 @@ def generate_chat_llm(
             ]
         }
 
-    # 1. Local Ollama LLM provider (gemma3:4b)
-    if getattr(settings, "VISION_PROVIDER", "gemini").lower() == "local":
+    # 1a. Fast Deterministic Math & Targeted Agronomic Intent BEFORE slow local CPU Ollama
+    # (Eliminates 12s Ollama timeouts on calculations and curated agro dosage/organic/prevention queries)
+    math_ans = try_solve_math(message, lang_code)
+    if math_ans:
+        res_payload = {
+            "reply": math_ans,
+            "crop": active_crop,
+            "language": lang_code,
+            "provider": f"AgriScan Universal Calculator ({lang_name})",
+            "suggestions": ["Convert 2.5 Hectares to Acres", "What is 15% of 8500?", "Calculate spray dosage for 1 acre"]
+        }
+        if switch_lang_code:
+            res_payload["switch_language"] = switch_lang_code
+        return res_payload
+
+    msg_lower = message.lower().strip()
+    intent = classify_query_intent(msg_lower)
+    is_local_provider = getattr(settings, "VISION_PROVIDER", "gemini").lower() == "local"
+    if is_local_provider and intent not in ("general_advice", "conversational"):
+        result = build_expert_response(active_crop, intent, lang_code)
+        reply_body = result["reply"]
+        if diagnosis_context and not (diagnosis_context.get("scan_target") == "soil" or diagnosis_context.get("soil")):
+            ctx_crop = diagnosis_context.get("crop") or diagnosis_context.get("detected_crop") or active_crop
+            ctx_dis = diagnosis_context.get("disease_name") or ""
+            if ctx_dis and ctx_dis.lower() not in reply_body.lower():
+                reply_body = f"[{ctx_crop}: {ctx_dis}]\n\n{reply_body}"
+        res_payload = {
+            "reply": reply_body,
+            "crop": active_crop,
+            "language": lang_code,
+            "provider": f"AgriScan Trained Agro-Doctor ({lang_name})",
+            "suggestions": result["suggestions"]
+        }
+        if switch_lang_code:
+            res_payload["switch_language"] = switch_lang_code
+        return res_payload
+
+    # 1. Local Ollama LLM provider (gemma3:4b) for open-ended queries
+    if is_local_provider:
         ollama_url = getattr(settings, "LOCAL_VISION_URL", "http://127.0.0.1:11434/api/generate")
         ollama_model = getattr(settings, "LOCAL_VISION_MODEL", "gemma3:4b")
+        ollama_keep_alive = getattr(settings, "OLLAMA_KEEP_ALIVE", "30m")
         try:
             prompt_parts = [
-                f"You are AgriScan AI, a trusted agricultural expert and AI crop doctor speaking warmly with an Indian farmer.",
-                f"Active Crop: {active_crop}.",
-                f"CRITICAL REQUIREMENT: You MUST respond EXCLUSIVELY in the native script of {lang_name} ({lang_code}).",
-                f"NATURAL HUMAN TONE: Speak like a real, helpful human agronomist in the farmer's mother tongue.",
-                f"Keep your response concise, helpful, and culturally respectful (3-5 sentences).",
-                f"Provide actionable organic and cultural guidance. Distinguish organic measures from chemical controls.",
+                f"AgriScan agronomist for an Indian farmer. Crop: {active_crop}. Reply ONLY in {lang_name} ({lang_code}), concise (2-4 sentences), distinguishing organic vs chemical guidance.",
             ]
             if diagnosis_context:
                 if diagnosis_context.get("scan_target") == "soil" or diagnosis_context.get("soil"):
@@ -2324,34 +2364,29 @@ def generate_chat_llm(
                     ctx_obs = soil_data.get("visible_condition") or "Soil surface checked"
                     rec_crops = [b.get("localized_name") or b.get("crop_name") for b in soil_data.get("recommendations", {}).get("best_matches", [])[:3]]
                     crops_str = ", ".join(rec_crops) if rec_crops else "Chickpea, Wheat, Ragi"
-                    prompt_parts.append(
-                        f"RECENT SOIL SCAN CONTEXT: The farmer previously scanned field soil. Provisional texture: {ctx_texture}. "
-                        f"Surface condition: {ctx_obs}. Top recommended crops: {crops_str}. "
-                        f"Answer the farmer's question regarding crop suitability, soil health, drainage, or organic amendments."
-                    )
+                    prompt_parts.append(f"Soil scan: {ctx_texture}, {ctx_obs}; top crops: {crops_str}.")
                 else:
                     ctx_crop = diagnosis_context.get("crop") or diagnosis_context.get("detected_crop") or active_crop
                     ctx_disease = diagnosis_context.get("disease_name") or diagnosis_context.get("diagnosis", {}).get("label") or "Foliar Condition"
                     ctx_sev = diagnosis_context.get("visual_severity_grade") or diagnosis_context.get("severity") or "Provisional"
-                    prompt_parts.append(
-                        f"RECENT DIAGNOSIS CONTEXT: The farmer previously scanned {ctx_crop} showing suspected {ctx_disease} (Visual Severity: {ctx_sev}). Answer follow-up questions in relation to this diagnosis."
-                    )
+                    prompt_parts.append(f"Recent scan: {ctx_crop} - {ctx_disease} ({ctx_sev}).")
 
             if history:
-                prev_text = "\n".join([f"{h.get('sender', 'user')}: {h.get('text', '')}" for h in history[-3:]])
-                prompt_parts.append(f"Recent Conversation:\n{prev_text}")
+                prev_text = "\n".join([f"{h.get('sender', 'user')}: {h.get('text', '')}" for h in history[-2:]])
+                prompt_parts.append(f"History:\n{prev_text}")
 
-            prompt_parts.append(f"Farmer Query: {message}\n\nAgriScan AI ({lang_name}):")
-            full_prompt = "\n\n".join(prompt_parts)
+            prompt_parts.append(f"Query: {message}\nReply ({lang_name}):")
+            full_prompt = "\n".join(prompt_parts)
 
             ollama_payload = {
                 "model": ollama_model,
                 "prompt": full_prompt,
                 "stream": False,
-                "keep_alive": "15m",
+                "keep_alive": ollama_keep_alive,
                 "options": {
-                    "num_predict": 250,
-                    "temperature": 0.3
+                    "num_predict": 110,
+                    "num_ctx": 2048,
+                    "temperature": 0.25
                 }
             }
             req = urllib.request.Request(
@@ -2359,7 +2394,7 @@ def generate_chat_llm(
                 data=json.dumps(ollama_payload).encode("utf-8"),
                 headers={"Content-Type": "application/json", "User-Agent": "AgriScan-Chat/1.0"}
             )
-            with urllib.request.urlopen(req, timeout=12) as resp:
+            with urllib.request.urlopen(req, timeout=25) as resp:
                 if resp.status == 200:
                     ollama_res = json.loads(resp.read().decode("utf-8"))
                     gen_text = (ollama_res.get("response") or "").strip()

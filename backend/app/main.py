@@ -1,4 +1,7 @@
 import logging
+import threading
+import urllib.request
+import json
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -12,6 +15,34 @@ logging.basicConfig(
 )
 logger = logging.getLogger("agriscan.main")
 
+
+def _warmup_ollama_background():
+    """Optional non-blocking warm-up so cold model loading does not stall user startup."""
+    if not getattr(settings, "OLLAMA_WARMUP_ON_STARTUP", False):
+        return
+    if getattr(settings, "VISION_PROVIDER", "").lower().strip() != "local":
+        return
+    try:
+        payload = json.dumps({
+            "model": getattr(settings, "LOCAL_VISION_MODEL", "gemma3:4b"),
+            "prompt": "ok",
+            "stream": False,
+            "options": {"num_predict": 1, "num_ctx": 2048},
+            "keep_alive": getattr(settings, "OLLAMA_KEEP_ALIVE", "30m"),
+        }).encode("utf-8")
+        req = urllib.request.Request(
+            getattr(settings, "LOCAL_VISION_URL", "http://127.0.0.1:11434/api/generate"),
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            resp.read()
+        logger.info("Optional Ollama background warm-up completed.")
+    except Exception as exc:
+        logger.debug(f"Optional Ollama background warm-up skipped: {exc}")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup: Ensure database schema is initialized and seeded with demo data
@@ -21,6 +52,8 @@ async def lifespan(app: FastAPI):
         logger.info("Database schema checked and seeded.")
     except Exception as e:
         logger.warning(f"Could not auto-seed database on startup: {e}")
+    if getattr(settings, "OLLAMA_WARMUP_ON_STARTUP", False):
+        threading.Thread(target=_warmup_ollama_background, daemon=True, name="ollama-warmup").start()
     yield
     # Shutdown
     logger.info("AgriScan API shutting down...")

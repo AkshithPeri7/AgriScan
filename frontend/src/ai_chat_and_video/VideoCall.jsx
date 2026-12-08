@@ -17,7 +17,7 @@ import {
   getSpeechPlatform,
   LANG_SPEECH_MAP
 } from '../utils/speech';
-import { VideoCallSessionController } from './videoCallSession';
+import { VideoCallSessionController, isAssessableVideoResult } from './videoCallSession';
 import { getCropDisplayName } from '../utils/cropNames';
 import { getLocalizedSeverityLabel } from '../utils/localizedData';
 import {
@@ -586,9 +586,22 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
       }
     };
 
+    const onLogoutCleanup = () => {
+      onExternalLeave();
+      if (isMountedRef.current) {
+        setDetectedData(null);
+        setLastValidDiagnosis(null);
+        setAnalysisError(null);
+        setShowDetails(false);
+        setSaveNotice(null);
+        setSavedReportMap({});
+      }
+    };
+
     window.addEventListener('popstate', onExternalLeave);
     window.addEventListener('beforeunload', onExternalLeave);
     window.addEventListener('pagehide', onExternalLeave);
+    window.addEventListener('agriscan_logout', onLogoutCleanup);
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     let capAppStateHandle = null;
@@ -620,6 +633,7 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
       window.removeEventListener('popstate', onExternalLeave);
       window.removeEventListener('beforeunload', onExternalLeave);
       window.removeEventListener('pagehide', onExternalLeave);
+      window.removeEventListener('agriscan_logout', onLogoutCleanup);
       document.removeEventListener('visibilitychange', onVisibilityChange);
       try { capAppStateHandle?.remove?.(); } catch (_) {}
       try { capBackHandle?.remove?.(); } catch (_) {}
@@ -915,9 +929,13 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
     const analysisId = session.beginAnalysis(reqSessionId);
     if (!analysisId) return;
 
-    // Clear outdated errors cleanly whenever a new assessment starts
+    // Clear outdated errors and previous diagnosis card cleanly whenever a new assessment starts
     setAnalysisError(null);
     setVoiceNotice(null);
+    setDetectedData(null);
+    setLastValidDiagnosis(null);
+    setSaveNotice(null);
+    setShowDetails(false);
     isAnalyzingRef.current = true;
     setIsAiThinking(true);
 
@@ -983,18 +1001,14 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
         timestamp: new Date().toISOString()
       };
 
-      if (result.status === 'no_target') {
+      if (!isAssessableVideoResult(result)) {
         setDetectedData(null);
+        setLastValidDiagnosis(null);
+        setShowDetails(false);
         setAnalysisError(result.spoken_response);
-      } else if (
-        result.detected_pathogen &&
-        result.detected_pathogen !== 'None' &&
-        !result.detected_pathogen.includes('Ready')
-      ) {
-        setDetectedData(enrichedResult);
-        setLastValidDiagnosis(enrichedResult);
       } else {
         setDetectedData(enrichedResult);
+        setLastValidDiagnosis(enrichedResult);
       }
 
       if (!isAiMutedRef.current && session.isCurrentAnalysis(reqSessionId, analysisId)) {
@@ -1067,12 +1081,11 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
     captureAndAnalyzeFrame(q);
   };
 
-  const activeSummaryData = detectedData || lastValidDiagnosis;
-  const activeUnifiedReport =
-    activeSummaryData && activeSummaryData.status !== 'no_target'
-      ? buildUnifiedDiagnosisReport(activeSummaryData, {
-          selectedCrop,
-          assessmentId: activeSummaryData.assessment_id || activeSummaryData.scan_id
+  const activeSummaryData = detectedData && isAssessableVideoResult(detectedData) ? detectedData : null;
+  const activeUnifiedReport = activeSummaryData
+    ? buildUnifiedDiagnosisReport(activeSummaryData, {
+        selectedCrop,
+        assessmentId: activeSummaryData.assessment_id || activeSummaryData.scan_id
         })
       : null;
 
@@ -1150,6 +1163,7 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
         ...prev,
         [currentAssessmentKey]: saved?.id || currentAssessmentKey
       }));
+      triggerHistoryRefresh?.();
       setSaveNotice({
         type: 'success',
         text: t.report_saved_to_history || 'Saved to your private History as AI Video Call Assessment.'
@@ -1245,10 +1259,14 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
 
   const isCallActive = callStatus === 'active';
   const questionChips = LOCALIZED_VOICE_QUESTIONS[selectedLang] || LOCALIZED_VOICE_QUESTIONS.en;
+  const speakingTextRaw = t.ai_speaking || 'AI Speaking';
+  const speakingDisplay = /\bin$/i.test(speakingTextRaw.trim())
+    ? `${speakingTextRaw} ${LANG_SPEECH_MAP[selectedLang]?.native || selectedLang.toUpperCase()}`
+    : speakingTextRaw;
   const statusBadgeText = isAiThinking
     ? `${scanTarget === 'soil' ? (t.analyzing_soil || 'Analyzing Soil') : (t.analyzing_leaf || 'Analyzing Leaf')} (${aiThinkingElapsed}s)`
     : isAiSpeaking
-    ? `${t.ai_speaking || 'AI Speaking'}`
+    ? speakingDisplay
     : isMuted
     ? `${t.mic_muted || 'Mic Muted'}`
     : `${t.listening || 'Listening'}`;
@@ -1378,7 +1396,8 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
           </div>
         ) : (
           <div className="vc-active-body">
-            {/* 1. Responsive Camera Preview (Main visual focus — clean with minimal overlays) */}
+            <div className="vc-stage-stack">
+              {/* 1. Responsive Camera Preview (Main visual focus — clean with minimal overlays) */}
             <div className="vc-camera-stage">
               {uploadedImage ? (
                 <div className="uploaded-photo-container">
@@ -1736,6 +1755,7 @@ export default function VideoCall({ isModal = false, isOpen = true, onClose = nu
                   <Send size={15} />
                 </button>
               </form>
+            </div>
             </div>
 
             {/* 4. Fixed Safe-Area Bottom Call Controls Bar */}
